@@ -429,7 +429,9 @@
 .thumbnail-look-content > fieldset > legend { padding: 1rem 0 0; font-size: .75rem; color: #a1a1aa; }
 .thumbnail-look-content > fieldset > p { font-size: .75rem; }
 .thumbnail-look-content > fieldset > div.flex > div.basis-40 { flex-basis: 8rem; }
-.thumbnail-flow form { padding-bottom: 10rem; }
+.thumbnail-flow:has(.thumbnail-generate-bar) {
+  padding-bottom: calc(var(--studio-bar-height, 12rem) + 2rem + env(safe-area-inset-bottom));
+}
 .thumbnail-generate-bar { position: fixed; bottom: max(1rem, env(safe-area-inset-bottom)); z-index: 20; margin-top: 2rem; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem; border: 1px solid rgba(255,255,255,.12); border-radius: 1rem; background: rgba(17,17,19,.97); padding: 1rem; box-shadow: 0 15px 45px rgba(0,0,0,.35); }
 @media (max-width: 1023px) {
   .thumbnail-brief-grid { grid-template-columns: minmax(0, 1fr); gap: 1.5rem; }
@@ -439,13 +441,14 @@
 .ai-studio-content:has(.studio-wide) { max-width: 96rem; }
 @media (max-width: 600px) {
   .thumbnail-generate-bar { bottom: max(.5rem, env(safe-area-inset-bottom)); gap: .75rem; }
-  .thumbnail-generate-bar > button[type=submit] { width: 100%; }
+  .thumbnail-generate-bar button[type=submit] { width: 100%; justify-content: center; }
+  .thumbnail-generate-bar:has(.studio-concept-mode) > div:first-child > span { display: none; }
+  .thumbnail-generate-bar .studio-concept-mode { flex: 1 1 10rem; min-width: 0; }
   .thumbnail-flow { padding-bottom: 1rem; }
 }
 
-.ai-studio-shell:has(.thumbnail-flow form:not([hidden])) > div:has(> button[aria-label="Open help"]) { bottom: 10rem; }
-@media (max-width: 600px) {
-  .ai-studio-shell:has(.thumbnail-flow form:not([hidden])) > div:has(> button[aria-label="Open help"]) { bottom: 13rem; }
+.ai-studio-shell:has(.thumbnail-generate-bar) > div:has(> button[aria-label="Open help"]) {
+  bottom: calc(var(--studio-bar-height, 12rem) + 1.75rem + env(safe-area-inset-bottom));
 }
 
 /* Running work: a thin bar that keeps moving, so the page never looks stuck. */

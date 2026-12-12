@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { withStudioLanguage } from "../utils/studioLanguage";
 import { useStudioAccount } from "./useStudioAccount";
 import { QueryClient, useQuery, useQueryClient } from "@tanstack/react-query";
 import { studioError, thumbnailStudioApi } from "../api/thumbnailStudio";
@@ -84,7 +85,10 @@ export function useStudioProject(id: string) {
           do {
             const current = persisted.current!;
             const sent = clone(draftRef.current!);
+            const briefInput = withStudioLanguage(sent);
+            // Older projects may have defaulted to English before language detection.
             if (
+              (briefInput.profile || !briefInput.detectedLanguage || briefInput.detectedLanguage === current.currentRevision.brief.language) &&
               JSON.stringify(sent) ===
                 JSON.stringify(current.currentRevision.briefInput) &&
               !Object.keys(remaining).length
@@ -97,7 +101,7 @@ export function useStudioProject(id: string) {
             const updated = await thumbnailStudioApi.patchProject(
               id,
               current.lockVersion,
-              { ...remaining, briefInput: sent },
+              { ...remaining, briefInput },
             );
             const merged: StudioProject = { ...current, ...updated };
             persisted.current = merged;
@@ -190,7 +194,7 @@ export function useStudioProject(id: string) {
     input.profile = null;
     const created = await thumbnailStudioApi.createProject({
       name: `${current.name.slice(0, 190)} (copy)`,
-      briefInput: input,
+      briefInput: withStudioLanguage(input),
     });
     invalidateStudioProjectLists(client, account);
     return created;

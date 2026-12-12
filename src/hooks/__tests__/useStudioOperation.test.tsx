@@ -55,6 +55,7 @@ const startKey = () =>
 beforeEach(() => {
   jest.clearAllMocks();
   localStorage.clear();
+  sessionStorage.clear();
   Object.defineProperty(global, "crypto", {
     configurable: true,
     value: { randomUUID: jest.fn(() => operationId) },

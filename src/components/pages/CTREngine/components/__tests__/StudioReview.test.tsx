@@ -14,6 +14,7 @@ import {
 } from "../../../../../tests/fixtures/studio";
 import { defaultStudioSettings } from "../../../../../types/thumbnailStudio";
 import type { StudioAudit } from "../../../../../types/thumbnailStudio";
+jest.mock("../studio/StudioTemplateDrawer", () => ({ StudioTemplateButton: () => null }));
 jest.mock("../../../../../hooks/useStudioAccount", () => ({
   useStudioAccount: () => "clerk:alice",
 }));
@@ -363,6 +364,15 @@ it("says when the image service was not reached: nothing created, credits releas
   expect(screen.getByText("AI Thumbnails has reached today's capacity. Try again after midnight UTC. No credits were used.")).toBeInTheDocument();
 });
 
+it("reassures a creator after a failed, released audit and offers a retry", () => {
+  const op = studioOperation({ state: "failed", capturedCredits: 0, releasedCredits: 2 });
+  op.items = [{ ...op.items[0], action: "audit", state: "failed", quotedCredits: 2, actualCredits: 0,
+    errorCode: "AUDIT_FAILED", retryable: true, retryMode: "identical_item" }];
+  render(<StudioOperationPanel operation={op} busy={false} onRetry={jest.fn()} />);
+  expect(screen.getByText(/No credits were charged for this audit/)).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Retry" })).toBeEnabled();
+});
+
 it("does not call an unsettled or unknown outcome a failure", () => {
   const op = studioOperation({ state: "running", startedAt: "2026-09-26T10:00:00Z" });
   op.items[0] = {
@@ -497,4 +507,16 @@ it.each([
   const now = Date.parse("2026-09-26T12:00:00Z");
   expect(studioAssetRefreshDelay({ urlExpiresAt: new Date(now + expiresIn).toISOString() } as any, now)).toBe(delay);
   expect(studioAssetRefreshDelay(undefined, now)).toBe(240_000);
+});
+
+it("shows the live stage and counts only saved concepts, then clears the safe-to-leave message on completion", () => {
+  const operation = studioOperation({ state: "running", startedAt: "2026-09-26T10:00:00Z" });
+  const first = operation.items[0];
+  operation.items = [{ ...first, state: "succeeded" }, { ...first, id: "two", state: "dispatching" }];
+  const view = render(<StudioOperationPanel operation={operation} busy={false} />);
+  expect(screen.getByRole("status")).toHaveTextContent("Creating images · 1 of 2 ready");
+  expect(screen.getByRole("progressbar")).toHaveAttribute("value", "1");
+  expect(screen.getByText(/You can leave this page/)).toBeVisible();
+  view.rerender(<StudioOperationPanel operation={{ ...operation, state: "partial" }} busy={false} />);
+  expect(screen.queryByText(/You can leave this page/)).toBeNull();
 });

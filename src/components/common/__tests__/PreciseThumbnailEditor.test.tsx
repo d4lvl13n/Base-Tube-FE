@@ -282,3 +282,19 @@ describe('controlled saved versions', () => {
     expect(screen.getByRole("alert")).not.toHaveTextContent("Network Error");
   });
 });
+
+it("drops a preservation choice when the edit targets it and resets choices on version changes", () => {
+  const controlled = { version: { id: "v1", imageUrl: "one" }, onRequestEdit: jest.fn(), panel: "change" as const };
+  const page = render(<PreciseThumbnailEditor controlled={controlled} />);
+  const background = screen.getByRole("checkbox", { name: /background/i });
+  const style = screen.getByRole("checkbox", { name: /style/i });
+  fireEvent.click(background);
+  fireEvent.click(style);
+  choose("Edit target", "Background");
+  expect(background).toBeDisabled();
+  expect(background).not.toBeChecked();
+  expect(style).toBeChecked();
+  page.rerender(<PreciseThumbnailEditor controlled={{ ...controlled, version: { id: "v2", imageUrl: "two" } }} />);
+  expect(style).not.toBeChecked();
+  expect(controlled.onRequestEdit).not.toHaveBeenCalled();
+});

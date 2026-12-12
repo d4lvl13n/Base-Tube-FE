@@ -1,3 +1,6 @@
+import { cleanAuditSource, StudioAuditSource } from './studioAudit';
+import { studioBriefFromDraft } from './studioEntry';
+import { studioLanguages } from './studioLabels';
 import type { ThumbnailOutputFormat } from '../types/thumbnail';
 import type { BillingInterval, SubscriptionPlanId } from '../types/subscription';
 import { emptyStudioBrief, type StudioBriefInputV1 } from '../types/thumbnailStudio';
@@ -8,6 +11,8 @@ const ACTIVE_KEY = `${STUDIO_DRAFT_PREFIX}active`;
 export const SAVE_STUDIO_DRAFT_EVENT = 'thumbnail-studio:save-draft';
 const validId = (id: string) => /^[a-zA-Z0-9_-]{1,80}$/.test(id);
 export interface StudioDraft {
+  language?: string;
+  audit?: StudioAuditSource;
   videoTitle: string; creatorHook: string; description: string; direction: string; headline: string;
   format: ThumbnailOutputFormat; quality: 'low' | 'medium' | 'high'; count: number;
   niche: string | null; includeFace: boolean; savedStyleId?: number; savedStyleHasLogo: boolean;
@@ -23,6 +28,8 @@ function cleanDraft(value: any): StudioDraft | null {
   if (!['videoTitle', 'creatorHook', 'description', 'direction', 'headline'].every(key => typeof value[key] === 'string')) return null;
   if (!['landscape', 'short'].includes(value.format) || !['low', 'medium', 'high'].includes(value.quality) || ![1, 2, 3].includes(value.count)) return null;
   return {
+    audit: cleanAuditSource(value.audit),
+    language: studioLanguages.some(([code]) => code === value.language) ? value.language : undefined,
     videoTitle: value.videoTitle.slice(0, 500), creatorHook: value.creatorHook.slice(0, 1000),
     description: value.description.slice(0, 3000), direction: value.direction.slice(0, 3000), headline: value.headline.slice(0, 90),
     format: value.format, quality: value.quality, count: value.count,
@@ -289,6 +296,7 @@ export function clearPendingPaidAction() {
  * project is created. Asset IDs are the account's own uploaded references.
  */
 export interface StudioCreateDraft {
+  audit?: StudioAuditSource;
   brief: StudioBriefInputV1;
   count: number;
   quality: 'standard' | 'high';
@@ -306,12 +314,13 @@ function cleanCreateDraft(value: any): StudioCreateDraft | null {
   clean.creatorHook = text(brief.creatorHook, 1000);
   clean.visualDirection = text(brief.visualDirection, 3000);
   clean.outputFormat = brief.outputFormat === 'portrait' ? 'portrait' : 'landscape';
+  if (brief.conceptMode === "explore" || brief.conceptMode === "variations") clean.conceptMode = brief.conceptMode;
   clean.layout = layouts.includes(brief.layout) ? brief.layout : 'auto';
   clean.subjectAssetIds = Array.isArray(brief.subjectAssetIds) ? brief.subjectAssetIds.filter((id: unknown) => typeof id === 'string').slice(0, 4) : [];
   clean.profile = brief.profile && typeof brief.profile.id === 'string' && Number.isSafeInteger(brief.profile.version) ? { id: brief.profile.id, version: brief.profile.version } : null;
   clean.overrides = brief.overrides && typeof brief.overrides === 'object' ? brief.overrides : {};
   clean.styleOverrides = brief.styleOverrides && typeof brief.styleOverrides === 'object' ? brief.styleOverrides : {};
-  return { brief: clean, count: value.count, quality: value.quality };
+  return { audit: cleanAuditSource(value.audit), brief: clean, count: value.count, quality: value.quality };
 }
 export function loadStudioCreateDraft(account: string, now = Date.now()): StudioCreateDraft | null {
   try {
@@ -319,7 +328,7 @@ export function loadStudioCreateDraft(account: string, now = Date.now()): Studio
     if (!raw) return null;
     const stored = JSON.parse(raw);
     const draft = cleanCreateDraft(stored.draft);
-    if (!draft || !Number.isFinite(stored.expiresAt) || stored.expiresAt <= now) {
+    if (!draft || !Number.isFinite(stored.expiresAt) || stored.expiresAt <= now || stored.expiresAt > now + STUDIO_DRAFT_TTL) {
       clearStudioCreateDraft(account); return null;
     }
     return draft;
@@ -337,7 +346,7 @@ export function clearStudioCreateDraft(account: string) {
   try { sessionStorage.removeItem(CREATE_PREFIX + account); } catch { /* Storage may be disabled. */ }
 }
 export function isEmptyStudioCreateDraft(value: StudioCreateDraft): boolean {
-  return value.count === 2 && value.quality === 'high' && JSON.stringify(value.brief) === JSON.stringify(emptyStudioBrief());
+  return !value.audit && value.count === 2 && value.quality === 'high' && JSON.stringify(value.brief) === JSON.stringify(emptyStudioBrief());
 }
 
 /**
@@ -387,4 +396,26 @@ export function draftFromLink(search: string): string | null {
     textMode: 'suggest', layout: 'auto',
   });
   return saved ? `/ai-thumbnails/generate?draft=${id}` : null;
+}
+
+
+/** Never put the image, niche, title or recommendations in a redirect URL. */
+export function studioCreateUrlForAudit(account: string, title: string, direction: string, source: StudioAuditSource): string | null {
+  const audit = cleanAuditSource(source);
+  if (!audit || direction.length > 3000 || title.length > 500 || source.niche.length > 100) return null;
+  const draft: StudioDraft = {
+    videoTitle: title, direction, niche: audit.niche, audit,
+    creatorHook: '', description: '', headline: '', format: 'landscape',
+    quality: 'high', count: 2, includeFace: false, savedStyleHasLogo: false, localFiles: [],
+  };
+  const path = '/ai-thumbnails/generate';
+  if (account === 'anonymous') {
+    const id = createStudioDraftId();
+    return saveStudioDraft(id, draft) ? `${path}?draft=${id}` : null;
+  }
+  if (!saveStudioCreateDraft(account, { brief: studioBriefFromDraft(draft), count: 2, quality: 'high', audit })) return null;
+  // An older anonymous idea must not replace the explicit signed-in choice on arrival.
+  const previous = loadStudioDraft();
+  if (previous) clearStudioDraft(previous.id);
+  return audit.videoId ? `${path}?video=${audit.videoId}` : path;
 }

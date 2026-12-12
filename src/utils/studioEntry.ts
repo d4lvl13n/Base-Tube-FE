@@ -31,6 +31,7 @@ export function studioBriefFromDraft(draft: StudioDraft) {
   brief.creatorHook = draft.creatorHook;
   brief.visualDirection = draft.direction;
   brief.outputFormat = draft.format === "short" ? "portrait" : "landscape";
+  if (draft.language) brief.overrides.language = draft.language;
   if (draft.layout) brief.layout = draft.layout;
   const mode =
     draft.textMode === "none"

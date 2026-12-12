@@ -5,17 +5,19 @@ import React, { useState } from 'react';
 import { motion } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
 import { Check, AlertTriangle, Lightbulb, Clock, Sparkles, BarChart3, ZoomIn, ExternalLink, TrendingUp, Eye } from 'lucide-react';
-import { ThumbnailAudit, YouTubeVideoMetadata } from '../../../../types/ctr';
+import { AuditContext, ThumbnailAudit, YouTubeVideoMetadata } from '../../../../types/ctr';
 import { ScoreGauge } from './ScoreGauge';
 import { PersonaVotesDisplay } from './PersonaVotesDisplay';
 import { NicheBadge } from './NicheSelector';
 import { cardStyles } from '../styles/cardTokens';
 import { useStudioAccount } from '../../../../hooks/useStudioAccount';
-import { studioCreateUrlForTitle } from '../../../../utils/studioDraft';
+import { auditPreview } from '../../../../utils/studioAudit';
+import { studioCreateUrlForAudit } from '../../../../utils/studioDraft';
 
 interface ThumbnailAuditResultProps {
   audit: ThumbnailAudit;
   thumbnailUrl?: string;
+  context?: AuditContext;
   youtubeMetadata?: YouTubeVideoMetadata | null;
   elapsedTime?: number;
   onClear: () => void;
@@ -25,6 +27,7 @@ interface ThumbnailAuditResultProps {
 export const ThumbnailAuditResult: React.FC<ThumbnailAuditResultProps> = ({
   audit,
   thumbnailUrl,
+  context,
   youtubeMetadata,
   elapsedTime,
   onClear,
@@ -33,12 +36,27 @@ export const ThumbnailAuditResult: React.FC<ThumbnailAuditResultProps> = ({
   const [isImageExpanded, setIsImageExpanded] = useState(false);
   const navigate = useNavigate();
   const account = useStudioAccount();
-  // The Studio replaces 'Generate better' (spec §17.4): open the create screen with this
-  // video's title; the creator reviews the brief; every paid step shows its price on its button.
-  const createForVideo = () => navigate(studioCreateUrlForTitle(youtubeMetadata?.title || '', account, youtubeMetadata?.videoId));
-
-  // Get the image URL from props or YouTube metadata
+  const mounted = React.useRef(true);
+  React.useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
   const imageUrl = thumbnailUrl || youtubeMetadata?.thumbnailUrl;
+  const title = context?.title?.trim() || youtubeMetadata?.title?.trim() || '';
+  const niche = context?.niche?.trim() || audit.detectedNiche?.trim() || '';
+  const [selected, setSelected] = useState(() => audit.suggestions.map(() => true));
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState(false);
+  const direction = audit.suggestions.filter((_, i) => selected[i]).join('\n');
+  const tooLong = direction.length > 3000;
+  const createForVideo = async (withoutImage = false) => {
+    setSaving(true);
+    const image = !withoutImage && imageUrl ? await auditPreview(imageUrl) : undefined;
+    if (!mounted.current) return;
+    const url = studioCreateUrlForAudit(account, title, direction, {
+      niche, image, videoId: youtubeMetadata?.videoId, missingImage: Boolean(imageUrl && !image),
+    });
+    setSaving(false);
+    if (url) navigate(url);
+    else setSaveError(true);
+  };
 
   return (
     <motion.div
@@ -76,7 +94,7 @@ export const ThumbnailAuditResult: React.FC<ThumbnailAuditResultProps> = ({
               alt="Analyzed thumbnail"
               className="w-full h-full object-contain bg-black"
               onError={(e) => {
-                console.error('Image failed to load:', imageUrl);
+                // Uploaded files may be private data URLs.
                 (e.target as HTMLImageElement).style.display = 'none';
               }}
             />
@@ -91,7 +109,7 @@ export const ThumbnailAuditResult: React.FC<ThumbnailAuditResultProps> = ({
               <ZoomIn className="w-4 h-4" />
               View Full Size
             </button>
-            <a
+            {/^https?:\/\//i.test(imageUrl) && <a
               href={imageUrl}
               target="_blank"
               rel="noopener noreferrer"
@@ -99,7 +117,7 @@ export const ThumbnailAuditResult: React.FC<ThumbnailAuditResultProps> = ({
             >
               <ExternalLink className="w-4 h-4" />
               Open Original
-            </a>
+            </a>}
           </div>
         </motion.div>
       )}
@@ -288,13 +306,15 @@ export const ThumbnailAuditResult: React.FC<ThumbnailAuditResultProps> = ({
               </div>
               <h3 className="text-lg font-semibold text-white">Tips</h3>
             </div>
+            <p className="mb-3 text-sm text-zinc-400">Choose which tips to add to your visual direction in Studio.</p>
             <ol className="space-y-2.5">
               {audit.suggestions.map((suggestion, i) => (
-                <li key={i} className="text-sm text-gray-300 flex items-start gap-3">
-                  <span className="flex-shrink-0 w-5 h-5 flex items-center justify-center rounded-full bg-blue-500/20 text-blue-400 text-xs font-bold border border-blue-500/30">
-                    {i + 1}
-                  </span>
-                  <span>{suggestion}</span>
+                <li key={i}>
+                  <label className="flex items-start gap-3 text-sm text-gray-300">
+                    <input type="checkbox" className="mt-1 accent-orange-500" checked={selected[i]} disabled={saving}
+                      onChange={() => setSelected(current => current.map((checked, index) => index === i ? !checked : checked))} />
+                    {suggestion}
+                  </label>
                 </li>
               ))}
             </ol>
@@ -322,7 +342,8 @@ export const ThumbnailAuditResult: React.FC<ThumbnailAuditResultProps> = ({
       >
         <button
           type="button"
-          onClick={createForVideo}
+          onClick={() => void createForVideo()}
+          disabled={saving || tooLong || title.length > 500 || niche.length > 100}
           className="w-full py-5 px-6 bg-gradient-to-r from-[#fa7517] to-orange-500
                     hover:from-[#fa7517]/90 hover:to-orange-500/90 text-black rounded-xl font-bold text-lg
                     transition-all shadow-lg shadow-[#fa7517]/25 flex items-center justify-center gap-3"
@@ -331,8 +352,13 @@ export const ThumbnailAuditResult: React.FC<ThumbnailAuditResultProps> = ({
           Create a new thumbnail for this video
         </button>
         <p className="text-center text-xs text-gray-500">
-          Opens the thumbnail creator{youtubeMetadata?.title ? ' with this video’s title' : ''}{youtubeMetadata?.videoId && account !== 'anonymous' ? ', ready to read its public information' : ''}. You review the brief before anything is created; every paid step shows its price on its button.
+          Review your brief in Studio for free. You’ll see the credit cost before you generate.
         </p>
+        {tooLong && <p role="alert">Choose fewer tips to fit the 3,000-character visual direction.</p>}
+        {(title.length > 500 || niche.length > 100) && <p role="alert">Studio accepts titles up to 500 characters and topics up to 100. Shorten the audit context to continue.</p>}
+        {saveError && <p role="alert">Couldn’t save the brief in this tab. Check your browser storage. {imageUrl &&
+          <button type="button" className="underline" disabled={saving || tooLong} onClick={() => void createForVideo(true)}>Try without the image</button>}</p>}
+        <button type="button" className="block mx-auto text-sm text-zinc-400 underline" disabled={saving} onClick={onClear}>Audit another thumbnail</button>
       </motion.div>
 
       {/* Full Size Image Modal */}
@@ -361,7 +387,7 @@ export const ThumbnailAuditResult: React.FC<ThumbnailAuditResultProps> = ({
             >
               ×
             </button>
-            <a
+            {/^https?:\/\//i.test(imageUrl) && <a
               href={imageUrl}
               target="_blank"
               rel="noopener noreferrer"
@@ -369,7 +395,7 @@ export const ThumbnailAuditResult: React.FC<ThumbnailAuditResultProps> = ({
             >
               <ExternalLink className="w-4 h-4" />
               Open Original
-            </a>
+            </a>}
           </motion.div>
         </motion.div>
       )}

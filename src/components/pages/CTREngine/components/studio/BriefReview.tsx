@@ -1,5 +1,6 @@
 import { StudioSelect } from "./StudioSelect";
 import { useStudioAssets } from "../../../../../hooks/useStudioAssets";
+import { studioAutoLanguage } from "../../../../../utils/studioLanguage";
 import { studioLanguages } from "../../../../../utils/studioLabels";
 import React, { useEffect, useRef, useState } from "react";
 import type {
@@ -82,19 +83,20 @@ export function StudioLayoutPicker({ value, onChange }: {
 export function LanguageSelect({
   value,
   onChange,
-  inherit,
+  automatic,
 }: {
   value: string;
   onChange: (value: string) => void;
-  inherit?: string;
+  automatic?: string;
 }) {
   return (
     <StudioSelect
+      aria-label="Language"
       className={studioField}
       value={value}
       onChange={(event) => onChange(event.target.value)}
     >
-      {inherit && <option value="">Use profile ({inherit})</option>}
+      {automatic && <option value="">{automatic}</option>}
       {value && !studioLanguages.some(([code]) => code === value) && (
         <option value={value}>{value}</option>
       )}
@@ -105,6 +107,18 @@ export function LanguageSelect({
       ))}
     </StudioSelect>
   );
+}
+export function BriefLanguage({ narrative, language, profileLanguage, onChange }: {
+  narrative: Pick<StudioBriefInputV1, "videoTitle" | "creatorHook" | "summary">;
+  language?: string;
+  profileLanguage?: string;
+  onChange: (value: string) => void;
+}) {
+  const code = profileLanguage || studioAutoLanguage(narrative);
+  const name = studioLanguages.find(([id]) => id === code)?.[1] || code;
+  return <label className="block text-sm font-medium text-zinc-200">Language
+    <LanguageSelect value={language || ""} automatic={`${profileLanguage ? "Profile" : "Auto"} · ${name}`} onChange={onChange} />
+  </label>;
 }
 export function RuleListInput({
   value,
@@ -209,13 +223,14 @@ export function StyleFields({
     </div>
   );
 }
-export function BriefReview({ value, revision, profile, onChange, onBlur, disabled = false, options, extras, aside, onBusyChange, onDiscard }: {
+export function BriefReview({ value, revision, profile, onChange, onBlur, disabled = false, profileControl, options, extras, aside, onBusyChange, onDiscard }: {
   value: StudioBriefInputV1;
   revision?: StudioRevision;
   profile?: StudioProfile | null;
   onChange: (value: StudioBriefInputV1) => void;
   onBlur: () => void;
   disabled?: boolean;
+  profileControl?: React.ReactNode;
   options?: React.ReactNode;
   extras?: React.ReactNode;
   /** Beside the form on wide screens, above "Your look" (sources, channel preferences). */
@@ -261,6 +276,9 @@ export function BriefReview({ value, revision, profile, onChange, onBlur, disabl
   };
   const resolvedStyle = normalizeStudioStyle({ ...inherited.style, ...studioStyleOverrides(value.styleOverrides) });
   const profileName = profile?.name || revision?.profileSnapshot?.name;
+  const rules = { ...inherited.rules, ...value.overrides.rules };
+  const excluded = (["faces", "logos", "prices"] as const).filter(key => rules[key] === "forbid");
+  const lettering = STUDIO_LETTERING_CHOICES.find(([code]) => code === studioLettering(resolvedStyle))?.[1];
   const usingProfileStyle = Boolean(inherited.styleAssetId) && value.overrides.styleAssetId === undefined;
   return <ThumbnailBriefForm
     value={{ videoTitle: value.videoTitle, creatorHook: value.creatorHook, description: value.summary, direction: value.visualDirection, headline: text.value, format: value.outputFormat === "portrait" ? "short" : "landscape" }}
@@ -275,6 +293,26 @@ export function BriefReview({ value, revision, profile, onChange, onBlur, disabl
     onUseTemplate={template => onChange({ ...value, visualDirection: templateDirection(template),
       // The words stay to write: empty and highlighted, never the example's.
       overrides: { ...value.overrides, text: { mode: "exact" as const, value: "" } } })}
+    languageControl={<div className="space-y-2">
+      <div className={profileControl ? "grid gap-3 sm:grid-cols-2" : ""}>
+        <BriefLanguage narrative={value} language={value.overrides.language}
+          profileLanguage={profile?.settings.language || revision?.profileSnapshot?.settings.language}
+          onChange={language => {
+            const overrides = { ...value.overrides };
+            if (language) overrides.language = language;
+            else delete overrides.language;
+            onChange({ ...value, overrides });
+          }} />
+        {profileControl}
+      </div>
+      {profileName && <p className="flex flex-wrap items-center gap-1.5 text-xs text-zinc-300">
+        <span className="flex gap-0.5" aria-label="Profile colours">{[resolvedStyle.primaryColor, resolvedStyle.secondaryColor, resolvedStyle.accentColor].map((color, i) =>
+          <span key={i} className="h-3 w-3 rounded-full border border-white/25" style={{ backgroundColor: color }} />)}</span>
+        {[lettering, styleAssetId && "Style image", logoId && "Logo", faceId && "Face reference",
+          excluded.length ? `No ${excluded.join(", ")}` : "Faces, logos and prices allowed",
+          rules.additional?.length && `+${rules.additional.length} custom`].filter(Boolean).join(" · ")}
+      </p>}
+    </div>}
     headlineControl={<div className="mt-4 space-y-3">
       <TemplateGuidedText filled={text.mode !== "exact" || Boolean(text.value.trim())}><label className="block text-sm text-zinc-200">Text on the thumbnail<StudioSelect className={studioField} value={value.overrides.text?.mode || "inherit"} onChange={event => {
         const overrides = { ...value.overrides };
@@ -286,7 +324,6 @@ export function BriefReview({ value, revision, profile, onChange, onBlur, disabl
     </div>}
     options={<>
       {options}
-      <label className="block text-sm text-zinc-200">Language<LanguageSelect value={value.overrides.language || ""} inherit={inherited.language} onChange={language => { const overrides = { ...value.overrides }; if (language) overrides.language = language; else delete overrides.language; onChange({ ...value, overrides }); }} /></label>
       <StudioLayoutPicker value={value.layout} onChange={layout => onChange({ ...value, layout })} />
       <details className="thumbnail-disclosure"><summary>Rules for this video</summary><div className="mt-4 space-y-4">
         <div className="grid gap-3 sm:grid-cols-3">{(["faces", "logos", "prices"] as const).map(key => <label key={key} className="text-sm capitalize text-zinc-200">{key}<StudioSelect className={studioField} value={value.overrides.rules?.[key] || "inherit"} onChange={event => rule(key, event.target.value)}><option value="inherit">Profile ({inherited.rules[key]})</option><option value="allow">Allow</option><option value="forbid">Do not include</option></StudioSelect></label>)}</div>
@@ -301,7 +338,7 @@ export function BriefReview({ value, revision, profile, onChange, onBlur, disabl
         onChange={id => { if (!id) { setStyleId(undefined); updateReference("styleAssetId", null); return; } void run(async () => { const asset = await thumbnailStudioApi.assetFromThumbnail(id); rememberAsset(asset); setStyleId(id); updateReference("styleAssetId", asset.id); }); }} />
       <details className="thumbnail-disclosure"><summary>Use another style image {value.overrides.styleAssetId && <span className="rounded-full bg-orange-500/10 px-2 py-0.5 text-[11px] text-orange-300">Added</span>}</summary><AssetInput label="Style reference" purpose="style" onBusyChange={setStyleUploading} value={styleAssetId} disabled={disabled || busy} onChange={asset => { if (asset) rememberAsset(asset); setStyleId(undefined); updateReference("styleAssetId", asset?.id || null); }} /></details>
       {styleAssetId && <div role="status" className="flex items-center gap-3 rounded-xl border border-orange-500/25 bg-orange-500/[.055] p-2"><ReferenceThumbnail url={assets[styleAssetId]?.url} alt="Selected style reference" /><div className="min-w-0"><p className="flex items-center gap-1.5 text-xs font-medium text-orange-300"><Check size={14} aria-hidden="true" />Style image selected</p><p className="mt-1 truncate text-xs text-zinc-200">{assets[styleAssetId]?.originalName || (loadingAssets ? "Loading preview…" : "Saved style reference")}</p><p className="mt-1 text-[11px] text-zinc-400">{usingProfileStyle ? `From ${profileName || "channel profile"}` : "For this thumbnail"}</p></div></div>}
-      {inherited.styleAssetId ? <button type="button" className={`${studioSecondary} inline-flex items-center justify-center border-white/15 bg-white/[.035] text-xs text-zinc-200 transition-colors hover:border-orange-500/40 hover:bg-orange-500/10 disabled:opacity-50`} disabled={disabled || busy || usingProfileStyle} onClick={() => { setStyleId(undefined); applyProfileReference("styleAssetId"); }}>{usingProfileStyle ? "Using profile style reference" : "Use profile style reference"}</button> : <p className="text-xs leading-5 text-zinc-400">{profileName ? `No style image is saved in ${profileName}. Add one above or save one in that profile.` : "No channel profile is selected. Choose one under More options, or add a style image above."}</p>}
+      {inherited.styleAssetId ? <button type="button" className={`${studioSecondary} inline-flex items-center justify-center border-white/15 bg-white/[.035] text-xs text-zinc-200 transition-colors hover:border-orange-500/40 hover:bg-orange-500/10 disabled:opacity-50`} disabled={disabled || busy || usingProfileStyle} onClick={() => { setStyleId(undefined); applyProfileReference("styleAssetId"); }}>{usingProfileStyle ? "Using profile style reference" : "Use profile style reference"}</button> : <p className="text-xs leading-5 text-zinc-400">{profileName ? `No style image is saved in ${profileName}. Add one above or save one in that profile.` : "No channel profile is selected. Choose one by the title, or add a style image above."}</p>}
       <ThumbnailLogoPicker value={null} savedLogo={Boolean(logoId)} savedAsset={logoId && assets[logoId] ? { url: thumbnailMediaUrl(assets[logoId].url), name: assets[logoId].originalName || "Logo for this thumbnail" } : undefined} previewLoading={logoId ? loadingAssets && !assets[logoId] : false} uploading={uploading && Boolean(pendingLogoName)} pendingName={pendingLogoName} disabled={disabled || uploading || loadingAssets} onCheckingChange={setCheckingLogo}
         onChange={file => { if (file) { setPendingLogoName(file.name); void run(async () => { try { const asset = await thumbnailStudioApi.upload(file, "logo"); rememberAsset(asset); updateReference("logoAssetId", asset.id); } finally { setPendingLogoName(""); } }); } }} onRemoveSaved={() => updateReference("logoAssetId", null)} />
       {inherited.logoAssetId && <button type="button" className={`${studioSecondary} inline-flex items-center justify-center border-white/15 bg-white/[.035] text-xs text-zinc-200 transition-colors hover:border-orange-500/40 hover:bg-orange-500/10 disabled:opacity-40`} disabled={disabled || busy || value.overrides.logoAssetId === undefined} onClick={() => applyProfileReference("logoAssetId")}>{value.overrides.logoAssetId === undefined ? "Using profile logo" : "Use profile logo"}</button>}

@@ -329,6 +329,7 @@ export const ThumbnailAuditForm: React.FC<ThumbnailAuditFormProps> = ({
               value={context.title || ''}
               onChange={(e) => setContext({ ...context, title: e.target.value })}
               onBlur={() => setContextTouched(true)}
+              maxLength={500}
               placeholder="Video title *"
               className="w-full pr-4 py-2.5 !pl-10 bg-black/40 border border-gray-800/50 rounded-lg text-white 
                         text-sm placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-[#fa7517]/50"
@@ -380,6 +381,7 @@ export const ThumbnailAuditForm: React.FC<ThumbnailAuditFormProps> = ({
                     setCustomNiche(value);
                     setContext({ ...context, niche: value });
                   }}
+                  maxLength={100}
                   placeholder="Custom niche * (e.g., Thumbnail Design)"
                   className="flex-1 pr-4 py-2.5 !pl-10 bg-black/40 border border-gray-800/50 rounded-lg text-white 
                             text-sm placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-[#fa7517]/50"

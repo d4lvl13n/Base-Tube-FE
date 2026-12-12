@@ -13,10 +13,11 @@ import { studioProject } from '../../../../tests/fixtures/studio';
 import { loadEmailGate, resetStudioFunnelForTests, saveEmailGate } from '../../../../utils/studioFunnel';
 import { resetStudioFunnelRunnerForTests } from '../../../../utils/studioFunnelRunner';
 import { noteStudioAuthStart, openStudioWelcome, readStudioWelcome } from '../../../../utils/studioWelcome';
-import { loadStudioDraft, SAVE_STUDIO_DRAFT_EVENT, saveStudioDraft, StudioDraft } from '../../../../utils/studioDraft';
+import { studioCreateUrlForAudit, rememberCreditsReturn, creditsReturnDestination, loadStudioCreateDraft, loadStudioDraft, SAVE_STUDIO_DRAFT_EVENT, saveStudioDraft, StudioDraft } from '../../../../utils/studioDraft';
 import { startStudioAuth } from '../../../../utils/studioAuth';
 
 let mockAccount = 'anonymous';
+jest.mock('../components/studio/StudioTemplateDrawer', () => ({ StudioTemplateButton: () => null }));
 jest.mock('../../../../hooks/useStudioAccount', () => ({
   useStudioAccount: () => mockAccount,
   useStudioAccountState: () => ({ account: mockAccount, resolved: true, email: null }),
@@ -527,4 +528,32 @@ describe('gate focus and keyboard', () => {
     act(() => saveEmailGate({ reason: 'generate', open: true, updatedAt: Date.now(), phase: 'refused', marketingConsent: false, signUpStartedAt: null, account: null, code: 'NETWORK_ERROR', cause: null, retryable: true }));
     await waitFor(() => expect(within(screen.getByRole('dialog')).getByRole('heading', { name: /signed in/ })).toHaveFocus());
   });
+});
+
+it('keeps the audit image, topic, video and edited direction through signup and checkout without starting work', async () => {
+  const image = 'data:image/png;base64,Zm9v';
+  const path = studioCreateUrlForAudit('anonymous', 'Comment choisir son appareil', 'More contrast',
+    { image, videoId: 'abcdefghijk', niche: 'Photo' })!;
+  expect(path).toMatch(/^\/ai-thumbnails\/generate\?draft=[\w-]+$/);
+  const visit = render(app(path));
+  expect(screen.getByAltText('Audited thumbnail')).toHaveAttribute('src', image);
+  fireEvent.change(screen.getByLabelText('Visual direction'), { target: { value: 'More light' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Create a free account to generate' }));
+  const gate = await screen.findByRole('dialog');
+  fireEvent.click(await within(gate).findByRole('button', { name: 'Create my free account' }));
+  visit.unmount();
+  reload();
+  mockAccount = 'clerk:new-creator';
+  const signedIn = render(app(CONTINUE));
+  expect(await screen.findByLabelText('Visual direction')).toHaveValue('More light');
+  expect(loadStudioDraft()).toBeNull();
+  expect(loadStudioCreateDraft(mockAccount)?.brief.overrides.rules).toEqual({ additional: ['Channel topic: Photo'] });
+  rememberCreditsReturn(path);
+  signedIn.unmount();
+  reload();
+  render(app(creditsReturnDestination()));
+  expect(await screen.findByAltText('Audited thumbnail')).toHaveAttribute('src', image);
+  expect(screen.getByText('Use the reviewed video')).toBeInTheDocument();
+  expect(screen.getByLabelText('Visual direction')).toHaveValue('More light');
+  expectNothingStarted();
 });

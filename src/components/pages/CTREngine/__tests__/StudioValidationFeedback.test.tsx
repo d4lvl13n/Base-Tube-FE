@@ -254,3 +254,18 @@ it("merges separate warning responses rather than dropping a concurrent saved an
     second,
   ]);
 });
+
+it("lets the creator dispute a preservation warning with the observed details in view", async () => {
+  const image = version();
+  image.validation!.checks = [{
+    code: "preserve_headline", status: "warning", expected: "BEFORE", observed: "AFTER",
+    explanation: "The headline may have changed.",
+  }];
+  render(content(image));
+  expect(screen.getByText("Expected “BEFORE” · Observed “AFTER”")).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "Not an issue" }));
+  await waitFor(() => expect(api.saveValidationFeedback).toHaveBeenCalledWith(
+    image.id, { checkCode: "preserve_headline", response: "disputed" },
+  ));
+  expect(api.quote).not.toHaveBeenCalled();
+});

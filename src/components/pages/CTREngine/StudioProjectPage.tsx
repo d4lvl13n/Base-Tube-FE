@@ -1,5 +1,6 @@
 import { useContentReady } from "../../../performance/useContentReady";
 import { studioVersionLabel } from '../../../utils/studioVersionLabel';
+import { ConceptModeSelect } from "./components/studio/ConceptModeSelect";
 import { StudioSelect } from "./components/studio/StudioSelect";
 import { studioSourceLabels } from "../../../utils/studioLabels";
 import React, { useEffect, useRef, useState } from "react";
@@ -37,6 +38,7 @@ import {
 import type {
   StudioArtifact,
   StudioItemInput,
+  StudioEditPreserve,
   StudioOperation,
   StudioOperationItem,
   StudioQuoteItem,
@@ -65,11 +67,11 @@ import {
   AuditCorrectionPicker,
   OutputWarnings,
   StudioSpinner,
-  ThumbnailPreview,
   studioButton,
   studioField,
   studioSecondary,
 } from "./components/studio/StudioControls";
+import { StudioComparison } from "./components/studio/StudioComparison";
 import { StudioRefineView } from "./components/studio/StudioRefineView";
 import { StudioDownloadButton, studioCompactButton } from "./components/studio/StudioDownloadButton";
 import { StudioErrorText } from "./components/studio/StudioErrorDetail";
@@ -170,7 +172,7 @@ function Workspace({ projectId }: { projectId: string }) {
   const seenVersions = useRef<Set<string> | null>(null);
   const [includePersonas, setPersonas] = useState(false);
   const [light, setLight] = useState(false);
-  const [width, setWidth] = useState<160 | 320>(320);
+  const [width, setWidth] = useState<160 | 320>(160);
   const [format, setFormat] = useState<"png" | "jpeg">("png");
   const [exportSize, setExportSize] = useState<"original" | "youtube">(
     "original",
@@ -191,12 +193,13 @@ function Workspace({ projectId }: { projectId: string }) {
   const [proposalSummary, setProposalSummary] = useState("");
   const [proposalHook, setProposalHook] = useState("");
   const [proposalDirection, setProposalDirection] = useState("");
+  const [downloadedId, setDownloadedId] = useState<string>();
   const [profileStyle, setProfileStyle] =
     useState<Partial<StudioProfileSettings> | null>(null);
   const profilePreferencesRef = useRef<HTMLDetailsElement>(null);
   useEffect(() => {
     if (profileStyle && chosenStage === "brief") {
-      profilePreferencesRef.current?.scrollIntoView({ block: "start", behavior: "smooth" });
+      profilePreferencesRef.current?.scrollIntoView?.({ block: "start", behavior: "smooth" });
     }
   }, [profileStyle, chosenStage]);
   const operation = useStudioOperation(
@@ -296,7 +299,7 @@ function Workspace({ projectId }: { projectId: string }) {
     return unit === null ? null : unit * count;
   })();
   const editCredits = studioItemCredits(pricing, "edit");
-  const generateKey = `generate:${count}:${quality}`;
+  const generateKey = `generate:${count}:${quality}:${project.draft?.conceptMode ?? "explore"}`;
   const generate = (credits: number | null = generateCredits) =>
     runAction(
       generateKey,
@@ -398,7 +401,7 @@ function Workspace({ projectId }: { projectId: string }) {
     const incoming = serverVersions;
     if (seenVersions.current) {
       const delivered = incoming.find(version => !seenVersions.current!.has(version.id));
-      if (delivered) { setVersionId(delivered.id); setStage("choose"); }
+      if (delivered) { setCompareIds([]); setVersionId(delivered.id); setStage("choose"); }
     }
     seenVersions.current = new Set(incoming.map(version => version.id));
   }, [serverVersions]);
@@ -440,24 +443,20 @@ function Workspace({ projectId }: { projectId: string }) {
     version.asset.height > version.asset.width
       ? "portrait"
       : "landscape");
-  const comparedIds = compareIds.length
-    ? compareIds
-    : current
-      ? [
-          current.id,
-          ...versions
-            .filter(
-              (version) =>
-                version.id !== current.id &&
-                orientation(version) === orientation(current),
-            )
-            .slice(0, 2)
-            .map((version) => version.id),
-        ]
-      : [];
-  const comparisonVersions = versions.filter((version) =>
-    comparedIds.includes(version.id),
-  );
+  // Keep the immediate parent first, even if a different concept was saved earlier.
+  const pair = parent && orientation(parent) === orientation(current) ? [parent, current] : null;
+  const latestEdit = versions[0];
+  const savedPair = !versionId && current && latestEdit.parentVersionId === current.id &&
+    orientation(current) === orientation(latestEdit) ? [current, latestEdit] : null;
+  const automatic = pair || savedPair || (current ? [
+    current,
+    ...versions.filter(version => version.id !== current.id &&
+      orientation(version) === orientation(current) && version.revisionId === current.revisionId &&
+      version.kind === current.kind && !current.parentVersionId).slice(0, 2),
+  ] : []);
+  const custom = compareIds.flatMap(id => versions.filter(version => version.id === id));
+  const comparisonVersions = custom.length ? custom : automatic;
+  const comparedIds = comparisonVersions.map(version => version.id);
   const compareFormat = comparisonVersions[0]
     ? orientation(comparisonVersions[0])
     : null;
@@ -479,15 +478,52 @@ function Workspace({ projectId }: { projectId: string }) {
   const currentConcept = concepts.find(concept => concept.id === current?.id);
   const outputFormat = (concept: GeneratedConcept) => orientation(versions.find(version => version.id === concept.id)!) === "portrait" ? "short" as const : "landscape" as const;
   // `choice`: the export the server suggested after EXPORT_TOO_LARGE (one click).
-  const download = async (id: string, choice: StudioExportChoice = { format, size: exportSize }) => downloadStudioBlob(
-    await thumbnailStudioApi.exportVersion(id, choice.format, choice.size),
-    `thumbnail-${id.slice(0, 8)}.${choice.format === "jpeg" ? "jpg" : "png"}`,
-  );
+  const download = async (id: string, choice: StudioExportChoice = { format, size: exportSize }) => {
+    downloadStudioBlob(
+      await thumbnailStudioApi.exportVersion(id, choice.format, choice.size),
+      `thumbnail-${id.slice(0, 8)}.${choice.format === "jpeg" ? "jpg" : "png"}`,
+    );
+    setDownloadedId(id);
+  };
+  const saveStyle = (assetId: string) => {
+    const { language, rules, text } = data.currentRevision.brief;
+    setProfileStyle({
+      styleAssetId: assetId, style: data.currentRevision.resolvedStyle,
+      language, rules, textMode: text.mode === "none" ? "none" : "suggest",
+    });
+    setStage("brief");
+  };
+  const afterDownload = (id: string) => {
+    if (downloadedId !== id) return null;
+    const assetId = versions.find(version => version.id === id)?.assetId;
+    if (!assetId) return null;
+    return <div className="flex basis-full flex-wrap gap-2 rounded-xl bg-orange-500/5 p-2">
+      <button type="button" className={studioCompactButton} onClick={() => saveStyle(assetId)}>Save as channel style</button>
+      <button type="button" className={studioCompactButton} onClick={() =>
+        navigate("/ai-thumbnails/generate", { state: { studioStyle: { account, assetId } } })
+      }>Next video with this style</button>
+    </div>;
+  };
   const keep = (id: string) => { void run(() => project.save({ selectedVersionId: id })); };
+  const videoId = data.currentRevision.sourceContext.youtubeVideoId || data.youtubeVideoId;
+  const source = operation.operations.flatMap(op => op.items).find(item =>
+    item.artifact?.kind === "youtube_source" && item.artifact.metadata.videoId === videoId,
+  )?.artifact;
+  const channel = (source?.kind === "youtube_source" && source.metadata.channelTitle) || data.currentRevision.profileSnapshot?.name;
+  const comparison = (items: StudioVersion[], controls?: React.ReactNode) => (
+    <StudioComparison versions={items} portrait={orientation(items[0]) === "portrait"}
+      imageFor={version => assets[assetVersions.findIndex(item => item.assetId === version.assetId)]}
+      title={draft.videoTitle.trim() || data.name} channel={channel}
+      selectedId={data.selectedVersionId} busy={actionsDisabled} onKeep={keep}
+      onView={id => { setVersionId(id); setStage("refine"); }}
+      width={width} onWidth={setWidth} light={light} onLight={setLight} exportSize={exportSize}>
+      {controls}
+    </StudioComparison>
+  );
   // Action keys name the exact request, so a refusal or changed price shows next
   // to the button that asked for it, and never starts a different request.
-  const editKey = (versionId: string, target: ThumbnailEditTarget, text: string) =>
-    `edit:${versionId}:${target}:${text}`;
+  const editKey = (versionId: string, target: ThumbnailEditTarget, text: string, preserve?: StudioEditPreserve[]) =>
+    `edit:${versionId}:${target}:${preserve?.join(",") || ""}:${text}`;
   const overlayKey = (versionId: string, text: string) => `overlay:${versionId}:${text}`;
   const correctionKey = (versionId: string, findingIds: string[]) =>
     `correction:${versionId}:${findingIds.join(",")}`;
@@ -509,17 +545,17 @@ function Workspace({ projectId }: { projectId: string }) {
       { then: (started) => setEditReviews((reviews) => ({ ...reviews, [started.id]: { versionId: id, request } })) },
     );
   };
-  const edit = (id: string, instruction: string, target: ThumbnailEditTarget, rawText?: string) => {
+  const edit = (id: string, instruction: string, target: ThumbnailEditTarget, rawText?: string, preserve?: StudioEditPreserve[]) => {
     if (target === "headline" && rawText !== undefined) {
       project.setDraft({ ...draft, overrides: { ...draft.overrides,
         text: { mode: rawText.trim() ? "exact" : "none", value: rawText.trim() },
       } });
     }
     return startEdit(
-      editKey(id, target, rawText ?? instruction),
+      editKey(id, target, rawText ?? instruction, preserve),
       id,
-      { kind: target, text: rawText ?? instruction },
-      { sourceVersionId: id, instruction },
+      { kind: target, text: rawText ?? instruction, preserve },
+      { sourceVersionId: id, instruction, ...(preserve?.length ? { preserve } : {}) },
     );
   };
   const overlay = (id: string, text: string) => {
@@ -546,9 +582,9 @@ function Workspace({ projectId }: { projectId: string }) {
   // The editor's actions: an AI edit with words to send shows what it changes
   // and keeps right above its priced button (spec §8); a text change is free.
   const editAction = (versionId: string) => (action: ThumbnailEditAction) => {
-    const request: StudioEditRequest = { kind: action.target, text: action.text };
+    const request: StudioEditRequest = { kind: action.target, text: action.text, preserve: action.preserve };
     return paid(
-      action.kind === "overlay" ? overlayKey(versionId, action.text) : editKey(versionId, action.target, action.text),
+      action.kind === "overlay" ? overlayKey(versionId, action.text) : editKey(versionId, action.target, action.text, action.preserve),
       {
         label: action.label,
         credits: action.kind === "overlay" ? 0 : editCredits,
@@ -688,7 +724,7 @@ function Workspace({ projectId }: { projectId: string }) {
         : "All changes saved";
   const editor = (id: string, concept: GeneratedConcept): ControlledThumbnailEditor => ({
     version: { id, imageUrl: concept.thumbnailUrl, editing: concept.editing },
-    onRequestEdit: (_source, instruction, target, rawText) => edit(id, instruction, target, rawText),
+    onRequestEdit: (_source, instruction, target, rawText, preserve) => edit(id, instruction, target, rawText, preserve),
     onRequestOverlay: (_source, text) => overlay(id, text),
     pending: operation.busy,
     editCredits,
@@ -836,6 +872,15 @@ function Workspace({ projectId }: { projectId: string }) {
             onBusyChange={setReferencesBusy}
             value={draft}
             revision={data.currentRevision}
+            profileControl={<div className="text-sm text-zinc-200">Channel profile
+              <button type="button" className={`${studioCompactButton} mt-2 w-full`} onClick={() => {
+                const panel = profilePreferencesRef.current;
+                if (!panel) return;
+                panel.open = true;
+                panel.querySelector("summary")?.focus();
+                panel.scrollIntoView?.({ block: "start", behavior: "smooth" });
+              }}>{data.currentRevision.profileSnapshot?.name || "Choose or create a profile"} <ChevronRight size={14} aria-hidden /></button>
+            </div>}
             onChange={project.setDraft}
             onBlur={() => {
               if (project.dirty && !project.saveError)
@@ -890,6 +935,7 @@ function Workspace({ projectId }: { projectId: string }) {
                 <summary>Channel preferences</summary>
                 <ChannelProfilePanel
                   acceptedStyle={profileStyle}
+                  onCloseEditor={() => setProfileStyle(null)}
                   onApply={async (profile) => {
                     await project.save({ applyProfile: profile });
                   }}
@@ -922,6 +968,7 @@ function Workspace({ projectId }: { projectId: string }) {
                   </StudioSelect>
                 </div>
               </label>
+              {count > 1 && <ConceptModeSelect value={draft.conceptMode} disabled={actionsDisabled} onChange={conceptMode => project.setDraft({ ...draft, conceptMode })} />}
               <label className="flex items-center gap-2 text-sm text-zinc-300">
                 Quality
                 <div className="w-32">
@@ -999,55 +1046,14 @@ function Workspace({ projectId }: { projectId: string }) {
               {generations.map((item) => listedPanel(item))}
             </div>
           )}
-          {versions.length > 0 && (
-            <GeneratedConceptsGrid
-              concepts={concepts}
-              detectedNiche={null}
-              generationTime={null}
-              onClear={() => setStage("brief")}
-              controlled={{
-                selectedId: data.selectedVersionId || undefined,
-                onRefine: concept => { setVersionId(concept.id); setStage("refine"); },
-                onSelect: concept => keep(concept.id),
-                onDownload: (concept, choice) => download(concept.id, choice),
-                getOutputFormat: outputFormat,
-                renderVersionInfo: versionInfo,
-                // Running edits show next to their card while this step is on screen (next to the large image on Refine).
-                renderActions: concept => stage === "choose" && editPanels(concept.id).map(item => <div key={item.key} className="mt-1">{item}</div>),
-              }}
-            />
-          )}
-          {assets.some(asset => asset.error) && <p role="alert" className="text-sm text-amber-200">Some previews could not be refreshed. Your saved images can still be downloaded.</p>}
-          {versions.length > 0 && (
-            <details className="thumbnail-disclosure"><summary>Compare at YouTube size <span className="text-zinc-500">Free</span></summary>
-              <div className="mt-3 flex flex-wrap items-end gap-3">
-                <label className="text-xs text-zinc-300">
-                  Preview size
-                  <StudioSelect
-                    className={studioField}
-                    value={width}
-                    onChange={(event) =>
-                      setWidth(Number(event.target.value) as 160 | 320)
-                    }
-                  >
-                    <option value={320}>320 px</option>
-                    <option value={160}>160 px</option>
-                  </StudioSelect>
-                </label>
-                <label className="flex items-center gap-2 pb-2 text-xs text-zinc-300">
-                  <input
-                    type="checkbox"
-                    checked={light}
-                    onChange={(event) => setLight(event.target.checked)}
-                  />{" "}
-                  Light preview
-                </label>
-              </div>
+          {stage === "choose" && comparisonVersions.length > 0 && comparison(comparisonVersions,
+            (versions.length > 1 || versionsCursor) && <details className="thumbnail-disclosure">
+              <summary>Choose versions to compare</summary>
               <fieldset className="mt-3 space-y-2">
                 <legend className="mb-2 text-sm text-zinc-300">
                   Choose up to three versions of the same format to compare
                 </legend>
-                {versions.map((version, index) => (
+                {versions.map((version) => (
                   <div
                     className="flex items-center gap-3 text-sm"
                     key={version.id}
@@ -1076,11 +1082,7 @@ function Workspace({ projectId }: { projectId: string }) {
                       className={`${current?.id === version.id ? "text-orange-300" : "text-zinc-300"} underline`}
                       onClick={() => {
                         setVersionId(version.id);
-                        if (
-                          compareFormat &&
-                          orientation(version) !== compareFormat
-                        )
-                          setCompareIds([version.id]);
+                        setCompareIds([]);
                       }}
                     >
                       {studioVersionLabel(version)} · {orientation(version)} ·{" "}
@@ -1089,33 +1091,6 @@ function Workspace({ projectId }: { projectId: string }) {
                   </div>
                 ))}
               </fieldset>
-              <div
-                className="mt-3 flex gap-4 overflow-x-auto pb-3"
-                tabIndex={0}
-                aria-label="Thumbnail versions"
-              >
-                {comparisonVersions.map((version, index) => (
-                  <article key={version.id} className="shrink-0">
-                    <button
-                      className={`mb-2 rounded-lg border px-3 py-2 text-xs ${current?.id === version.id ? "border-orange-500 text-orange-300" : "border-white/20"}`}
-                      aria-pressed={current?.id === version.id}
-                      onClick={() => setVersionId(version.id)}
-                    >
-                      {studioVersionLabel(version)} · {version.kind}
-                      {data.selectedVersionId === version.id
-                        ? " · selected"
-                        : ""}
-                    </button>
-                    <ThumbnailPreview
-                      version={version}
-                      title={draft.videoTitle}
-                      width={width}
-                      light={light}
-                      exportSize={exportSize}
-                    />
-                  </article>
-                ))}
-              </div>
               {versionsCursor && (
                 <button
                   className={studioSecondary}
@@ -1138,6 +1113,25 @@ function Workspace({ projectId }: { projectId: string }) {
               )}
             </details>
           )}
+          {versions.length > 0 && (
+            <GeneratedConceptsGrid
+              concepts={concepts}
+              detectedNiche={null}
+              generationTime={null}
+              onClear={() => setStage("brief")}
+              controlled={{
+                selectedId: data.selectedVersionId || undefined,
+                onRefine: concept => { setVersionId(concept.id); setStage("refine"); },
+                onSelect: concept => keep(concept.id),
+                onDownload: (concept, choice) => download(concept.id, choice),
+                getOutputFormat: outputFormat,
+                renderVersionInfo: versionInfo,
+                // Running edits show next to their card while this step is on screen (next to the large image on Refine).
+                renderActions: concept => stage === "choose" && <>{afterDownload(concept.id)}{editPanels(concept.id).map(item => <div key={item.key} className="mt-1">{item}</div>)}</>,
+              }}
+            />
+          )}
+          {assets.some(asset => asset.error) && <p role="alert" className="text-sm text-amber-200">Some previews could not be refreshed. Your saved images can still be downloaded.</p>}
         </StudioCreditsScope>
       </div>
       <div hidden={stage !== "refine"}>
@@ -1150,7 +1144,7 @@ function Workspace({ projectId }: { projectId: string }) {
               title={currentConcept.conceptName}
               subtitle={[currentConcept.conceptDescription, current.instruction].filter(Boolean).join(" · ")}
               onBack={() => setStage("choose")}
-              notes={(earlierInstructions(current) || (checking && current.validation)) ? (
+              notes={(earlierInstructions(current) || current.validation) ? (
                 <div className="space-y-2">
                   {earlierInstructions(current)}
                   <OutputWarnings version={current} checking={checking} />
@@ -1178,6 +1172,7 @@ function Workspace({ projectId }: { projectId: string }) {
                   </StudioSelect>
                 </div>
                 <StudioDownloadButton onDownload={(choice) => download(current.id, choice)} />
+                {stage === "refine" && afterDownload(current.id)}
                 <button
                   type="button"
                   disabled={data.selectedVersionId === current.id}
@@ -1327,39 +1322,12 @@ function Workspace({ projectId }: { projectId: string }) {
                   <button
                     type="button"
                     className={studioCompactButton}
-                    onClick={() => {
-                      setProfileStyle({ styleAssetId: current.assetId });
-                      setStage("brief");
-                    }}
+                    onClick={() => saveStyle(current.assetId)}
                   >
                     Use as channel style reference
                   </button>
                 </div>
-                {parent && (
-                  <details className="thumbnail-disclosure">
-                    <summary>Compare before and after</summary>
-                    <div className="mt-3 flex flex-wrap gap-3">
-                      <div>
-                        <p className="mb-2 text-xs">Before</p>
-                        <ThumbnailPreview
-                          version={parent}
-                          title={draft.videoTitle}
-                          width={width}
-                          light={light}
-                        />
-                      </div>
-                      <div>
-                        <p className="mb-2 text-xs">After</p>
-                        <ThumbnailPreview
-                          version={current}
-                          title={draft.videoTitle}
-                          width={width}
-                          light={light}
-                        />
-                      </div>
-                    </div>
-                  </details>
-                )}
+                {stage === "refine" && pair && comparison(pair)}
               </div>}
             />
           )}

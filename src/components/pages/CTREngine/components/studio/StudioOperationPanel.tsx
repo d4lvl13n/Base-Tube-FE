@@ -1,3 +1,4 @@
+import { generationProgress } from '../../../../../utils/studioGeneration';
 import React from "react";
 import type {
   StudioArtifact,
@@ -40,6 +41,7 @@ export function StudioOperationPanel({
   /** What the work does, shown under its state (for example an edit's change). */
   summary?: React.ReactNode;
 }) {
+  const generation = generationProgress(operation);
   const active = !isStudioTerminal(operation.state);
   const dismissible =
     Boolean(onDismiss) &&
@@ -61,7 +63,14 @@ export function StudioOperationPanel({
           {`${operation.capturedCredits} charged · ${operation.releasedCredits} released`}
         </p>
       </div>
-      {active && (
+      {generation && active && (
+        <div className="space-y-2 text-sm text-zinc-300">
+          <p role="status">{generation.stage} · {generation.label}</p>
+          <progress aria-label="Concepts ready" value={generation.ready} max={generation.total} className="block h-1.5 w-full accent-orange-400" />
+          <p>You can leave this page. Open the project in Projects to check your results.</p>
+        </div>
+      )}
+      {!generation && active && (
         <div className="studio-progress" aria-hidden="true">
           <span />
         </div>
@@ -92,7 +101,9 @@ export function StudioOperationPanel({
             </div>
             {item.errorCode && item.state === "failed" && (
               <p className="mt-1 text-xs text-amber-200">
-                {studioItemFailureMessage(item.errorCode)}
+                {item.action === "audit" && item.errorCode !== "AI_DAILY_CAPACITY" && item.actualCredits === 0
+                  ? "We couldn’t complete the audit. No credits were charged for this audit. Your thumbnail is saved."
+                  : studioItemFailureMessage(item.errorCode)}
               </p>
             )}
             {item.state === "outcome_unknown" && (

@@ -9,7 +9,9 @@ import {
 } from "../../../../api/thumbnailStudio";
 import { studioProject, studioOperation, projectId } from "../../../../tests/fixtures/studio";
 import { useStudioStartAvailability } from "../../../../hooks/useStudioCapabilities";
+import { defaultStudioSettings } from "../../../../types/thumbnailStudio";
 import type { StudioOperation, StudioProject, StudioQuoteInput } from "../../../../types/thumbnailStudio";
+jest.mock('../components/studio/StudioTemplateDrawer', () => ({ StudioTemplateButton: () => null }));
 jest.mock("../../../../api/ctr", () => ({ ctrApi: { applyFinalAdjustments: jest.fn(), auditThumbnail: jest.fn(), getQuota: jest.fn() } }));
 jest.mock("../../../../api/thumbnail", () => ({ thumbnailApi: { editThumbnail: jest.fn() } }));
 jest.mock("../../../../api/thumbnailPackaging", () => ({ thumbnailPackagingApi: { list: jest.fn().mockResolvedValue([]) } }));
@@ -60,6 +62,8 @@ jest.mock("../../../../api/thumbnailStudio", () => ({
     project: jest.fn(),
     asset: jest.fn(),
     exportVersion: jest.fn(),
+    profiles: jest.fn().mockResolvedValue({ items: [], nextCursor: null }),
+    createProfile: jest.fn(),
     quote: jest.fn(),
     operation: jest.fn(),
     start: jest.fn(),
@@ -179,7 +183,7 @@ function app(entry: { search?: string; state?: object } = {}) {
 }
 function open(entry: { search?: string; state?: object } = {}) { return render(app(entry)); }
 const work = () => screen.getByLabelText("Ongoing work and results");
-const creating = () => screen.getByLabelText("Concepts being created");
+const creating = () => screen.findByLabelText("Concepts being created");
 const storedKey = (id: string) => JSON.parse(localStorage.getItem("thumbnail-studio:start:v1:" + id)!).key;
 async function describeBackgroundEdit(refine: HTMLElement) {
   fireEvent.click(refine);
@@ -194,9 +198,9 @@ it("keeps projects readable and exportable while starts are paused, with Generat
   (useStudioStartAvailability as jest.Mock).mockReturnValue({ available: false, message: "Starting new work is paused for now. Your work is saved; try again later." });
   open();
   expect(await screen.findByRole("button", { name: "2. Choose" })).toBeInTheDocument();
-  fireEvent.click(screen.getByText("Compare at YouTube size"));
-  fireEvent.click(screen.getByLabelText("Preview size"));
-  fireEvent.click(screen.getByRole("option", { name: "160 px" }));
+  expect(screen.getByRole("region", { name: "Compare at YouTube size" })).toBeVisible();
+  expect(screen.getByRole("button", { name: "160 px" })).toHaveAttribute("aria-pressed", "true");
+  fireEvent.click(screen.getByRole("button", { name: "320 px" }));
   fireEvent.click(screen.getByRole("button", { name: "Download" }));
   await waitFor(() =>
     expect(api.exportVersion).toHaveBeenCalledWith(
@@ -357,7 +361,7 @@ it("generates in one click: quotes at the price on the button, stores the key, s
   })));
   const [id, key] = api.start.mock.calls[0];
   expect(key).toBe(storedKey(id));
-  expect(await within(creating()).findByRole("heading", { name: "In progress" })).toBeInTheDocument();
+  expect(await within(await creating()).findByRole("heading", { name: "In progress" })).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "2. Choose" })).toHaveAttribute("aria-current", "step");
   // While the concepts are created, the Generate buttons say so and cannot start the same work twice.
   const runningButtons = screen.getAllByRole("button", { name: "Generating 2 concepts…", hidden: true });
@@ -375,7 +379,7 @@ it("handles a double click on Generate once: one quote, one start", async () => 
   fireEvent.click(generate);
   fireEvent.click(generate);
   await waitFor(() => expect(api.start).toHaveBeenCalledTimes(1));
-  await within(creating()).findByRole("heading", { name: "In progress" });
+  await within(await creating()).findByRole("heading", { name: "In progress" });
   expect(api.quote).toHaveBeenCalledTimes(1);
 });
 it("asks once when the quote's price differs from the button: 'The price is now X credits — Generate'", async () => {
@@ -431,7 +435,7 @@ it("prices and starts the same work once more when the brief changed, inside the
   expect(api.quote).toHaveBeenCalledTimes(2);
   expect(api.quote.mock.calls[1][0].items).toEqual(api.quote.mock.calls[0][0].items);
   expect(api.start.mock.calls[1][0]).not.toBe(api.start.mock.calls[0][0]);
-  expect(await within(creating()).findByRole("heading", { name: "In progress" })).toBeInTheDocument();
+  expect(await within(await creating()).findByRole("heading", { name: "In progress" })).toBeInTheDocument();
   expect(screen.queryByText(/Couldn't start/)).not.toBeInTheDocument();
 });
 it("shows a plain error when the new attempt is refused too", async () => {
@@ -686,6 +690,26 @@ it("does not report a successful download when the export fails", async () => {
   fireEvent.click(refine.getByRole("button", { name: "Download" }));
   expect(await refine.findByRole("alert")).toHaveTextContent("Could not download this image");
   expect(downloadStudioBlob).not.toHaveBeenCalled();
+  expect(screen.queryByText("Save as channel style")).toBeNull();
+});
+it("offers the downloaded version for profile review without starting work", async () => {
+  project.currentRevision.brief.language = "fr";
+  open();
+  expect(screen.queryByText("Save as channel style")).toBeNull();
+  fireEvent.click(await screen.findByRole("button", { name: "Download" }));
+  await waitFor(() => expect(screen.getByText("Next video with this style")).toBeVisible());
+  fireEvent.click(screen.getByText("Save as channel style"));
+  const form = within(await screen.findByRole("form", { name: "New profile" }));
+  expect(form.getByText("Français")).toBeVisible();
+  expect(form.getByRole("button", { name: /Ask for style suggestions/ })).toBeInTheDocument();
+  expect(api.createProfile).not.toHaveBeenCalled();
+  fireEvent.change(form.getByLabelText("Profile name"), { target: { value: "Baking" } });
+  fireEvent.click(form.getByText("Save profile"));
+  await waitFor(() => expect(api.createProfile).toHaveBeenCalledWith(expect.objectContaining({
+    name: "Baking", settings: expect.objectContaining({ language: "fr", styleAssetId: "asset-one" }),
+  })));
+  expect(api.quote).not.toHaveBeenCalled();
+  expect(api.start).not.toHaveBeenCalled();
 });
 it("retains free selection and export when the signed preview is unavailable", async () => {
   project.versions[0].asset = null;
@@ -735,4 +759,83 @@ it("keeps an original's label and selection when a newer edit arrives", async ()
   expect(screen.getByRole('heading', { name: originalLabel })).toBeInTheDocument();
   expect(screen.getByText(/Edit · from Imported thumbnail/)).toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Selected version' })).toBeDisabled();
+});
+
+it("quotes both concepts against the revision containing the chosen direction", async () => {
+  open();
+  fireEvent.click(await screen.findByRole("button", { name: "1. Brief" }));
+  fireEvent.click(screen.getByRole("button", { name: "Concept direction" }));
+  fireEvent.click(await screen.findByRole("option", { name: "Variations of the same idea" }));
+  fireEvent.click(screen.getByRole("button", { name: "Generate 2 concepts · 30 credits" }));
+  await waitFor(() => expect(api.start).toHaveBeenCalledTimes(1));
+  expect(project.currentRevision.briefInput.conceptMode).toBe("variations");
+  expect(api.quote.mock.calls[0][0].items.map(item => item.revisionId)).toEqual(["revision-two", "revision-two"]);
+});
+
+it("shows matching generated versions at mobile size with the real title and channel, switches size without spending", async () => {
+  const first = { ...project.versions[0], kind: "generation" as const, outputFormat: "landscape" as const };
+  project.versions = [first, { ...first, id: "portrait", outputFormat: "portrait" }, { ...first, id: "second" }];
+  project.currentRevision.profileSnapshot = {
+    id: "profile", version: 1, name: "Camera club", settings: defaultStudioSettings(),
+  };
+  open();
+  const comparison = within(await screen.findByRole("region", { name: "Compare at YouTube size" }));
+  expect(comparison.getAllByText("A real video")).toHaveLength(2);
+  expect(comparison.getAllByText("Camera club")).toHaveLength(2);
+  const images = comparison.getAllByRole("img", { name: "Thumbnail for A real video" });
+  expect(images).toHaveLength(2);
+  for (const img of images) expect(img.closest("figure")).toHaveStyle({ width: "160px" });
+  fireEvent.click(comparison.getByRole("button", { name: "320 px" }));
+  for (const img of images) expect(img.closest("figure")).toHaveStyle({ width: "320px" });
+  expect(api.quote).not.toHaveBeenCalled();
+  expect(api.start).not.toHaveBeenCalled();
+  expect(api.patchProject).not.toHaveBeenCalled();
+});
+
+it.each<"edit" | "overlay">(["edit", "overlay"])("compares a %s with its actual source and keeps either version without a priced operation", async kind => {
+  const original = project.versions[0];
+  project.versions = [
+    { ...original, id: "edited", kind, parentVersionId: original.id },
+    { ...original, id: "unrelated" },
+    original,
+  ];
+  open();
+  const comparison = within(await screen.findByRole("region", { name: "Compare before and after" }));
+  expect(comparison.getAllByRole("article").map(card => card.getAttribute("aria-label"))).toEqual(["Before", "After"]);
+  fireEvent.click(comparison.getByRole("button", { name: "Keep original" }));
+  await waitFor(() => expect(api.patchProject).toHaveBeenCalledWith(projectId, 1, expect.objectContaining({ selectedVersionId: original.id })));
+  await waitFor(() => expect(comparison.getByRole("button", { name: "Keep original" })).toHaveAttribute("aria-pressed", "true"));
+  fireEvent.click(comparison.getByRole("button", { name: "Keep new version" }));
+  await waitFor(() => expect(api.patchProject).toHaveBeenCalledWith(projectId, 2, expect.objectContaining({ selectedVersionId: "edited" })));
+  expect(api.quote).not.toHaveBeenCalled();
+  expect(api.start).not.toHaveBeenCalled();
+});
+
+it("quotes preservation choices on an edit and shows them during the operation", async () => {
+  open();
+  await describeBackgroundEdit(await screen.findByRole("button", { name: "Refine" }));
+  expect(screen.getByRole("checkbox", { name: /background/i })).toBeDisabled();
+  fireEvent.click(screen.getByRole("checkbox", { name: /product/i }));
+  fireEvent.click(screen.getByRole("checkbox", { name: /headline/i }));
+  expect(screen.getByText(/Try to preserve headline, product/)).toBeInTheDocument();
+  expect(api.quote).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", { name: "Apply edit · 18 credits" }));
+  await waitFor(() => expect(api.start).toHaveBeenCalledTimes(1));
+  expect(api.quote.mock.calls[0][0].items[0].input).toMatchObject({
+    sourceVersionId: "version-one", preserve: ["headline", "product"],
+  });
+  const running = await screen.findByRole("region", { name: "Studio operation" });
+  expect(within(running).getByText(/Try to preserve headline, product/)).toBeInTheDocument();
+});
+
+it("shows manual preservation checks beside the comparison even with automatic checks off", async () => {
+  mockCapabilities = { validation: false };
+  project.versions.unshift({ ...project.versions[0], id: "edit-one", kind: "edit", parentVersionId: "version-one",
+    validation: { schemaVersion: 1, status: "unavailable", validatorVersion: "test", observedText: [],
+      checks: [{ code: "preserve_style", status: "unknown", explanation: "Check the palette against the original." }] } });
+  open();
+  expect((await screen.findAllByText(/Check the palette against the original/)).length).toBeGreaterThan(0);
+  expect(screen.getByText(/Compare the original and the edit for changes to the style/)).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Not an issue" })).toBeNull();
+  expect(api.quote).not.toHaveBeenCalled();
 });

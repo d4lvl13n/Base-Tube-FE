@@ -45,7 +45,10 @@ export interface StudioProfileRef {
   version: number;
 }
 export interface StudioBriefInputV1 {
+  conceptMode?: "explore" | "variations";
   schemaVersion: 1;
+  /** Automatic fallback, below an explicit override and channel profile. */
+  detectedLanguage?: string;
   videoTitle: string;
   summary: string;
   creatorHook: string;
@@ -309,7 +312,10 @@ export type StudioAction =
   | "prepare_brief"
   | "suggest_titles"
   | "describe_style";
+export const STUDIO_EDIT_PRESERVE = ["headline", "style", "product", "background", "composition"] as const;
+export type StudioEditPreserve = (typeof STUDIO_EDIT_PRESERVE)[number];
 export interface StudioItemInput {
+  preserve?: StudioEditPreserve[];
   conceptIndex?: number;
   conceptCount?: number;
   quality?: "standard" | "high";

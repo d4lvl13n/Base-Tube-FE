@@ -34,6 +34,7 @@ interface UseCTREngineReturn {
   
   // Audit
   auditResult: ThumbnailAudit | null;
+  auditContext?: AuditContext;
   /** The saved audit, or null (not saved yet, or the audit could not be saved): never link to a null id. */
   auditId: number | null;
   auditThumbnailUrl: string | null; // NEW - Thumbnail URL from audit
@@ -41,7 +42,7 @@ interface UseCTREngineReturn {
   auditProgress: AuditProgress;
   auditByUrl: (imageUrl: string, includePersonas?: boolean, context?: AuditContext) => Promise<void>;
   auditByFile: (file: File, includePersonas?: boolean, context?: AuditContext) => Promise<void>;
-  auditByYouTube: (youtubeUrl: string, includePersonas?: boolean) => Promise<void>;
+  auditByYouTube: (youtubeUrl: string, includePersonas?: boolean, context?: AuditContext) => Promise<void>;
   clearAuditResult: () => void;
   
   // Audit History & Stats
@@ -104,6 +105,7 @@ export const useCTREngine = (): UseCTREngineReturn => {
   const { usageAccess, isLoadingQuota, refreshQuota } = useStudioBalance(accountId, isAuthLoaded && (authMethod === AuthMethod.WEB3 ? !isWeb3Authenticated || Boolean(web3User) : !isSignedIn || Boolean(clerkUser)));
   
   // Audit state
+  const [auditContext, setAuditContext] = useState<AuditContext>();
   const [auditResult, setAuditResult] = useState<ThumbnailAudit | null>(null);
   const [auditId, setAuditId] = useState<number | null>(null);
   const [auditThumbnailUrl, setAuditThumbnailUrl] = useState<string | null>(null);
@@ -218,6 +220,7 @@ export const useCTREngine = (): UseCTREngineReturn => {
         context,
       });
       
+      setAuditContext(context);
       setAuditResult(result.audit);
       setAuditId(result.auditId ?? null);  // null: returned but not saved
       setAuditProgress({
@@ -258,7 +261,9 @@ export const useCTREngine = (): UseCTREngineReturn => {
         includePersonas,
         context,
       });
+      setAuditThumbnailUrl(`data:${file.type};base64,${base64}`);
       
+      setAuditContext(context);
       setAuditResult(result.audit);
       setAuditId(result.auditId ?? null);  // null: returned but not saved
       setAuditProgress({
@@ -294,6 +299,7 @@ export const useCTREngine = (): UseCTREngineReturn => {
     try {
       const result = await ctrApi.auditYouTubeThumbnail(youtubeUrl, includePersonas, context);
       
+      setAuditContext(context);
       setAuditResult(result.audit);
       setAuditId(result.auditId ?? null);  // null: returned but not saved
       setAuditThumbnailUrl(result.thumbnailUrl);  // Store the thumbnail URL
@@ -317,6 +323,7 @@ export const useCTREngine = (): UseCTREngineReturn => {
   }, [clearError, handleError, refreshQuota]);
   
   const clearAuditResult = useCallback(() => {
+    setAuditContext(undefined);
     setAuditResult(null);
     setAuditId(null);
     setAuditThumbnailUrl(null);
@@ -502,6 +509,7 @@ export const useCTREngine = (): UseCTREngineReturn => {
     
     // Audit
     auditResult,
+    auditContext,
     auditId,
     auditThumbnailUrl,
     youtubeMetadata,

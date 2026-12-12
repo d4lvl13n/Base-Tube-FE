@@ -9,6 +9,7 @@ import AIThumbnailsLayout from './AIThumbnailsLayout';
 import { ThumbnailAuditForm } from './components/ThumbnailAuditForm';
 import { ThumbnailAuditResult } from './components/ThumbnailAuditResult';
 import { BuyCreditsModal } from './components/BuyCreditsModal';
+import { useStudioAccount } from '../../../hooks/useStudioAccount';
 import useCTREngine from '../../../hooks/useCTREngine';
 import { auditCapacityMessage, useWelcomeOffer } from '../../../hooks/useWelcomeOffer';
 import { catalogTrial, useSubscriptionPlans } from '../../../hooks/useSubscription';
@@ -19,7 +20,9 @@ import { TechnicalErrorDetail } from '../../common/TechnicalErrorDetail';
 
 // Note: Auth is handled inside useCTREngine which checks both Clerk and Web3
 
-const AuditPage: React.FC = () => {
+const AuditPage: React.FC = () => <AccountAudit key={useStudioAccount()} />;
+
+const AccountAudit: React.FC = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const auditIdParam = searchParams.get('id');
   // "Audit this thumbnail" in the gallery opens the form on that image.
@@ -31,6 +34,7 @@ const AuditPage: React.FC = () => {
     auditByYouTube,
     auditProgress,
     auditResult,
+    auditContext,
     auditThumbnailUrl,
     youtubeMetadata,
     clearAuditResult,
@@ -185,7 +189,8 @@ const AuditPage: React.FC = () => {
           >
             <ThumbnailAuditResult 
               audit={displayAudit} 
-              thumbnailUrl={auditThumbnailUrl || undefined}
+              context={isViewingHistorical ? undefined : auditContext}
+              thumbnailUrl={isViewingHistorical ? undefined : auditThumbnailUrl || undefined}
               youtubeMetadata={isViewingHistorical ? undefined : youtubeMetadata}
               onClear={handleReset} 
             />

@@ -50,8 +50,10 @@ export function ChannelProfilePanel({
   onApply,
   describeAction,
   acceptedStyle,
+  onCloseEditor,
   editProfileId,
 }: {
+  onCloseEditor?: () => void;
   acceptedStyle?: Partial<StudioProfileSettings> | null;
   onApply?: (profile: StudioProfileRef | null) => Promise<void>;
   /** The free one-click "Ask for style suggestions" for a style image (Studio projects). */
@@ -85,10 +87,14 @@ export function ChannelProfilePanel({
   const [quota, setQuota] = useState<ProfileQuotaProblem | null>(null);
   const plan = useMySubscription();
   const plans = useSubscriptionPlans();
+  const styleLimit = acceptedStyle?.styleAssetId && !editing ? profileLimitReached(plan.data, plans.data) : null;
   useEffect(() => {
     if (acceptedStyle) {
       setSettings((previous) => ({
         ...previous,
+        language: acceptedStyle.language ?? previous.language,
+        rules: acceptedStyle.rules ?? previous.rules,
+        textMode: acceptedStyle.textMode ?? previous.textMode,
         style: normalizeStudioStyle({ ...previous.style, ...studioStyleOverrides(acceptedStyle.style) }),
         ...("styleAssetId" in acceptedStyle
           ? { styleAssetId: acceptedStyle.styleAssetId || null }
@@ -329,7 +335,11 @@ export function ChannelProfilePanel({
               Load more profiles
             </button>
           )}
-          {open && (
+          {acceptedStyle?.styleAssetId && !editing && profiles.data?.items.some(profile => !profile.readOnly) && (
+            <p className="mt-3 text-xs text-zinc-300">To update an existing channel, choose Edit and use this image as its style reference.</p>
+          )}
+          {styleLimit && !quota && <ProfileQuotaNotice problem={{ kind: "limit", details: styleLimit }} className="mt-3" />}
+          {open && !styleLimit && (
             <form
               ref={formRef}
               aria-label={editing ? `Edit ${editing.name}` : "New profile"}
@@ -356,6 +366,7 @@ export function ChannelProfilePanel({
                       isDefault,
                     });
                   setOpen(false);
+                  onCloseEditor?.();
                 });
               }}
             >
@@ -501,6 +512,12 @@ export function ChannelProfilePanel({
                 >
                   Review my existing logo, face and brand settings
                 </button>
+                {acceptedStyle?.styleAssetId && settings.styleAssetId !== acceptedStyle.styleAssetId && (
+                  <button type="button" className={studioSecondary}
+                    onClick={() => setSettings({ ...settings, styleAssetId: acceptedStyle.styleAssetId || null })}>
+                    Use this image as the style reference
+                  </button>
+                )}
                 {settings.styleAssetId && describeAction && (
                   <div className="mt-2">{describeAction(settings.styleAssetId)}</div>
                 )}
@@ -521,7 +538,7 @@ export function ChannelProfilePanel({
                   <button
                     type="button"
                     className={studioSecondary}
-                    onClick={() => setOpen(false)}
+                    onClick={() => { setOpen(false); onCloseEditor?.(); }}
                   >
                     Cancel
                   </button>

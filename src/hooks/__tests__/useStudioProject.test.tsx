@@ -193,3 +193,19 @@ it("marks the project lists stale after a rename, archive or selection so they r
   for (const key of lists) expect(client.getQueryState(key)?.isInvalidated).toBe(true);
   expect(client.getQueryState(other)?.isInvalidated).toBe(false);
 });
+
+it("redetects reviewed source text and preserves an explicit language through later imports", async () => {
+  const { result } = renderHook(() => useStudioProject(projectId), { wrapper });
+  await waitFor(() => expect(result.current.draft).not.toBeNull());
+  await act(async () => {
+    result.current.setDraft({ ...result.current.draft!, videoTitle: "Le secret du pain au levain" });
+    await result.current.save({ sourceProposalOperationId: "source-one" });
+  });
+  expect(result.current.draft?.detectedLanguage).toBe("fr");
+  await act(async () => {
+    result.current.setDraft({ ...result.current.draft!, videoTitle: "How to make bread", overrides: { language: "de" } });
+    await result.current.save({ sourceProposalOperationId: "source-two" });
+  });
+  expect(result.current.draft?.overrides.language).toBe("de");
+  expect(result.current.draft?.detectedLanguage).toBeUndefined();
+});

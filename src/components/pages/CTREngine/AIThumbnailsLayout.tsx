@@ -7,6 +7,7 @@ import { CTRUsageAccess } from '../../../types/ctr';
 import AIThumbnailsSidebar from './components/AIThumbnailsSidebar';
 import AIThumbnailsHeader from './components/AIThumbnailsHeader';
 import HelpCard from './components/HelpCard';
+import { StudioGenerationNotices } from './components/studio/StudioGenerationNotices';
 import StudioWelcomeCard from './components/StudioWelcomeCard';
 import './styles/aiStudio.css';
 
@@ -107,6 +108,7 @@ export const AIThumbnailsLayout: React.FC<AIThumbnailsLayoutProps> = ({
               <div className="ai-studio-content max-w-5xl mx-auto">
                 {/* A new account from AI Thumbnails: its welcome, in place of base.tube's onboarding. */}
                 <StudioWelcomeCard />
+                <StudioGenerationNotices />
                 {children}
               </div>
             </main>

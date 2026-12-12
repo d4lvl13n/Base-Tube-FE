@@ -1,10 +1,11 @@
 import React from "react";
-import type { StudioBrief, StudioItemInput } from "../../../../../types/thumbnailStudio";
+import { STUDIO_EDIT_PRESERVE, type StudioBrief, type StudioItemInput } from "../../../../../types/thumbnailStudio";
 import type { ThumbnailEditTarget } from "../../../../common/PreciseThumbnailEditor";
 
 export type StudioEditKind = ThumbnailEditTarget | "overlay" | "correction";
 export interface StudioEditRequest {
   kind: StudioEditKind;
+  preserve?: StudioItemInput["preserve"];
   /** The creator's own words: requested change, exact headline or correction text. */
   text: string;
 }
@@ -30,7 +31,9 @@ export function loadStudioEditReviews(account: string, projectId: string): Recor
         return (
           typeof entry?.versionId === "string" &&
           editKinds.includes(entry.request?.kind) &&
-          typeof entry.request?.text === "string"
+          typeof entry.request?.text === "string" &&
+          (entry.request.preserve === undefined || (Array.isArray(entry.request.preserve) &&
+            entry.request.preserve.every(value => STUDIO_EDIT_PRESERVE.includes(value))))
         );
       }),
     ) as Record<string, StudioEditReview>;
@@ -56,7 +59,7 @@ export function studioEditRequestFromItem(item: { action: string; input: StudioI
   if (item.action === "overlay") return { kind: "overlay", text: item.input.text || "" };
   if (item.input.selectedFindingIds?.length)
     return { kind: "correction", text: item.input.instruction || "" };
-  return { kind: "custom", text: item.input.instruction || "" };
+  return { kind: "custom", text: item.input.instruction || "", preserve: item.input.preserve };
 }
 const kept: Record<StudioEditKind, string> = {
   custom: "Everything the request does not ask to change",
@@ -81,6 +84,7 @@ export function studioEditSummary(brief: StudioBrief, request: StudioEditRequest
           : "Remove the headline text."
         : text;
   const keep = [kept[request.kind]];
+  if (request.preserve?.length) keep.unshift(`Try to preserve ${request.preserve.join(", ")}`);
   const changesText = request.kind === "headline" || request.kind === "overlay";
   if (!changesText && brief.text.mode === "exact" && brief.text.value)
     keep.push(`Exact text: “${brief.text.value}”`);

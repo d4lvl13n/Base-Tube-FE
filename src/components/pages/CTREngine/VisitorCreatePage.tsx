@@ -1,11 +1,12 @@
-import { observeLayoutChanges } from '../../../utils/observeLayoutChanges';
-import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useStudioBarBounds } from '../../../hooks/useStudioBarBounds';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { ArrowRight, Sparkles } from 'lucide-react';
 import AIThumbnailsLayout from './AIThumbnailsLayout';
 import { ThumbnailBriefForm, TemplateGuidedText } from './components/ThumbnailBriefForm';
 import { templateDirection } from './components/studio/StudioTemplateDrawer';
-import { StudioLayoutPicker } from './components/studio/BriefReview';
+import { AuditSource } from './components/AuditSource';
+import { BriefLanguage, StudioLayoutPicker } from './components/studio/BriefReview';
 import { studioField } from './components/studio/StudioControls';
 import { StudioSelect } from './components/studio/StudioSelect';
 import { useWelcomeOffer, visitorWelcomeLine } from '../../../hooks/useWelcomeOffer';
@@ -31,18 +32,7 @@ export default function VisitorCreatePage({ usageAccess, isLoadingQuota }: {
   isLoadingQuota: boolean;
 }) {
   const flow = useRef<HTMLDivElement>(null);
-  const [barBounds, setBarBounds] = useState<{ left: number; width: number }>();
-  useLayoutEffect(() => {
-    const element = flow.current;
-    if (!element) return;
-    const measure = () => {
-      const { left, width } = element.getBoundingClientRect();
-      setBarBounds((current) => current?.left === left && current.width === width ? current : { left, width });
-    };
-    measure();
-    const workspace = element.closest('.ai-studio-workspace');
-    return observeLayoutChanges(workspace ? [element, workspace] : [element], measure);
-  }, []);
+  const barBounds = useStudioBarBounds(flow);
   const [params] = useSearchParams();
   const location = useLocation();
   const navigate = useNavigate();
@@ -53,6 +43,8 @@ export default function VisitorCreatePage({ usageAccess, isLoadingQuota }: {
   const [restored] = useState(() => params.has('draft') || !params.has('prompt') ? loadStudioDraft(params.get('draft')) : null);
   const draftId = useRef(restored?.id || createStudioDraftId());
   const [videoTitle, setVideoTitle] = useState(restored?.draft.videoTitle ?? (params.get('prompt') || '').slice(0, 500));
+  const [audit, setAudit] = useState(restored?.draft.audit);
+  const [language, setLanguage] = useState(restored?.draft.language || '');
   const [creatorHook, setCreatorHook] = useState(restored?.draft.creatorHook || '');
   const [description, setDescription] = useState(restored?.draft.description || '');
   const [direction, setDirection] = useState(restored?.draft.direction || '');
@@ -68,11 +60,11 @@ export default function VisitorCreatePage({ usageAccess, isLoadingQuota }: {
   const draftSnapshot = useRef<StudioDraft>();
   draftSnapshot.current = {
     videoTitle, creatorHook, description, direction, headline, format, quality: 'high', count,
-    niche: null, includeFace: false, savedStyleHasLogo: false, localFiles: [], textMode, layout,
+    language, audit, niche: audit?.niche || null, includeFace: false, savedStyleHasLogo: false, localFiles: [], textMode, layout,
   };
   const persistDraft = useCallback(() => {
     const draft = draftSnapshot.current;
-    if (draft && (draft.videoTitle || draft.creatorHook || draft.description || draft.direction || draft.headline || draft.format !== 'landscape' || draft.count !== 2 || draft.layout !== 'auto' || draft.textMode !== 'suggest')) saveStudioDraft(draftId.current, draft);
+    if (draft && (draft.audit || draft.language || draft.videoTitle || draft.creatorHook || draft.description || draft.direction || draft.headline || draft.format !== 'landscape' || draft.count !== 2 || draft.layout !== 'auto' || draft.textMode !== 'suggest')) saveStudioDraft(draftId.current, draft);
     else clearStudioDraft(draftId.current);
   }, []);
   // Bind the incoming idea to this tab's draft before auth can replace this page.
@@ -90,7 +82,7 @@ export default function VisitorCreatePage({ usageAccess, isLoadingQuota }: {
   useEffect(() => {
     if (firstDraftRender.current) { firstDraftRender.current = false; return; }
     persistDraft();
-  }, [videoTitle, creatorHook, description, direction, headline, format, count, layout, textMode, persistDraft]);
+  }, [videoTitle, creatorHook, description, direction, headline, format, count, layout, textMode, language, audit, persistDraft]);
   useEffect(() => {
     const save = () => persistDraft();
     window.addEventListener(SAVE_STUDIO_DRAFT_EVENT, save);
@@ -99,6 +91,12 @@ export default function VisitorCreatePage({ usageAccess, isLoadingQuota }: {
   }, [persistDraft]);
   const discardDraft = () => {
     clearStudioDraft(draftId.current); draftId.current = createStudioDraftId();
+    setAudit(undefined); setLanguage('');
+    if (params.has('draft')) {
+      const next = new URLSearchParams(params);
+      next.delete('draft');
+      navigate({ pathname: location.pathname, search: next.toString(), hash: location.hash }, { replace: true, state: location.state });
+    }
     setVideoTitle(''); setCreatorHook(''); setDescription(''); setDirection(''); setHeadline('');
     setTextMode('suggest'); setLayout('auto'); setFormat('landscape'); setCount(2);
   };
@@ -119,6 +117,7 @@ export default function VisitorCreatePage({ usageAccess, isLoadingQuota }: {
         <div><p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#fa7517]">AI Thumbnail Studio</p><p className="mt-1 text-sm text-zinc-400">Your next video, made unmissable.</p></div>
         <nav aria-label="Thumbnail creation progress" className="flex items-center gap-4 text-sm"><span aria-current="step" className="text-orange-400">1. Brief</span><ArrowRight className="h-3 w-3 text-zinc-600" /><span className="text-zinc-500">2. Choose</span><ArrowRight className="h-3 w-3 text-zinc-600" /><span className="text-zinc-500">3. Refine</span></nav>
       </header>
+      {audit && <AuditSource audit={audit} />}
       <form onSubmit={createAccount} aria-label="Thumbnail brief" noValidate>
         <ThumbnailBriefForm value={{ videoTitle, creatorHook, description, direction, headline, format }} onDiscard={discardDraft}
           onUseTemplate={template => {
@@ -129,6 +128,7 @@ export default function VisitorCreatePage({ usageAccess, isLoadingQuota }: {
           }}
           onChange={patch => { if (patch.videoTitle !== undefined) setVideoTitle(patch.videoTitle); if (patch.creatorHook !== undefined) setCreatorHook(patch.creatorHook); if (patch.description !== undefined) setDescription(patch.description); if (patch.direction !== undefined) setDirection(patch.direction); if (patch.format !== undefined) setFormat(patch.format); }}
           limits={{ title: 500, description: 3000, direction: 3000, headline: 90 }}
+          languageControl={<BriefLanguage narrative={{ videoTitle, creatorHook, summary: description }} language={language} onChange={setLanguage} />}
           headlineControl={<div className="mt-4 space-y-3">
             <TemplateGuidedText filled={!missingWords}>
             <label className="block text-sm text-zinc-200">Text on the thumbnail<StudioSelect aria-label="Text on the thumbnail" className={studioField} value={textMode} onChange={event => setTextMode(event.target.value as TextMode)}><option value="suggest">Suggest a short headline</option><option value="exact">Use my exact words</option><option value="none">No added text</option></StudioSelect></label>

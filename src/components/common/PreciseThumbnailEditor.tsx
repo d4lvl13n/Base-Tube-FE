@@ -3,6 +3,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { ThumbnailConversationState, ThumbnailEditing } from '../../types/thumbnail';
 import { studioCreditsLabel } from '../../utils/studioPricing';
 import { studioTransportMessage } from '../../api/studioErrors';
+import { STUDIO_EDIT_PRESERVE, type StudioEditPreserve } from '../../types/thumbnailStudio';
 import { StudioSelect } from './ThumbnailSelect';
 
 export interface ThumbnailEditVersion {
@@ -28,6 +29,7 @@ const editTargets: Array<[ThumbnailEditTarget, string]> = [
 /** An AI edit or a text change that the controlled editor can send in one click. */
 export interface ThumbnailEditAction {
   kind: 'edit' | 'overlay';
+  preserve?: StudioEditPreserve[];
   /** The AI edit target ('headline' for the text edits and text changes). */
   target: ThumbnailEditTarget;
   /** The creator's own words: the requested change or the exact headline ('' removes the text). */
@@ -50,7 +52,7 @@ export interface ControlledThumbnailEditor {
    * the requested change. A promise resolving truthy means the edit started:
    * the field it came from is cleared.
    */
-  onRequestEdit: (source: ThumbnailEditVersion, instruction: string, target: ThumbnailEditTarget, rawText?: string) => void | Promise<unknown>;
+  onRequestEdit: (source: ThumbnailEditVersion, instruction: string, target: ThumbnailEditTarget, rawText?: string, preserve?: StudioEditPreserve[]) => void | Promise<unknown>;
   onRequestOverlay?: (source: ThumbnailEditVersion, text: string) => void | Promise<unknown>;
   pending?: boolean;
   /** The price of one AI edit, on the plain buttons ('Apply edit · 18 credits'). */
@@ -80,6 +82,7 @@ export function PreciseThumbnailEditor({ initial, onRefine, onChange, disabled =
   const [index, setIndex] = useState(0);
   const [target, setTarget] = useState<ThumbnailEditTarget>('custom');
   const [adjustments, setAdjustments] = useState(initialVersion.editing);
+  const [preserve, setPreserve] = useState<StudioEditPreserve[]>([]);
   const [instruction, setInstruction] = useState('');
   const [headline, setHeadline] = useState('');
   const [busy, setBusy] = useState(false);
@@ -89,7 +92,7 @@ export function PreciseThumbnailEditor({ initial, onRefine, onChange, disabled =
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
   const selectVersion = (next: number) => { setIndex(next); onChange?.(versions[next]); setError(''); setAdjustments(versions[next].editing); setHeadline(''); };
   useEffect(() => {
-    if (controlled) { setAdjustments(controlled.version.editing); setInstruction(''); setHeadline(''); setError(''); }
+    if (controlled) { setAdjustments(controlled.version.editing); setPreserve([]); setInstruction(''); setHeadline(''); setError(''); }
     // A refreshed signed URL must not clear an in-progress text draft.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [controlled?.version.id]);
@@ -112,8 +115,10 @@ export function PreciseThumbnailEditor({ initial, onRefine, onChange, disabled =
     const request = removeText ? REMOVE_TEXT_INSTRUCTION : preciseEditInstruction(editTarget, text);
     if (controlled) {
       requestControlled(
-        () => controlled.onRequestEdit(controlled.version, request, editTarget, removeText ? '' : text.trim()),
-        () => { if (editTarget === 'headline') setHeadline(''); else setInstruction(''); },
+        () => editTarget !== 'headline' && preserve.length
+          ? controlled.onRequestEdit(controlled.version, request, editTarget, text.trim(), preserve)
+          : controlled.onRequestEdit(controlled.version, request, editTarget, removeText ? '' : text.trim()),
+        () => { if (editTarget === 'headline') setHeadline(''); else { setInstruction(''); setPreserve([]); } },
       );
       return;
     }
@@ -198,19 +203,40 @@ export function PreciseThumbnailEditor({ initial, onRefine, onChange, disabled =
           {action({ kind: 'edit', target: 'headline', text: '', label: 'Remove text', disabled: controlledBusy, secondary: true, run: () => void submit('', 'headline', true) })}
         </div>
       </fieldset>;
+    const changing = (choice: ThumbnailEditTarget) => choice === 'framing' ? 'composition' : choice;
     const changeSection = <div className="min-w-0 space-y-2">
       {heading('Change something')}
       <div className="grid gap-2 sm:grid-cols-[minmax(0,13rem)_minmax(0,1fr)]">
         <label className="block text-xs text-zinc-400">What to change
-          <div className="mt-1"><StudioSelect aria-label="Edit target" value={target} disabled={controlledBusy} onChange={e => setTarget(e.target.value as ThumbnailEditTarget)}>
+          <div className="mt-1"><StudioSelect aria-label="Edit target" value={target} disabled={controlledBusy} onChange={e => {
+            const next = e.target.value as ThumbnailEditTarget;
+            setTarget(next);
+            setPreserve(items => items.filter(item => item !== changing(next)));
+          }}>
             {editTargets.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
           </StudioSelect></div>
         </label>
         <label className="block text-xs text-zinc-400">How
-          <textarea aria-label="Edit instruction" value={instruction} onChange={e => setInstruction(e.target.value)} maxLength={1200} rows={2} disabled={controlledBusy} placeholder="Describe the change. Everything else stays the same." className={`mt-1 ${field}`} />
+          <textarea aria-label="Edit instruction" value={instruction} onChange={e => setInstruction(e.target.value)} maxLength={1200} rows={2} disabled={controlledBusy} placeholder="Describe the change you want." className={`mt-1 ${field}`} />
         </label>
       </div>
-      {action({ kind: 'edit', target, text: instruction.trim(), label: 'Apply edit', disabled: controlledBusy || !instruction.trim(), secondary: false, run: () => void submit() })}
+      <fieldset disabled={controlledBusy} className="space-y-1.5">
+        <legend className="text-xs font-medium text-zinc-200">What should stay the same?</legend>
+        <div className="flex flex-wrap gap-2">
+          {STUDIO_EDIT_PRESERVE.map(item => (
+            <label key={item} className={`inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-sm capitalize ${preserve.includes(item) ? 'border-orange-400 bg-orange-500/10' : 'border-white/15'} ${item === changing(target) ? 'opacity-40' : 'cursor-pointer'}`}>
+              <input type="checkbox" checked={preserve.includes(item)} disabled={item === changing(target)}
+                onChange={event => {
+                  const checked = event.target.checked;
+                  setPreserve(previous => STUDIO_EDIT_PRESERVE.filter(key => key === item ? checked : previous.includes(key)));
+                }} />
+              {item}
+            </label>
+          ))}
+        </div>
+        <p className="text-xs text-zinc-400">AI can still change details. Compare the result with your original.</p>
+      </fieldset>
+      {action({ kind: 'edit', target, preserve, text: instruction.trim(), label: 'Apply edit', disabled: controlledBusy || !instruction.trim(), secondary: false, run: () => void submit() })}
     </div>;
     return <div className={controlled.panel ? 'space-y-3 text-sm text-white' : 'mt-3 space-y-4 rounded-xl border border-white/10 bg-black/25 p-3 text-sm text-white'}>
       {showText && textSection}
@@ -254,7 +280,7 @@ export function PreciseThumbnailEditor({ initial, onRefine, onChange, disabled =
     <label className="block text-xs text-gray-400">Edit target<select aria-label="Edit target" value={target} disabled={editingBusy || disabled} onChange={e => setTarget(e.target.value as ThumbnailEditTarget)} className="my-1 w-full rounded-lg bg-gray-900 p-2 text-white">
       {editTargets.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
     </select></label>
-    <textarea aria-label="Edit instruction" value={instruction} onChange={e => setInstruction(e.target.value)} maxLength={1200} rows={2} disabled={editingBusy || disabled} placeholder="Describe the change. Everything else stays the same." className="w-full rounded-lg bg-gray-900 p-2 text-sm" />
+    <textarea aria-label="Edit instruction" value={instruction} onChange={e => setInstruction(e.target.value)} maxLength={1200} rows={2} disabled={editingBusy || disabled} placeholder="Describe the change you want." className="w-full rounded-lg bg-gray-900 p-2 text-sm" />
     {error && <p role="alert" className="my-2 text-xs text-red-300">{error}</p>}
     <div className="mt-2 flex flex-wrap items-center gap-2">
       <button type="button" disabled={editingBusy || disabled || !instruction.trim()} onClick={() => submit()} className="rounded-lg bg-white px-3 py-2 text-black disabled:opacity-40">{busy ? 'Editing…' : 'Apply edit'}</button>

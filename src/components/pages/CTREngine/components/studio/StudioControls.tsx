@@ -173,21 +173,17 @@ export function AssetInput({
     </div>
   );
 }
-/**
- * What the automatic check found on a version: only the checks that did not
- * pass, each with "Is this issue present?". Nothing when the check is turned
- * off (`checking` false: capabilities.validation), did not run, or passed; a
- * short note when it ran but could not check.
- */
+/** Preserve requests still need a manual comparison when automatic checks are unavailable. */
 export function OutputWarnings({ version, checking = true }: { version: StudioVersion; checking?: boolean }) {
   const validation = version.validation;
   const warningId = useId();
-  const checks =
-    validation?.checks.filter((check) => check.status !== "pass") || [];
-  if (!checking || !validation) return null;
-  if (validation.status === "unavailable")
-    return <p className="text-xs text-zinc-400">Automatic check unavailable for this image.</p>;
-  if (!checks.length) return null;
+  if (!validation) return null;
+  const automatic = checking && validation.status === "checked";
+  const checks = validation.checks.filter(check => check.status !== "pass" &&
+    (automatic || check.code.startsWith("preserve_")));
+  if (!checks.length) return checking && !automatic
+    ? <p className="text-xs text-zinc-400">Automatic check unavailable for this image.</p>
+    : null;
   return (
     <div className="space-y-1 text-xs">
       {checks.map((check, index) => (
@@ -196,9 +192,13 @@ export function OutputWarnings({ version, checking = true }: { version: StudioVe
             className="rounded-lg border border-white/10 p-2 text-amber-200"
           >
             <p id={`${warningId}-${index}`}>
+              {check.code.startsWith("preserve_") && <strong className="capitalize">{check.code.slice(9)} · </strong>}
               {check.status === "unknown" ? "Check manually: " : "Review: "}
               {check.explanation}
             </p>
+            {check.code.startsWith("preserve_") && check.expected && check.observed && (
+              <p className="mt-1 break-words text-zinc-300">Expected “{check.expected}” · Observed “{check.observed}”</p>
+            )}
             {check.status === "warning" &&
               (STUDIO_VALIDATION_CHECK_CODES as readonly string[]).includes(
                 check.code,
@@ -263,6 +263,8 @@ export function ThumbnailPreviewFigure({
   unavailable = false,
   portrait,
   title,
+  channel,
+  feed = false,
   width = 320,
   light = false,
   exportSize = "original",
@@ -271,6 +273,8 @@ export function ThumbnailPreviewFigure({
   unavailable?: boolean;
   portrait: boolean;
   title: string;
+  channel?: string;
+  feed?: boolean;
   width?: 160 | 320;
   light?: boolean;
   exportSize?: "original" | "youtube";
@@ -278,7 +282,7 @@ export function ThumbnailPreviewFigure({
   return (
     <figure
       style={{ width, maxWidth: "100%" }}
-      className={`${light ? "bg-white text-zinc-900" : "bg-[#111111] text-white"} rounded-lg p-2`}
+      className={`${light ? "bg-white text-zinc-900" : "bg-[#111111] text-white"} rounded-lg ${feed ? "" : "p-2"}`}
     >
       {image ? (
         <img
@@ -301,11 +305,12 @@ export function ThumbnailPreviewFigure({
         </div>
       )}
       <figcaption
-        className={`${width === 160 ? "text-[11px]" : "text-sm"} mt-2 font-medium leading-snug`}
+        className={`${width === 160 ? "text-[11px]" : "text-sm"} mt-2 font-medium leading-snug ${feed ? "line-clamp-2 break-words px-1" : ""}`}
       >
         {title || "Your video title"}
       </figcaption>
-      {image && (
+      {feed && channel && <p className="mt-1 truncate px-1 pb-1 text-xs opacity-75">{channel}</p>}
+      {!feed && image && (
         <p className="mt-1 text-[10px] opacity-60">
           {image.width} × {image.height}
           {exportSize === "youtube" ? " · Fit with borders if needed" : ""}

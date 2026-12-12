@@ -1,3 +1,4 @@
+import { followGeneration, pendingGenerations } from '../utils/studioGeneration';
 import { useStudioAccount } from "./useStudioAccount";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useQueries, useQueryClient } from "@tanstack/react-query";
@@ -314,14 +315,20 @@ export function useStudioOperation(
   const account = useStudioAccount();
   const storageScope = `${account}:${scope}`;
   const client = useQueryClient();
-  const [ids, setIds] = useState<string[]>(() => readStoredIds(storageScope));
+  // A first generation may have finished between the create response and
+  // opening its project. Include the accepted ID even if activeOperations is empty.
+  const resume = useCallback(() => Array.from(new Set([
+    ...readStoredIds(storageScope),
+    ...pendingGenerations(account).filter(job => job.projectId === scope).map(job => job.operationId),
+  ])), [account, scope, storageScope]);
+  const [ids, setIds] = useState<string[]>(resume);
   const [retryLinks, setRetryLinks] = useState<Record<string, StudioRetryLink>>(() =>
     readRetryLinks(storageScope),
   );
   useEffect(() => {
-    setIds(readStoredIds(storageScope));
+    setIds(resume());
     setRetryLinks(readRetryLinks(storageScope));
-  }, [storageScope]);
+  }, [storageScope, resume]);
   const [actions, setActions] = useState<Record<string, StudioActionState>>({});
   const [busy, setBusy] = useState(false);
   const [working, setWorking] = useState<string | null>(null);
@@ -438,6 +445,8 @@ export function useStudioOperation(
   );
   const remember = useCallback(
     (operation: StudioOperation) => {
+      if (operation.startedAt && operation.items.length && operation.items.every(item => item.projectId === scope && item.action === "generate"))
+        followGeneration(account, scope, operation.id);
       client.setQueryData(
         studioOperationKey(operation.id, account),
         (old: StudioOperation | undefined) =>
@@ -447,7 +456,7 @@ export function useStudioOperation(
         Array.from(new Set([...previous, operation.id])).slice(-20),
       );
     },
-    [client, account, updateIds],
+    [client, account, scope, updateIds],
   );
   const storeRetryLinks = useCallback(
     (change: (previous: Record<string, StudioRetryLink>) => Record<string, StudioRetryLink>) =>

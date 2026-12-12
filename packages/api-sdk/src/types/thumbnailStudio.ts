@@ -2,6 +2,7 @@
 export const STUDIO_VALIDATION_CHECK_CODES = [
   'exact_text', 'unexpected_text', 'duplicate_text',
   'forbidden_face', 'forbidden_logo', 'forbidden_price',
+  'preserve_headline', 'preserve_style', 'preserve_product', 'preserve_background', 'preserve_composition',
 ] as const;
 export type StudioValidationCheckCode = typeof STUDIO_VALIDATION_CHECK_CODES[number];
 export type StudioValidationFeedbackResponse = 'confirmed' | 'disputed';

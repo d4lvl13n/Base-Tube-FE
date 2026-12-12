@@ -3,7 +3,7 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { ThumbnailAuditResult } from '../ThumbnailAuditResult';
 import { useStudioAccount } from '../../../../../hooks/useStudioAccount';
-import { loadStudioCreateDraft, loadStudioDraft } from '../../../../../utils/studioDraft';
+import { loadStudioCreateDraft, loadStudioDraft, studioCreateUrlForTitle } from '../../../../../utils/studioDraft';
 jest.mock('../../../../../api/ctr', () => ({ ctrApi: {}, getScoreColor: () => 'orange', getScoreLabel: () => 'Review' }));
 jest.mock('../../../../../hooks/useStudioAccount', () => ({ useStudioAccount: jest.fn() }));
 const audit = { overallScore: 6, confidence: 'high', detectedNiche: 'tech', heuristics: {}, strengths: ['Clear subject'], weaknesses: ['Small headline'], suggestions: ['Enlarge headline'] } as any;
@@ -35,4 +35,26 @@ it('prefills the anonymous create screen through its draft', () => {
   fireEvent.click(screen.getByRole('button', { name: 'Create a new thumbnail for this video' }));
   const id = new URLSearchParams(screen.getByTestId('destination').textContent!.split('?')[1]).get('draft');
   expect(loadStudioDraft(id)?.draft.videoTitle).toBe('My camera review');
+});
+
+it('keeps only checked tips, manual context and the image in this account, ahead of a stale visitor draft', async () => {
+  studioCreateUrlForTitle('Old idea', 'anonymous');
+  const src = 'https://cdn.example/private.jpg?token=hidden';
+  render(<MemoryRouter initialEntries={['/ai-thumbnails/audit']}><Routes>
+    <Route path="/ai-thumbnails/audit" element={<ThumbnailAuditResult
+      audit={{ ...audit, suggestions: ['More contrast', 'Use fewer words'] }}
+      context={{ title: 'Mon appareil', niche: 'Photographie' }}
+      thumbnailUrl={src} onClear={jest.fn()} />} />
+    <Route path="/ai-thumbnails/generate" element={<Destination />} />
+  </Routes></MemoryRouter>);
+  fireEvent.click(screen.getByRole('checkbox', { name: 'More contrast' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Create a new thumbnail for this video' }));
+  expect((await screen.findByTestId('destination')).textContent).toBe('/ai-thumbnails/generate');
+  expect(loadStudioDraft()).toBeNull();
+  expect(loadStudioCreateDraft('clerk:bob')).toBeNull();
+  expect(loadStudioCreateDraft('clerk:alice')).toMatchObject({
+    audit: { image: src, niche: 'Photographie' },
+    brief: { videoTitle: 'Mon appareil', visualDirection: 'Use fewer words',
+      overrides: { rules: { additional: ['Channel topic: Photographie'] } } },
+  });
 });

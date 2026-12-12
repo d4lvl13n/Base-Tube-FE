@@ -11,9 +11,10 @@ import {
   loadStudioDraft,
   StudioDraft,
 } from "../../../../utils/studioDraft";
-import { emptyStudioBrief } from "../../../../types/thumbnailStudio";
+import { defaultStudioSettings, emptyStudioBrief } from "../../../../types/thumbnailStudio";
 import { studioProject } from "../../../../tests/fixtures/studio";
 
+jest.mock('../components/studio/StudioTemplateDrawer', () => ({ StudioTemplateButton: () => null }));
 jest.mock("../../../../hooks/useStudioAccount", () => ({
   useStudioAccount: () => "clerk:entry-owner",
 }));
@@ -50,6 +51,7 @@ jest.mock("../components/GeneratedConceptsGrid", () => ({
 jest.mock("../../../../api/thumbnailStudio", () => ({
   thumbnailStudioApi: {
     profiles: jest.fn(),
+    asset: jest.fn(),
     createProject: jest.fn(),
     createGeneration: jest.fn(),
     assetFromThumbnail: jest.fn(),
@@ -241,6 +243,15 @@ it("keeps an unsaved brief across a reload and clears it once its project exists
   expect(api.createGeneration.mock.calls[0][0]).toEqual(expect.objectContaining({ briefInput: expect.objectContaining({ videoTitle: "Survives a reload" }) }));
   expect(sessionStorage.getItem("thumbnail-studio:create:v1:clerk:entry-owner")).toBeNull();
 });
+it("lets a signed-in creator spend a grant without a subscription or checkout", async () => {
+  access.usageAccess = { mode: "credits", creditInfo: { balance: 130, reserved: 0, available: 130 }, pricing: null };
+  open();
+  fireEvent.change(screen.getByLabelText(/Video title or idea/), { target: { value: "The first video" } });
+  fireEvent.click(await screen.findByRole("button", { name: "Generate 2 concepts · 30 credits" }));
+  await screen.findByTestId("destination");
+  expect(api.createGeneration).toHaveBeenCalledTimes(1);
+  expect(api.createGeneration.mock.calls[0][0].generation.expectedCredits).toBe(30);
+});
 it("disables Generate with the price and Buy credits when the balance does not cover it", async () => {
   access.usageAccess = { mode: "credits", creditInfo: { balance: 5, reserved: 0, available: 5 }, pricing: null };
   open();
@@ -311,3 +322,80 @@ it("sends one atomic request even if Create unmounts before the response", async
   expect(view.container.querySelector("script")).toBeNull();
   expect(api.createGeneration).not.toHaveBeenCalled();
  });
+
+it("shows automatic language by the title, follows edits and sends French on first generation", async () => {
+  open();
+  const title = screen.getByLabelText(/Video title or idea/);
+  const language = screen.getByRole("button", { name: "Language" });
+  expect(language).toBeVisible();
+  fireEvent.change(title, { target: { value: "How to make bread" } });
+  expect(language).toHaveTextContent("Auto · English");
+  fireEvent.change(title, { target: { value: "Pourquoi mon pain au levain ne gonfle pas" } });
+  expect(language).toHaveTextContent("Auto · Français");
+  fireEvent.click(await screen.findByRole("button", { name: "Generate 2 concepts · 30 credits" }));
+  await screen.findByTestId("destination");
+  expect(api.createGeneration.mock.calls[0][0].briefInput).toMatchObject({ detectedLanguage: "fr", profile: null });
+});
+
+it("respects the selected profile then keeps an explicit language through edits and reload", async () => {
+  const profile = {
+    id: "channel", version: 1, name: "My channel", settings: { ...defaultStudioSettings(), language: "it" },
+    youtubeChannelId: null, archived: false, isDefault: false, createdAt: "", updatedAt: "",
+  };
+  api.profiles.mockResolvedValue({ items: [profile], nextCursor: null });
+  const page = open();
+  fireEvent.change(screen.getByLabelText(/Video title or idea/), { target: { value: "Pain au levain" } });
+  const channel = screen.getByRole("button", { name: "Channel profile" });
+  expect(channel).toBeVisible();
+  await waitFor(() => expect(channel).toBeEnabled());
+  fireEvent.click(channel);
+  fireEvent.click(screen.getByRole("option", { name: "My channel" }));
+  const language = screen.getByRole("button", { name: "Language" });
+  expect(language).toHaveTextContent("Profile · Italiano");
+  expect(screen.getByText(/Heavy block letters · No prices/)).toBeVisible();
+  fireEvent.click(language);
+  fireEvent.click(screen.getByRole("option", { name: "Deutsch" }));
+  fireEvent.change(screen.getByLabelText(/Video title or idea/), { target: { value: "How to make bread" } });
+  page.unmount();
+  open();
+  expect(screen.getByRole("button", { name: "Language" })).toHaveTextContent("Deutsch");
+  fireEvent.click(await screen.findByRole("button", { name: "Generate 2 concepts · 30 credits" }));
+  await screen.findByTestId("destination");
+  expect(api.createGeneration.mock.calls[0][0].briefInput).toMatchObject({ overrides: { language: "de" }, profile: { id: "channel" } });
+});
+
+it("retains the selected concept direction across reload and sends it in the first brief", async () => {
+  const view = open();
+  fireEvent.change(screen.getByLabelText(/Video title or idea/), { target: { value: "Bread" } });
+  const direction = screen.getByRole("button", { name: "Concept direction" });
+  expect(direction).toHaveTextContent("Explore different ideas");
+  fireEvent.click(direction);
+  fireEvent.click(await screen.findByRole("option", { name: "Variations of the same idea" }));
+  view.unmount();
+  open();
+  expect(screen.getByRole("button", { name: "Concept direction" })).toHaveTextContent("Variations of the same idea");
+  fireEvent.click(await screen.findByRole("button", { name: "Generate 2 concepts · 30 credits" }));
+  await screen.findByTestId("destination");
+  expect(api.createGeneration.mock.calls[0][0].briefInput.conceptMode).toBe("variations");
+});
+
+it("takes only the downloaded style into an empty brief and protects an existing draft", async () => {
+  const account = "clerk:entry-owner";
+  const state = { studioStyle: { account, assetId: "style-one" } };
+  api.asset.mockResolvedValue({
+    id: "style-one", originalName: "Downloaded thumbnail", kind: "image", purpose: "source_image",
+    mime: "image/png", byteSize: 1024, width: 1280, height: 720, sha256: "hash",
+    url: "https://example.com/image.png", urlExpiresAt: "2099-01-01T00:00:00Z",
+  });
+  const page = open("/ai-thumbnails/generate", state);
+  expect((await screen.findAllByText("Downloaded thumbnail")).length).toBeGreaterThan(0);
+  expect(screen.getByLabelText(/Video title or idea/)).toHaveValue("");
+  page.unmount();
+  saveStudioCreateDraft(account, { brief: { ...emptyStudioBrief(), videoTitle: "Keep me" }, count: 2, quality: "high" });
+  open("/ai-thumbnails/generate", state);
+  expect(screen.getByLabelText(/Video title or idea/)).toHaveValue("Keep me");
+  expect(screen.queryByText("Style image selected")).toBeNull();
+  fireEvent.click(screen.getByText("Use downloaded style"));
+  expect((await screen.findAllByText("Downloaded thumbnail")).length).toBeGreaterThan(0);
+  expect(api.createGeneration).not.toHaveBeenCalled();
+});

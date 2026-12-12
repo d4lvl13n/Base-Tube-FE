@@ -1,4 +1,5 @@
 import React from "react";
+import { MemoryRouter } from "react-router-dom";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ChannelProfilePanel } from "../studio/ChannelProfilePanel";
@@ -154,4 +155,23 @@ it('creates a new channel profile with heavy block lettering by default', async 
   fireEvent.change(screen.getByLabelText('Profile name'), { target: { value: 'New channel' } });
   fireEvent.click(screen.getByRole('button', { name: 'Save profile' }));
   await waitFor(() => expect(api.createProfile).toHaveBeenCalledWith(expect.objectContaining({ name: 'New channel', settings: expect.objectContaining({ style: expect.objectContaining({ lettering: 'heavy_block', font: 'DejaVu Sans' }) }) })));
+});
+
+it("at capacity, lets the creator review the downloaded reference on an existing profile", async () => {
+  client.setQueryData(["thumbnail-studio", "clerk:alice", "subscription"], {
+    subscription: null, channelProfiles: { used: 1, limit: 1 },
+  });
+  api.patchProfile.mockResolvedValue(profile);
+  render(<QueryClientProvider client={client}><MemoryRouter>
+    <ChannelProfilePanel onApply={jest.fn()} acceptedStyle={{ styleAssetId: "downloaded-image" }} />
+  </MemoryRouter></QueryClientProvider>);
+  expect(await screen.findByText(/includes 1 channel profile/)).toBeInTheDocument();
+  expect(screen.queryByLabelText("Profile name")).toBeNull();
+  fireEvent.click(await screen.findByText("Edit"));
+  fireEvent.click(screen.getByText("Use this image as the style reference"));
+  expect(api.patchProfile).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByText("Save profile"));
+  await waitFor(() => expect(api.patchProfile).toHaveBeenCalledWith(profile.id, profile.version,
+    expect.objectContaining({ settings: { ...profile.settings, styleAssetId: "downloaded-image" } })));
+  expect(api.createProfile).not.toHaveBeenCalled();
 });
