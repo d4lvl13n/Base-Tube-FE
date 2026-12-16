@@ -14,6 +14,7 @@ import { goToPlanCheckout, type CheckoutContext } from './billingActions';
 
 export function PlanCheckoutButton({
   planId,
+  trial = false,
   interval = 'month',
   label,
   context,
@@ -22,6 +23,7 @@ export function PlanCheckoutButton({
   onBusyChange,
 }: {
   planId: SubscriptionPlanId;
+  trial?: boolean;
   interval?: BillingInterval;
   label: string;
   context: CheckoutContext;
@@ -47,7 +49,7 @@ export function PlanCheckoutButton({
     onBusyChange?.(true);
     setError(null);
     try {
-      if (await goToPlanCheckout(planId, interval, context)) return;
+      if (await goToPlanCheckout(planId, interval, context, trial)) return;
       if (mounted.current)
         setError({ message: 'Checkout is not available right now. Please try again in a moment.', technical: 'no checkout URL in the response', status: null, code: null });
     } catch (failure) {

@@ -1,9 +1,5 @@
-// /ai-thumbnails/pricing — maximum new thumbnails from shared monthly credits (monthly or
-// yearly), then the one-time credit packs as top-ups. Every button carries its
-// price and is one click. A visitor, or an account that never had a plan, sees
-// "Start 7-day free trial" (then the price) on every plan. A visitor goes to the
-// AI Thumbnails sign-up page, then straight on to Stripe Checkout for the plan
-// clicked (auth/AIThumbnailsAuthContinue).
+// Free entry and recurring subscriptions are separate choices. The selected
+// price and interval pass through authentication to Stripe for paid plans.
 import React, { useState } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { AlertTriangle } from 'lucide-react';
@@ -54,6 +50,12 @@ export default function PricingPage() {
           <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#fa7517]">AI Thumbnails plans</p>
           <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">Thumbnails for every video you publish</h1>
           <p className="text-base text-zinc-300">The price of one designer thumbnail, for your whole month.</p>
+          {resolved && !signedIn && catalog?.welcome && catalog.welcome.credits > 0 && (
+            <div className="space-y-3 pb-2 pt-3">
+              <p className="text-sm text-zinc-200">New accounts get {catalog.welcome.credits} credits for about {catalog.welcome.videos} videos. Use them within {catalog.welcome.days} days. No card or renewal.</p>
+              <Link to="/ai-thumbnails/sign-up?start=free" className="inline-flex rounded-xl bg-[#fa7517] px-5 py-3 text-sm font-semibold text-black hover:bg-orange-400">Create my first thumbnail</Link>
+            </div>
+          )}
           {trial && trialOffered && <p className="text-sm font-medium text-[#fb923c]">{trialTermsText(trial)}</p>}
           {catalog && (
             <p className="text-sm text-zinc-500">

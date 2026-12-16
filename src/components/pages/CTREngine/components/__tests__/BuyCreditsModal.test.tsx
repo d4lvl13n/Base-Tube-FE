@@ -172,7 +172,7 @@ describe("not enough credits for an action", () => {
     fireEvent.click(within(dialog).getByRole("button", { name: "Yearly · save up to 33%" }));
     fireEvent.click(within(dialog).getByRole("button", { name: "Start Creator · $199/year" }));
     await waitFor(() =>
-      expect(billing.createCheckout).toHaveBeenCalledWith({ planId: "creator", interval: "year", returnPath: "/ai-thumbnails/projects/project-1" }),
+      expect(billing.createCheckout).toHaveBeenCalledWith({ intent: "paid", planId: "creator", interval: "year", returnPath: "/ai-thumbnails/projects/project-1" }),
     );
     await waitFor(() => expect(window.location.href).toBe("https://checkout.stripe.test/sub_1"));
     expect(creditsReturnDestination()).toBe("/ai-thumbnails/projects/project-1");

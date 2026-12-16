@@ -89,3 +89,16 @@ it('subscription settings show trial credits and shared usage instead of a video
   expect(screen.queryByText('Videos left')).not.toBeInTheDocument();
   expect(screen.getByText(/Credits are shared across thumbnails, AI edits and audits/)).toBeInTheDocument();
 });
+
+it('separates expiring welcome credits from packs even without a subscription', async () => {
+  (subscriptionsApi.getMe as jest.Mock).mockResolvedValue({
+    subscription: null, canSubscribe: true, videosRemaining: 0, videoCredits: 90,
+    credits: { available: 200, subscription: { available: 0, expiresAt: null, lots: [] },
+      welcome: { available: 180, expiresAt: '2027-01-17T15:00:00Z' }, other: { available: 20 } },
+  });
+  getQuota.mockResolvedValue(credits(200));
+  show();
+  fireEvent.click(await screen.findByRole('button', { name: /180 welcome credits, valid until/ }));
+  expect(screen.getByText('20 from packs and gifts, no expiry')).toBeInTheDocument();
+  expect(screen.queryByText(/0 from your subscription/)).not.toBeInTheDocument();
+});

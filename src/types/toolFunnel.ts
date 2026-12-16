@@ -32,6 +32,8 @@ export interface EmailCaptureData {
 
 /** POST /api/v1/tool/email-capture/confirm (authenticated) request body. */
 export interface ConfirmSignupRequest {
+  /** Recovery after an interrupted redirect. No marketing or referral action. */
+  grantOnly?: true;
   marketingConsent?: boolean;
   referralCode?: string | null;
   fingerprint?: string | null;
@@ -69,6 +71,7 @@ export interface ConfirmSignupData {
  * once its email is verified.
  */
 export interface WelcomeOffer {
+  validDays?: number;
   credits: number;
   /** False when today's welcome credits are all given: new accounts get them the next day. */
   available: boolean;

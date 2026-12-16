@@ -52,6 +52,8 @@ export interface SubscriptionCatalog {
   free: { channelProfiles: number };
   /** The free trial; null when trials are off (absent on older servers: read as null). */
   trial?: SubscriptionTrial | null;
+  /** A one-off grant on verification, independent of Stripe. */
+  welcome?: { credits: number; days: number; videos: number } | null;
   plans: SubscriptionPlan[];
 }
 
@@ -78,7 +80,7 @@ export interface AccountSubscription {
   currency: string;
 }
 
-/** The balance by origin: subscription credits expire, pack and gift credits do not. */
+/** The balance by origin: subscription and welcome credits expire, pack credits do not. */
 export interface CreditBreakdown {
   available: number;
   subscription: {
@@ -87,6 +89,7 @@ export interface CreditBreakdown {
     expiresAt: string | null;
     lots: Array<{ available: number; expiresAt: string }>;
   };
+  welcome?: { available: number; expiresAt: string | null };
   other: { available: number };
 }
 

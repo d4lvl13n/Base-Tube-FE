@@ -181,6 +181,7 @@ function BuyCreditsDialog({
                   </p>
                 </div>
                 <PlanCheckoutButton
+                  trial
                   planId={trialPlan.id}
                   label={trialButtonLabel(trial)}
                   context={context}

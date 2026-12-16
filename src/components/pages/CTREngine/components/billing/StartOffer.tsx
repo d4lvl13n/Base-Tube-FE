@@ -1,9 +1,5 @@
-// The main "start" button of the AI Thumbnails landing page, from the plan
-// catalog and the account's plan: "Start 7-day free trial" for a visitor or an
-// account that never had a plan (Creator monthly), the plan with its price when
-// there is no trial, "Open the Studio" once the account has a plan. One click:
-// a visitor goes to the AI Thumbnails sign-up page and on to Stripe Checkout;
-// an account goes to Stripe Checkout at once (Checkout is the confirmation page).
+// The public welcome grant leads to Studio without payment. A legacy catalog
+// may still contain a Stripe trial. A paid plan is always labeled with its price.
 import React from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { Loader2 } from 'lucide-react';
@@ -27,6 +23,7 @@ const PRICING_PATH = '/ai-thumbnails/pricing';
 
 export type StartOffer =
   | { kind: 'loading' }
+  | { kind: 'welcome'; offer: NonNullable<SubscriptionCatalog['welcome']> }
   /** The plans (or the account's plan) did not load: the pricing page instead. */
   | { kind: 'unavailable' }
   | { kind: 'trial'; plan: SubscriptionPlan; trial: SubscriptionTrial; signedIn: boolean }
@@ -48,6 +45,9 @@ export function startOffer({
   me?: MySubscription | null;
   meFailed?: boolean;
 }): StartOffer {
+  if (catalog?.welcome?.credits && catalog.welcome.days > 0) {
+    return signedIn ? { kind: 'studio' } : { kind: 'welcome', offer: catalog.welcome };
+  }
   if (signedIn && !me && !meFailed) return { kind: 'loading' };
   if (signedIn && me && !me.canSubscribe) return { kind: 'studio' };
   if (!catalog) return catalogFailed ? { kind: 'unavailable' } : { kind: 'loading' };
@@ -76,6 +76,7 @@ export function useStartOffer(): StartOffer {
 
 /** The line under the start button: the trial's terms, or the plan's price. */
 export function startOfferTerms(offer: StartOffer): string | null {
+  if (offer.kind === 'welcome') return `${offer.offer.credits} free credits for ${offer.offer.days} days · No card required`;
   if (offer.kind === 'trial') return trialTermsText(offer.trial);
   if (offer.kind === 'plan')
     return `${offer.plan.name}: ${thumbnailAllowanceText(offer.plan.creditsPerMonth, offer.generationCredits)} for ${planPriceText(offer.plan, 'month')} · Cancel any time`;
@@ -104,6 +105,9 @@ export function StartOfferButton({
         Loading plans…
       </button>
     );
+  if (offer.kind === 'welcome') return <Link to={STUDIO_SIGN_UP_PATH + '?start=free'} className={className}>
+    {short ? 'Start free' : 'Create my first thumbnail'}
+  </Link>;
   if (offer.kind === 'studio')
     return (
       <Link to={STUDIO_HOME_PATH} className={className}>
@@ -120,7 +124,7 @@ export function StartOfferButton({
   const { plan } = offer;
   const trial = offer.kind === 'trial' ? offer.trial : null;
   const label = trial ? (short ? 'Start free trial' : trialButtonLabel(trial)) : startPlanLabel(plan, 'month');
-  if (offer.signedIn) return <PlanCheckoutButton planId={plan.id} label={label} context={{}} className={className} />;
+  if (offer.signedIn) return <PlanCheckoutButton trial={Boolean(trial)} planId={plan.id} label={label} context={{}} className={className} />;
   return (
     <Link
       to={STUDIO_SIGN_UP_PATH}

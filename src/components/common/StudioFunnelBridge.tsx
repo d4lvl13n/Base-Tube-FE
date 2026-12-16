@@ -1,6 +1,8 @@
 import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useLocation } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
+import { confirmSignup } from '../../api/toolFunnel';
+import { noteStudioWelcomeCredits, noteStudioWelcomeDeferred } from '../../utils/studioWelcome';
 import { useStudioAccountState } from '../../hooks/useStudioAccount';
 import { invalidateStudioBalance, notifyStudioUsageChanged } from '../../hooks/useStudioBalance';
 import { freeCreditsText, useWelcomeOffer } from '../../hooks/useWelcomeOffer';
@@ -62,13 +64,33 @@ export default function StudioFunnelBridge() {
     });
   }, [signedIn, account, client, awaitingSignIn]);
 
+  // Recovery for OAuth redirects without tab storage and accounts coming from
+  // the main site. Never replace a pending consent decision or claim a referral.
+  const recovered = useRef<string | null>(null);
+  useEffect(() => {
+    if (!signedIn) { recovered.current = null; return; }
+    if (!resolved || !account.startsWith('clerk:') || onAuthScreen || !pathname.startsWith('/ai-thumbnails')) return;
+    if (gate || loadEmailGate()) { recovered.current = account; return; }
+    if (!offer.validDays || !offer.credits || recovered.current === account) return;
+    recovered.current = account;
+    void confirmSignup({ grantOnly: true }).then(result => {
+      if (observed.current !== account) return;
+      if (result.granted) noteStudioWelcomeCredits(account, result.signupCredits);
+      if (result.deferred && result.grantOn) noteStudioWelcomeDeferred(account, result.grantOn);
+      if (result.granted || result.alreadyGranted) void invalidateStudioBalance(client, account);
+    }).catch(() => {
+      // Retry on a subsequent visit. The normal sign-up gate keeps its own retry UI.
+      if (recovered.current === account) recovered.current = null;
+    });
+  }, [resolved, signedIn, account, client, gate, onAuthScreen, pathname, offer.validDays, offer.credits]);
+
   const retryConfirm = () => {
     void retryEmailGateConfirm(account, { onGranted });
   };
   // A closed gate whose confirmation can still succeed: a small reminder in the
   // AI Thumbnails area until the credits are added, refused for good, or the
   // record expires (24 h). Dismiss hides it until the next page load. Only while
-  // the welcome gift is on (off by default since the free trial replaced it).
+  // the welcome gift is on.
   const [creditsPromptDismissed, setCreditsPromptDismissed] = useState(false);
   const giftCredits = offer.credits;
   const creditsPrompt = giftCredits !== null && signedIn && !onAuthScreen && pathname.startsWith('/ai-thumbnails')

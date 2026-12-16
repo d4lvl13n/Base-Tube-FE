@@ -2,8 +2,8 @@ import React, { useEffect, useId, useRef, useState } from 'react';
 import { Link, Navigate, useLocation } from 'react-router-dom';
 import { Check, Coins, CreditCard, Wallet } from 'lucide-react';
 import { useStudioAccountState } from '../../../../hooks/useStudioAccount';
-import { useWelcomeOffer, WELCOME_CREDITS_GIVEN_OUT } from '../../../../hooks/useWelcomeOffer';
-import { catalogTrial, useSubscriptionPlans } from '../../../../hooks/useSubscription';
+import { useWelcomeOffer, welcomeTerms, WELCOME_CREDITS_GIVEN_OUT } from '../../../../hooks/useWelcomeOffer';
+import { useSubscriptionPlans } from '../../../../hooks/useSubscription';
 import ConnectWalletButton from '../../../common/WalletWrapper/ConnectWalletButton';
 import { AIThumbnailsSignIn, AIThumbnailsSignUp } from './AIThumbnailsClerk';
 import {
@@ -57,6 +57,12 @@ function useStudioAuthScreen(intent: StudioAuthIntent) {
     // An idea from base.tube waits on the create page, after the checkout when there is one.
     const ideaPath = draftFromLink(location.search);
     const planIntent = planIntentFromLink(location.search);
+    // Free links (including the old trial CTA) must clear any stale checkout intent.
+    const params = new URLSearchParams(location.search);
+    if (params.get('start') === 'free' || (params.has('trial') && params.get('trial') !== '0')) {
+      startStudioAuth(intent, ideaPath ?? '/ai-thumbnails/generate');
+      return;
+    }
     if (!planIntent && !ideaPath) return;
     startStudioAuth(intent, ideaPath ?? STUDIO_HOME_PATH);
     if (planIntent) rememberPlanIntent(planIntent);
@@ -88,24 +94,16 @@ function useStudioAuthScreen(intent: StudioAuthIntent) {
  * The sign-in and sign-up pages' note. On sign-up, the welcome credits when
  * the gift is on (GET /tool/welcome-offer; they need a verified email). Else,
  * when a plan button led here, what comes right after: Stripe Checkout for
- * that plan (its free trial when the button promised one). Else nothing.
+ * that paid plan. Old trial links use the free path.
  */
 function AuthNote({ planIntent, gift }: { planIntent: PlanIntent | null; gift: boolean }) {
   const offer = useWelcomeOffer();
   const plans = useSubscriptionPlans(Boolean(planIntent));
-  const trial = planIntent?.trial ? catalogTrial(plans.data) : null;
   const plan = planIntent ? plans.data?.plans.find(({ id }) => id === planIntent.planId) ?? null : null;
   let Icon = Coins;
   let text: string | null = null;
-  if (gift && !planIntent && offer.credits !== null) text = offer.givenOut ? WELCOME_CREDITS_GIVEN_OUT : `${offer.credits} free credits once your email is verified.`;
-  else if (trial) {
-    Icon = CreditCard;
-    const allowance = `${trial.credits.toLocaleString('en-US')} credits shared across thumbnails, AI edits and audits included.`;
-    const renewal = plan && planIntent
-      ? `Then ${planPriceText(plan, 'month')}, starting on day ${trial.days + 1}, unless you cancel.`
-      : `The selected plan's price is shown before checkout. Cancel before day ${trial.days + 1} to avoid a charge.`;
-    text = `Next: secure checkout for your ${trial.days}-day free trial${plan ? ` of ${plan.name}` : ''}. ${allowance} A card is required. ${renewal}`;
-  } else if (planIntent && plan && !planIntent.trial) {
+  if (gift && !planIntent && offer.credits !== null) text = offer.givenOut ? WELCOME_CREDITS_GIVEN_OUT : `${offer.credits} free credits once your email is verified. ${welcomeTerms(offer)}`.trim();
+  else if (planIntent && plan) {
     Icon = CreditCard;
     text = `Next: secure checkout for ${plan.name} (${planPriceText(plan, planIntent.interval)}).`;
   }
@@ -187,6 +185,11 @@ function AuthLayout({ heading, subtitle, note, children }: { heading: HeadingPar
   );
 }
 
+function readPaidPlan() {
+  const saved = readPlanIntent();
+  return saved?.trial ? null : saved;
+}
+
 /** The idea this sign-up returns to (a base.tube link or the create page's draft), or null. */
 function useSavedIdea(): string | null {
   const location = useLocation();
@@ -212,7 +215,7 @@ export function AIThumbnailsSignInPage() {
     wallet.current?.querySelector<HTMLElement>('h2')?.focus({ preventScroll: true });
   }, [showWallet, redirect]);
   const offer = useWelcomeOffer();
-  const [planIntent] = useState(() => readPlanIntent());
+  const [planIntent] = useState(readPaidPlan);
   if (redirect) return redirect;
   return (
     <AuthLayout
@@ -237,28 +240,22 @@ export function AIThumbnailsSignInPage() {
 
 /**
  * `/ai-thumbnails/sign-up/*`: Clerk's sign-up, nothing else to fill in (no opt-in box: the
- * shortest way to the trial). A consent given earlier, in the email gate, still goes with it.
+ * shortest way to the Studio). A consent given earlier, in the email gate, still goes with it.
  */
 export function AIThumbnailsSignUpPage() {
   const { redirect } = useStudioAuthScreen('sign-up');
   // A plan button led here: its checkout opens right after the sign-up (AIThumbnailsAuthContinue).
-  const [planIntent] = useState(() => readPlanIntent());
-  const plans = useSubscriptionPlans();
-  const trial = catalogTrial(plans.data);
+  const [planIntent] = useState(readPaidPlan);
+  const plans = useSubscriptionPlans(Boolean(planIntent));
   const plan = planIntent ? plans.data?.plans.find(({ id }) => id === planIntent.planId) ?? null : null;
   const idea = useSavedIdea();
   if (redirect) return redirect;
-  // Why the visitor is here decides the headline: a trial button, a paid plan button, or just signing up.
-  const heading: HeadingPart[] = planIntent?.trial
-    ? ['Start your ', { accent: trial ? `${trial.days}-day free trial.` : 'free trial.' }]
-    : planIntent && plan
-      ? ['Create your account for ', { accent: `${plan.name}.` }]
-      : ['Make thumbnails that look like ', { accent: 'your channel.' }];
+  const heading: HeadingPart[] = planIntent && plan
+    ? ['Create your account for ', { accent: `${plan.name}.` }]
+    : ['Make thumbnails that look like ', { accent: 'your channel.' }];
   const subtitle = planIntent
-    ? 'Create your account, then a secure Stripe page opens. One account for AI Thumbnails and the rest of base.tube.'
-    : trial
-      ? `Create your free account. Then try any plan free for ${trial.days} days, with ${trial.credits.toLocaleString('en-US')} credits shared across thumbnails, AI edits and audits.`
-      : 'Create your free account. One account for AI Thumbnails and the rest of base.tube.';
+    ? 'Create your account, then review the subscription and price at Stripe before paying.'
+    : 'Create your free account. One account for AI Thumbnails and the rest of base.tube.';
   return (
     <AuthLayout heading={heading} subtitle={subtitle} note={<AuthNote planIntent={planIntent} gift />}>
       {idea && (

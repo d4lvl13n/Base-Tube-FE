@@ -159,6 +159,7 @@ function VisitorAllowance({ usageAccess, isLoadingQuota, isCollapsed, onLinkClic
             </Link>
           </p>
         )}
+        {offer.validDays && !offer.givenOut && offer.credits !== null && <p className="text-xs text-zinc-400">Use within {offer.validDays} days. No card required.</p>}
         {offer.givenOut && <p className="text-xs text-gray-500">{WELCOME_CREDITS_GIVEN_OUT}</p>}
       </div>
     </div>

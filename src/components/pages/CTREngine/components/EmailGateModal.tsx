@@ -39,6 +39,7 @@ import {
   freeCreditsText,
   gateOfferLine,
   useWelcomeOffer,
+  welcomeTerms,
   WELCOME_CREDITS_GIVEN_OUT,
 } from '../../../../hooks/useWelcomeOffer';
 import { catalogTrial, useSubscriptionPlans } from '../../../../hooks/useSubscription';
@@ -257,7 +258,7 @@ export const EmailGateModal: React.FC<EmailGateModalProps> = ({ record, signedIn
                         ? gateOfferLine(offer, catalogTrial(plans.data))
                         : offer.givenOut
                           ? WELCOME_CREDITS_GIVEN_OUT
-                          : <>New accounts get <span className="text-[#fa7517] font-semibold">{freeCreditsText(gift)}</span> once the email is verified.</>}
+                          : <>New accounts get <span className="text-[#fa7517] font-semibold">{freeCreditsText(gift)}</span> once the email is verified. {welcomeTerms(offer)}</>}
                     </p>
                     {/* Explicit opt-in — unchecked by default */}
                     <label className="mt-5 flex items-start gap-3 cursor-pointer select-none">

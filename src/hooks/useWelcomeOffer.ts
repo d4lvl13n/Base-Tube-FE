@@ -7,22 +7,22 @@ export const welcomeOfferKey = ["tool", "welcome-offer"] as const;
 
 /**
  * The welcome gift as the pages show it (GET /tool/welcome-offer, public).
- * Owner decision, 29 September 2026: the 7-day free trial replaces the welcome
- * credits, and the server answers `{ credits: 0, available: false }`. The gift
- * can be turned back on by config, so it is shown only when the server says a
+ * The gift can be disabled by config, so it is shown only when the server says a
  * number of credits (> 0). Unknown (loading, failed or malformed) reads as no
  * gift: nothing is promised until the server says so.
  */
 export interface WelcomeOfferView {
   /** Credits a new account gets once its email is verified; null: no welcome gift. */
   credits: number | null;
+  validDays?: number;
   /** The gift is on but today's are all given: new accounts get them the next day. */
   givenOut: boolean;
 }
 
 export function welcomeOfferView(offer: WelcomeOffer | undefined): WelcomeOfferView {
   const credits = offer && Number.isInteger(offer.credits) && offer.credits > 0 ? offer.credits : null;
-  return { credits, givenOut: credits !== null && offer?.available === false };
+  const validDays = offer?.validDays;
+  return { credits, ...(validDays && Number.isInteger(validDays) && validDays > 0 ? { validDays } : {}), givenOut: credits !== null && offer?.available === false };
 }
 
 export function useWelcomeOffer(): WelcomeOfferView {
@@ -33,6 +33,12 @@ export function useWelcomeOffer(): WelcomeOfferView {
     retry: false,
   });
   return welcomeOfferView(data);
+}
+
+export function welcomeTerms(offer: WelcomeOfferView): string {
+  if (!offer.validDays || !offer.credits || offer.givenOut) return "";
+  const usage = offer.credits === 180 ? " for about 2 videos" : "";
+  return `Use them${usage} within ${offer.validDays} days. No card or subscription required.`;
 }
 
 /** "50 free credits". */
@@ -53,7 +59,9 @@ export function visitorWelcomeLine(offer: WelcomeOfferView, trial: SubscriptionT
   if (offer.credits !== null)
     return offer.givenOut
       ? WELCOME_CREDITS_GIVEN_OUT
-      : `New accounts get ${offer.credits} free credits — enough for one generation, one edit and an audit.`;
+      : offer.validDays
+        ? `New accounts get ${offer.credits} free credits. ${welcomeTerms(offer)}`
+        : `New accounts get ${offer.credits} free credits — enough for one generation, one edit and an audit.`;
   if (trial) return `The account is free. Then ${trialOfferText(trial)}. Cancel before day ${trial.days + 1} and you pay nothing.`;
   return "The account is free. Generating uses credits from a plan or a pack.";
 }

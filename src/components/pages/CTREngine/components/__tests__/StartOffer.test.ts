@@ -42,3 +42,11 @@ describe("the landing page's start button", () => {
     expect(startOffer({ catalog: withTrial, signedIn: true, meFailed: true })).toEqual({ kind: "unavailable" });
   });
 });
+
+it('puts free access before any stale trial or paid plan, and sends signed-in users to their Studio', () => {
+  const catalog = { ...withTrial, welcome: { credits: 180, days: 30, videos: 2 } };
+  const offer = startOffer({ catalog, signedIn: false });
+  expect(offer.kind).toBe('welcome');
+  expect(startOfferTerms(offer)).toContain('180 free credits for 30 days · No card required');
+  expect(startOffer({ catalog, signedIn: true, me: me({}) })).toEqual({ kind: 'studio' });
+});

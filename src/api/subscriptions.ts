@@ -28,6 +28,7 @@ export const subscriptionsApi = {
   createCheckout: async (body: {
     planId: SubscriptionPlanId;
     interval: BillingInterval;
+    intent?: 'paid';
     returnPath?: string;
     /** GA4 client id: the server reports the trial or the payment under this visitor. */
     gaClientId?: string;

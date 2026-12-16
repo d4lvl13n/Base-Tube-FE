@@ -20,6 +20,7 @@ import { startPlanSignUp } from '../components/billing/billingActions';
 
 let mockClerk: { isLoaded: boolean; isSignedIn: boolean; user: any };
 // Clerk's components show the props they were given: where they go once done, and their links.
+jest.mock('../../../common/VerifiedEmailSignUp', () => jest.requireMock('@clerk/clerk-react').SignUp);
 jest.mock('@clerk/clerk-react', () => ({
   useUser: () => mockClerk,
   SignIn: (props: any) => <section aria-label="Clerk sign-in" data-routing={props.routing} data-path={props.path ?? ''} data-done={props.forceRedirectUrl ?? ''} data-new-account={props.signUpForceRedirectUrl ?? ''} data-switch={props.signUpUrl ?? ''} />,
@@ -154,48 +155,32 @@ describe('the AI Thumbnails sign-in and sign-up pages', () => {
     expect(screen.queryByText(/credits/i)).not.toBeInTheDocument();
   });
 
-  it('after "Start 7-day free trial", the sign-up page says the trial checkout comes next', async () => {
-    (getWelcomeOffer as jest.Mock).mockResolvedValue({ credits: 0, available: false, resetsAt: '2030-01-02T00:00:00.000Z' });
-    startPlanSignUp({ planId: 'creator', interval: 'month', trial: true }, '/ai-thumbnails');
-    render(app('/ai-thumbnails/sign-up'));
-    expect(await screen.findByRole('heading', { name: 'Start your 7-day free trial.' })).toBeInTheDocument();
-    expect(
-      await screen.findByText('Next: secure checkout for your 7-day free trial of Creator. 180 credits shared across thumbnails, AI edits and audits included. A card is required. Then $24/month, starting on day 8, unless you cancel.'),
-    ).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Pricing', exact: true })).toHaveAttribute('href', '/ai-thumbnails/pricing');
-    expect(screen.getByRole('link', { name: 'Terms of Service' })).toHaveAttribute('href', '/terms');
-    expect(screen.getByRole('link', { name: 'Privacy Policy' })).toHaveAttribute('href', '/privacy');
-  });
-
-  it('a plan link from base.tube is remembered and taken out of the address; the page says the trial checkout comes next', async () => {
-    (getWelcomeOffer as jest.Mock).mockResolvedValue({ credits: 0, available: false, resetsAt: '2030-01-02T00:00:00.000Z' });
-    render(<StrictMode>{app('/ai-thumbnails/sign-up?plan=creator&interval=month&trial=1')}</StrictMode>);
+  it.each(['?start=free', '?plan=creator&interval=month&trial=1', '?plan=pro&interval=year&trial=1'])('routes %s to a verified free account even after a stale paid intent', async url => {
+    (getWelcomeOffer as jest.Mock).mockResolvedValue({ credits: 180, available: true, validDays: 30 });
+    billing.getPlans.mockResolvedValue({ ...catalog, trial: null, welcome: { days: 30, videos: 2, credits: 180 } } as any);
+    startPlanSignUp({ planId: 'creator', interval: 'year', trial: false }, '/ai-thumbnails');
+    render(<StrictMode>{app('/ai-thumbnails/sign-up' + url)}</StrictMode>);
     expect(where().textContent).toBe('/ai-thumbnails/sign-up');
-    expect(readPlanIntent()).toEqual({ planId: 'creator', interval: 'month', trial: true });
-    expect(readStudioAuthOrigin()).toMatchObject({ destination: '/ai-thumbnails/projects', intent: 'sign-up' });
-    expect(await screen.findByRole('heading', { name: 'Start your 7-day free trial.' })).toBeInTheDocument();
-    expect(screen.getByRole('region', { name: 'Clerk sign-up' })).toHaveAttribute('data-done', CONTINUE);
+    expect(readPlanIntent()).toBeNull();
+    expect(readStudioAuthOrigin()).toMatchObject({ destination: '/ai-thumbnails/generate', intent: 'sign-up' });
+    expect(await screen.findByText(/180 free credits once your email is verified.*2 videos within 30 days. No card/)).toBeInTheDocument();
+    expect(screen.queryByText(/checkout|Stripe|free trial/i)).not.toBeInTheDocument();
+    expect(billing.createCheckout).not.toHaveBeenCalled();
   });
 
-  it('a trial link with an idea from a base.tube page keeps the idea for after the checkout and says so', async () => {
+  it('a retired trial link preserves the idea for Studio without checkout', async () => {
     (getWelcomeOffer as jest.Mock).mockResolvedValue({ credits: 0, available: false, resetsAt: '2030-01-02T00:00:00.000Z' });
     render(<StrictMode>{app('/ai-thumbnails/sign-up?plan=creator&interval=month&trial=1&prompt=NBA%20trade%20deadline%20winners&site_ref=thumbnails-nba-hero')}</StrictMode>);
-    // The address is clean; the plan and the idea are remembered.
+    // Only the idea is remembered.
     expect(where().textContent).toBe('/ai-thumbnails/sign-up');
-    expect(readPlanIntent()).toEqual({ planId: 'creator', interval: 'month', trial: true });
+    expect(readPlanIntent()).toBeNull();
     const destination = readStudioAuthOrigin()!.destination;
     expect(destination).toMatch(/^\/ai-thumbnails\/generate\?draft=/);
     expect(loadStudioDraft(new URLSearchParams(destination.split('?')[1]).get('draft'))!.draft.videoTitle).toBe('NBA trade deadline winners');
     expect(sessionStorage.getItem('ga4:site_ref')).toBe('thumbnails-nba-hero');
     const saved = await screen.findByText('Your idea is saved');
     expect(saved.closest('[role="status"]')).toHaveTextContent('“NBA trade deadline winners”');
-    expect(await screen.findByRole('heading', { name: 'Start your 7-day free trial.' })).toBeInTheDocument();
-  });
-
-  it('discloses monthly renewal even when an old annual trial link is used', async () => {
-    render(app('/ai-thumbnails/sign-up?plan=creator&interval=year&trial=1'));
-    expect(await screen.findByText(/Then \$24\/month, starting on day 8, unless you cancel\./)).toBeInTheDocument();
-    expect(readPlanIntent()).toEqual({ planId: 'creator', interval: 'month', trial: true });
+    expect(screen.queryByText(/Stripe/)).not.toBeInTheDocument();
   });
 
   it('a link with an unknown plan or interval remembers nothing and keeps the rest of the address', () => {
@@ -265,19 +250,19 @@ describe('/ai-thumbnails/auth/continue', () => {
     expect(loadEmailGate()).toBeNull();
   });
 
-  describe('a plan chosen before the sign-up ("Start 7-day free trial")', () => {
-    const noPlan = { subscription: null, canSubscribe: true, trialEligible: true };
-    const signUpFromLanding = () => startPlanSignUp({ planId: 'creator', interval: 'month', trial: true }, '/ai-thumbnails');
+  describe('an explicit paid plan chosen before sign-up', () => {
+    const noPlan = { subscription: null, canSubscribe: true, trialEligible: false };
+    const signUpFromLanding = () => startPlanSignUp({ planId: 'creator', interval: 'month', trial: false }, '/ai-thumbnails');
 
     it('opens Stripe Checkout for that plan right after the sign-up, once, and forgets the plan', async () => {
       signUpFromLanding();
       clerkAccount(Date.now());
       billing.getMe.mockResolvedValue(noPlan as any);
-      billing.createCheckout.mockResolvedValue({ url: 'https://checkout.stripe.test/cs_1', sessionId: 'cs_1', trialDays: 7 });
+      billing.createCheckout.mockResolvedValue({ url: 'https://checkout.stripe.test/cs_1', sessionId: 'cs_1', trialDays: 0 });
       render(<StrictMode>{app(CONTINUE)}</StrictMode>);
       await waitFor(() => expect(window.location.href).toBe('https://checkout.stripe.test/cs_1'));
       expect(billing.createCheckout).toHaveBeenCalledTimes(1);
-      expect(billing.createCheckout).toHaveBeenCalledWith({ planId: 'creator', interval: 'month' });
+      expect(billing.createCheckout).toHaveBeenCalledWith({ intent: 'paid', planId: 'creator', interval: 'month' });
       expect(screen.getByRole('status')).toHaveTextContent('Opening secure checkout…');
       expect(readPlanIntent()).toBeNull();
       // The sign-up is still a sign-up: its confirmation is armed as before.
@@ -291,16 +276,15 @@ describe('/ai-thumbnails/auth/continue', () => {
       render(app('/ai-thumbnails/sign-up?plan=pro&interval=year'));
       await waitFor(() => expect(window.location.href).toBe('https://checkout.stripe.test/cs_2'));
       expect(billing.createCheckout).toHaveBeenCalledTimes(1);
-      expect(billing.createCheckout).toHaveBeenCalledWith({ planId: 'pro', interval: 'year' });
+      expect(billing.createCheckout).toHaveBeenCalledWith({ intent: 'paid', planId: 'pro', interval: 'year' });
       expect(screen.queryByRole('region', { name: 'Clerk sign-up' })).not.toBeInTheDocument();
     });
 
-    it('never opens a paid checkout for a trial button: an account that had a plan goes to the pricing page', async () => {
-      signUpFromLanding();
-      clerkAccount(Date.now() - 30 * DAY);
-      billing.getMe.mockResolvedValue({ ...noPlan, trialEligible: false } as any);
+    it('handles even a stale stored trial without checkout', () => {
+      startPlanSignUp({ planId: 'creator', interval: 'month', trial: true }, '/ai-thumbnails/generate');
+      clerkAccount(Date.now());
       render(app(CONTINUE));
-      await waitFor(() => expect(where().textContent).toBe('/ai-thumbnails/pricing'));
+      expect(where().textContent).toBe('/ai-thumbnails/generate');
       expect(billing.createCheckout).not.toHaveBeenCalled();
     });
 
@@ -389,17 +373,17 @@ describe('the idea written before authentication', () => {
     expect(loadStudioDraft()?.draft.videoTitle).toBe('Floor is lava');
     expect(billing.createCheckout).not.toHaveBeenCalled();
   });
-  it('carries the visitor draft through the selected trial checkout, including reload state', async () => {
+  it('carries the visitor draft through the selected paid checkout, including reload state', async () => {
     const url = studioCreateUrlForTitle('Floor is lava', 'anonymous');
-    startPlanSignUp({ planId: 'creator', interval: 'month', trial: true }, '/ai-thumbnails/generate?prompt=Original&site_ref=hero');
+    startPlanSignUp({ planId: 'creator', interval: 'month', trial: false }, '/ai-thumbnails/generate?prompt=Original&site_ref=hero');
     expect(readPlanIntent()?.returnPath).toBe(url);
     clerkAccount(Date.now());
-    billing.getMe.mockResolvedValue({ canSubscribe: true, trialEligible: true } as any);
-    billing.createCheckout.mockResolvedValue({ url: 'https://checkout.stripe.test/cs_draft', sessionId: 'cs_draft', trialDays: 7 });
+    billing.getMe.mockResolvedValue({ canSubscribe: true, trialEligible: false } as any);
+    billing.createCheckout.mockResolvedValue({ url: 'https://checkout.stripe.test/cs_draft', sessionId: 'cs_draft', trialDays: 0 });
     render(<StrictMode>{app(CONTINUE)}</StrictMode>);
     await waitFor(() => expect(window.location.href).toBe('https://checkout.stripe.test/cs_draft'));
     expect(billing.createCheckout).toHaveBeenCalledTimes(1);
-    expect(billing.createCheckout).toHaveBeenCalledWith({ planId: 'creator', interval: 'month', returnPath: url });
+    expect(billing.createCheckout).toHaveBeenCalledWith({ intent: 'paid', planId: 'creator', interval: 'month', returnPath: url });
     expect(creditsReturnDestination()).toBe(url);
     expect(loadStudioDraft()?.draft.videoTitle).toBe('Floor is lava');
   });

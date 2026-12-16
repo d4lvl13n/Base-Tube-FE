@@ -72,7 +72,7 @@ export const confirmSignup = async (
 ): Promise<ConfirmSignupData> => {
   const response = await api.post<ToolFunnelEnvelope<ConfirmSignupData>>(
     `${BASE_PATH}/email-capture/confirm`,
-    {
+    payload.grantOnly ? { grantOnly: true } : {
       marketingConsent: payload.marketingConsent,
       referralCode: payload.referralCode ?? undefined,
       fingerprint: payload.fingerprint ?? undefined,

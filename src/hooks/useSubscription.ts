@@ -66,7 +66,7 @@ export const planCreditsLeftText = (me: MySubscription) => {
 
 /** The catalog's free trial when it is a real one (whole days and videos), else null (trials off). */
 export function catalogTrial(catalog: SubscriptionCatalog | null | undefined): SubscriptionTrial | null {
-  const trial = catalog?.trial;
+  const trial = catalog?.welcome ? null : catalog?.trial;
   if (!trial || !Number.isInteger(trial.days) || trial.days <= 0 || !Number.isInteger(trial.videos) || trial.videos <= 0) return null;
   return trial;
 }

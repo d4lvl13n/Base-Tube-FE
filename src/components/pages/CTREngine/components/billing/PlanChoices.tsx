@@ -158,7 +158,7 @@ export function PlanChoices({
     setError(null);
     setExists(false);
     try {
-      if (await goToPlanCheckout(plan.id, checkoutInterval, context)) return;
+      if (await goToPlanCheckout(plan.id, checkoutInterval, context, trialOffered)) return;
       if (mounted.current)
         setError({ message: 'Checkout is not available right now. Please try again in a moment.', technical: 'no checkout URL in the response', status: null, code: null });
     } catch (failure) {

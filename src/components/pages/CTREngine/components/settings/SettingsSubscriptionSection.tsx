@@ -10,7 +10,7 @@ import { formatMoney, formatPlanMoney } from '../../../../../utils/money';
 import { plainApiError } from '../../../../../utils/plainApiError';
 import { TechnicalErrorDetail } from '../../../../common/TechnicalErrorDetail';
 import { ManageBillingButton } from '../billing/ManageBillingButton';
-import { subscriptionCreditsLine } from '../billing/PlanCreditsSummary';
+import { subscriptionCreditsLine, welcomeCreditsLine } from '../billing/PlanCreditsSummary';
 
 const RETURN_PATH = '/ai-thumbnails/settings/subscription';
 
@@ -105,6 +105,7 @@ function PlanDetails({ me }: { me: MySubscription }) {
         </Row>
         <Row label="Credits left">{planCreditsLeftText(me)}</Row>
         <Row label="Subscription credits">{subscriptionCreditsLine(me)}</Row>
+        {welcomeCreditsLine(me) && <Row label="Welcome credits">{welcomeCreditsLine(me)}</Row>}
         <Row label="Other credits">{me.credits.other.available.toLocaleString()} from packs and gifts, no expiry</Row>
         <Row label="Channel profiles">
           {me.channelProfiles.used.toLocaleString()} of {me.channelProfiles.limit.toLocaleString()} used
@@ -143,6 +144,7 @@ function NoPlan({ me }: { me: MySubscription }) {
       </div>
       <dl>
         {me.credits.subscription.available > 0 && <Row label="Subscription credits">{subscriptionCreditsLine(me)}</Row>}
+        {welcomeCreditsLine(me) && <Row label="Welcome credits">{welcomeCreditsLine(me)}</Row>}
         <Row label="Other credits">{me.credits.other.available.toLocaleString()} from packs and gifts, no expiry</Row>
         <Row label="Channel profiles">
           {me.channelProfiles.used.toLocaleString()} of {me.channelProfiles.limit.toLocaleString()} used

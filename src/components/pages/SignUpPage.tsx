@@ -1,5 +1,5 @@
 import React from 'react';
-import { SignUp } from '@clerk/clerk-react';
+import SignUp from '../common/VerifiedEmailSignUp';
 import { dark } from '@clerk/themes';
 import { motion } from 'framer-motion';
 import { Link, useLocation } from 'react-router-dom';
@@ -138,8 +138,6 @@ const SignUpPage: React.FC = () => {
         >
           <div className="relative w-full max-w-md">
             <div className="absolute -inset-1 bg-gradient-to-r from-[#fa751730] via-[#fa751710] to-[#fa751730] rounded-3xl blur-2xl" />
-            
-            <div id="clerk-captcha" className="mb-4"></div>
             
             <SignUp 
               routing="path" 

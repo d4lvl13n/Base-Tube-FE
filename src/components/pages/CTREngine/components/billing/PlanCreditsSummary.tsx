@@ -10,7 +10,7 @@ import { planCreditsLeftText, shortDate } from '../../../../../hooks/useSubscrip
 export function showsPlanCredits(me: MySubscription | null | undefined): me is MySubscription {
   if (!me) return false;
   const status = me.subscription?.status;
-  return me.credits.subscription.available > 0 || status === 'active' || status === 'trialing' || status === 'past_due';
+  return Boolean(me.credits.welcome?.available) || me.credits.subscription.available > 0 || status === 'active' || status === 'trialing' || status === 'past_due';
 }
 
 /** "360 from your subscription, valid until Oct 31". */
@@ -20,13 +20,21 @@ export function subscriptionCreditsLine(me: MySubscription): string {
   return `${available.toLocaleString()} from your subscription${until ? `, valid until ${until}` : ''}`;
 }
 
+export function welcomeCreditsLine(me: MySubscription): string | null {
+  const grant = me.credits.welcome;
+  if (!grant?.available) return null;
+  const until = shortDate(grant.expiresAt);
+  return `${grant.available.toLocaleString()} welcome credits${until ? `, valid until ${until}` : ''}`;
+}
+
 /** The plan detail: plan, subscription credits by expiry, other credits, and where to manage it. */
 export function PlanCreditsDetail({ me, onLinkClick }: { me: MySubscription; onLinkClick?: () => void }) {
   const lots = me.credits.subscription.lots.filter((lot) => lot.available > 0);
   return (
     <div className="space-y-1.5 rounded-xl border border-white/10 bg-black/40 p-3 text-xs text-zinc-300">
       {me.subscription && <p className="font-medium text-white">{me.subscription.planName} plan</p>}
-      <p>{subscriptionCreditsLine(me)}</p>
+      {(me.subscription || me.credits.subscription.available > 0) && <p>{subscriptionCreditsLine(me)}</p>}
+      {welcomeCreditsLine(me) && <p>{welcomeCreditsLine(me)}</p>}
       {lots.length > 1 && (
         <ul className="space-y-0.5 pl-3 text-zinc-500">
           {lots.map((lot) => (
@@ -62,7 +70,7 @@ export function PlanCreditsToggle({ me, onLinkClick }: { me: MySubscription; onL
         onClick={() => setOpen((value) => !value)}
         className="flex w-full items-center justify-between gap-2 rounded-md text-left text-xs text-zinc-300 hover:text-white"
       >
-        <span>{planCreditsLeftText(me)}</span>
+        <span>{me.subscription || me.credits.subscription.available ? planCreditsLeftText(me) : welcomeCreditsLine(me)}</span>
         <ChevronDown className={`h-3.5 w-3.5 shrink-0 transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden="true" />
       </button>
       {open && (

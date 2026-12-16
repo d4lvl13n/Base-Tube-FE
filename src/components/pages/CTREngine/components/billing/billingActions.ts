@@ -40,11 +40,13 @@ function rememberBeforeLeaving(context: CheckoutContext) {
 }
 
 /** One click: Stripe Checkout for a plan. Resolves false when there was no URL to go to. */
-export async function goToPlanCheckout(planId: SubscriptionPlanId, interval: BillingInterval, context: CheckoutContext): Promise<boolean> {
+export async function goToPlanCheckout(planId: SubscriptionPlanId, interval: BillingInterval, context: CheckoutContext, trial = false): Promise<boolean> {
   const gaClientId = ga4ClientId();
   const session = await subscriptionsApi.createCheckout({
     planId,
     interval,
+    // Never mark an old cached trial button as authorization for a paid session.
+    ...(!trial ? { intent: 'paid' as const } : {}),
     ...(context.returnPath ? { returnPath: context.returnPath } : {}),
     ...(gaClientId ? { gaClientId } : {}),
   });
@@ -106,8 +108,8 @@ export async function resumePlanIntent(intent: PlanIntent): Promise<PlanIntentOu
   try {
     const me = await subscriptionsApi.getMe();
     if (!me.canSubscribe) return { kind: 'has-plan' };
-    if (intent.trial && me.trialEligible !== true) return { kind: 'no-trial' };
-    const interval = intent.trial || me.trialEligible === true ? 'month' : intent.interval;
+    if (intent.trial) return { kind: 'no-trial' };
+    const interval = intent.interval;
     if (await goToPlanCheckout(intent.planId, interval, { returnPath: intent.returnPath })) return { kind: 'checkout' };
     return { kind: 'failed', message: 'Checkout is not available right now. Please try again in a moment.' };
   } catch (failure) {

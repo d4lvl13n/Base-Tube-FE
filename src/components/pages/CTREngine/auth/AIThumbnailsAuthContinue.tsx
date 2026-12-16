@@ -34,10 +34,8 @@ export type PlanIntentNotice = { planNotice: 'no-trial' } | { planNotice: 'faile
  *     confirms);
  *   - a PENDING wallet account completes its onboarding quietly first (on
  *     failure it still goes on; the error is logged);
- *   - a plan chosen before the sign-up ("Start 7-day free trial", utils/studioDraft
- *     PlanIntent) opens its Stripe Checkout at once. An account that already has
- *     a plan goes on to its page; one that cannot have the promised trial, or
- *     whose checkout did not open, goes to the pricing page, which says why.
+ *   - only an explicitly chosen paid plan opens Stripe Checkout. Old trial
+ *     intents go directly to the Studio, just like a free sign-up.
  */
 export default function AIThumbnailsAuthContinue() {
   const navigate = useNavigate();
@@ -56,7 +54,7 @@ export default function AIThumbnailsAuthContinue() {
     clearPlanIntent();
     const destination = origin?.destination ?? STUDIO_AUTH_DEFAULT_DESTINATION;
     const go = () => {
-      if (!planIntent || account === 'anonymous') {
+      if (!planIntent || planIntent.trial || account === 'anonymous') {
         navigate(destination, { replace: true });
         return;
       }

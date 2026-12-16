@@ -196,7 +196,7 @@ export function readPlanIntent(now = Date.now()): PlanIntent | null {
  * null when there is none or the plan or interval is unknown (the visitor then picks a plan later).
  */
 // `prompt` (an idea typed or picked on base.tube) and `site_ref` (which page and button) come with it.
-const PLAN_LINK_PARAMS = ['plan', 'interval', 'trial', 'prompt', 'site_ref'];
+const PLAN_LINK_PARAMS = ['start', 'plan', 'interval', 'trial', 'prompt', 'site_ref'];
 export function planIntentFromLink(search: string): PlanIntent | null {
   const params = new URLSearchParams(search);
   const planId = params.get('plan') as SubscriptionPlanId | null;

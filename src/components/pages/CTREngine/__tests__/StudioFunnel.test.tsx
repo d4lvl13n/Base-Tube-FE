@@ -23,6 +23,7 @@ jest.mock('../../../../hooks/useStudioAccount', () => ({
   useStudioAccountState: () => ({ account: mockAccount, resolved: true, email: null }),
 }));
 // Clerk's sign-up and sign-in, in place in the gate or on the AI Thumbnails pages. Done, Clerk goes to `forceRedirectUrl`.
+jest.mock('../../../common/VerifiedEmailSignUp', () => jest.requireMock('@clerk/clerk-react').SignUp);
 jest.mock('@clerk/clerk-react', () => {
   const { useNavigate: useRouterNavigate } = jest.requireActual('react-router-dom');
   const screen = (kind: string) => function ClerkScreen(props: any) {
@@ -37,6 +38,7 @@ jest.mock('@clerk/clerk-react', () => {
 jest.mock('../../../../contexts/AuthContext', () => ({ useAuth: () => ({ isAuthenticated: false, user: null, setUser: jest.fn(), isRestoring: false }) }));
 jest.mock('../../../common/WalletWrapper/ConnectWalletButton', () => ({ __esModule: true, default: ({ customText }: any) => <button type="button">{customText}</button> }));
 jest.mock('../../../../hooks/useCTREngine', () => ({ __esModule: true, default: jest.fn() }));
+jest.mock('../../../../api/subscriptions', () => ({ subscriptionsApi: { getPlans: async () => ({ plans: [], trial: null }) } }));
 jest.mock('../../../../api/toolFunnel', () => ({ confirmSignup: jest.fn(), getWelcomeOffer: jest.fn(), getToolFingerprint: () => 'fingerprint-1' }));
 jest.mock('../../../../api/thumbnailStudio', () => ({
   thumbnailStudioApi: { profiles: jest.fn(), createProject: jest.fn(), capabilities: jest.fn(), quote: jest.fn(), start: jest.fn() },
@@ -556,4 +558,12 @@ it('keeps the audit image, topic, video and edited direction through signup and 
   expect(screen.getByText('Use the reviewed video')).toBeInTheDocument();
   expect(screen.getByLabelText('Visual direction')).toHaveValue('More light');
   expectNothingStarted();
+});
+
+it('recovers one gift for a verified Studio visitor with no stored gate, without submitting consent or a referral', async () => {
+  mockAccount = 'clerk:recovery';
+  (getWelcomeOffer as jest.Mock).mockResolvedValue({ credits: 180, validDays: 30, available: true });
+  render(app('/ai-thumbnails/projects'));
+  await waitFor(() => expect(confirmSignup).toHaveBeenCalledWith({ grantOnly: true }));
+  expect(confirmSignup).toHaveBeenCalledTimes(1);
 });
