@@ -96,6 +96,12 @@ export function studioReturnDestination(value: string | null): string | undefine
   const pathname = requested.replace(/^\/ai-thumbnails\/studio/, '/ai-thumbnails/projects');
   const input = new URLSearchParams(search);
   const params = new URLSearchParams();
+  if (pathname === '/ai-thumbnails/channel-audit') {
+    const ids = input.getAll('audit');
+    if (ids.length === 1 && /^[1-9][0-9]*$/.test(ids[0]) && Number.isSafeInteger(Number(ids[0]))) {
+      params.set('audit', ids[0]);
+    }
+  }
   if (pathname === '/ai-thumbnails/generate') {
     const draft = input.get('draft');
     if (draft && validId(draft)) params.set('draft', draft);

@@ -57,3 +57,17 @@ describe('Clerk redirect parameters on the AI Thumbnails pages', () => {
     expect(cleanStudioAuthUrl('', '')).toBeNull();
   });
 });
+
+describe('private plugin links in a fresh browser tab', () => {
+  const report = '/ai-thumbnails/channel-audit';
+  const project = '/ai-thumbnails/projects/d9c670dd-aacb-484b-9928-9d83583e128e';
+  it.each([report + '?audit=123', project])('preserves %s across sign-in and signup without forwarding host data', path => {
+    startStudioAuth('sign-in', path + (path.includes('?') ? '&' : '?') + 'redirect_url=https://outside.example&startGeneration=true');
+    expect(touchStudioAuthOrigin('sign-up').destination).toBe(path);
+    expect(readStudioAuthOrigin()?.destination).toBe(path);
+  });
+  it.each(['0', '-1', '123.4', '01', '1e2', '1&audit=2', '9007199254740992', 'https://outside.example'])('drops ambiguous audit id %s', id => {
+    startStudioAuth('sign-in', report + '?audit=' + id);
+    expect(readStudioAuthOrigin()?.destination).toBe(report);
+  });
+});
