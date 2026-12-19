@@ -140,7 +140,7 @@ const readLastAuditUrl = (accountId: string): string => {
  * A fresh attempt always requires an explicit click.
  */
 type ChannelAuditError = PlainApiError & {
-  retry: { kind: 'audit'; channel: string; goal?: string } | { kind: 'open'; summary: ChannelAuditSummary };
+  retry: { kind: 'audit'; channel: string; goal?: string } | { kind: 'open'; summary: Pick<ChannelAuditSummary, "id" | "channelRef"> };
 };
 
 /** Sending the same request again can help (server trouble, a limit, no answer), unlike a bad channel. */
@@ -234,7 +234,7 @@ const ChannelAuditPage: React.FC = () => {
   },[accountId,authReady]);
 
   /** Open a persisted audit. Also primes the URL field so "re-run" works. */
-  const openAudit = async (summary: ChannelAuditSummary) => {
+  const openAudit = async (summary: Pick<ChannelAuditSummary, "id" | "channelRef">) => {
     if (openingAuditId !== null || isAuditing) return;
     const op = ++opRef.current;
     setError(null);
@@ -259,8 +259,7 @@ const ChannelAuditPage: React.FC = () => {
     }
   };
 
-  // On load: open the audit History linked to, if any. Any failure degrades to
-  // the empty form, and any user action supersedes it via the generation check.
+  // A direct link is a read. Retry only the saved report, never a new audit.
   React.useEffect(() => {
     const auditId = linkedAuditId;
     if (auditId === null || !authReady || accountId === 'anonymous') return;
@@ -282,7 +281,15 @@ const ChannelAuditPage: React.FC = () => {
       } catch (err: any) {
         if (cancelled || opRef.current !== op) return;
         if (err?.response?.status === 401) { setSignInRequired(true); return; }
-        setAuditIdParam(null);
+        const status = err?.response?.status ?? null;
+        const unavailable = status === 403 || status === 404 || status === 410;
+        setError({
+          status, code: null, technical: null,
+          message: unavailable
+            ? 'This saved report is unavailable for this account. Check the link or sign in with the account that saved it.'
+            : 'Could not open the saved report. Try again to reload it. No new audit was started.',
+          retry: { kind: 'open', summary: { id: auditId, channelRef: '' } },
+        });
       } finally {
         window.clearTimeout(graceTimer);
         if (!cancelled) setIsRestoring(false);

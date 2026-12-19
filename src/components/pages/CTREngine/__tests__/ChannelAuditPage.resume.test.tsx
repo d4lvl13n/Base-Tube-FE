@@ -133,3 +133,21 @@ it('explains the daily allowance without suggesting an immediate retry or resubm
  expect(screen.queryByRole('button',{name:'Try again'})).not.toBeInTheDocument();
  expect(ctrApi.auditChannel).toHaveBeenCalledTimes(1);
 });
+
+it.each([403,404,410])('reports unavailable saved links neutrally for HTTP %s',async status=>{
+ (ctrApi.getChannelAudit as jest.Mock).mockRejectedValueOnce({response:{status,data:{message:'confidential reason'}}});
+ (ctrApi.listChannelAudits as jest.Mock).mockResolvedValueOnce([]);
+ render(<MemoryRouter initialEntries={['/ai-thumbnails/channel-audit?audit=903']}><ChannelAuditPage/></MemoryRouter>);
+ expect(await screen.findByText(/unavailable for this account/)).toBeInTheDocument();
+ expect(screen.queryByText(/confidential reason/)).toBeNull();
+ expect(ctrApi.auditChannel).not.toHaveBeenCalled();
+});
+it('retries the same saved report by GET after a network error',async()=>{
+ (ctrApi.getChannelAudit as jest.Mock).mockRejectedValueOnce(new Error('Network')).mockResolvedValueOnce({id:906,schemaVersion:2});
+ (ctrApi.listChannelAudits as jest.Mock).mockResolvedValueOnce([]);
+ render(<MemoryRouter initialEntries={['/ai-thumbnails/channel-audit?audit=906']}><ChannelAuditPage/></MemoryRouter>);
+ fireEvent.click(await screen.findByRole('button',{name:'Try again'}));
+ expect(await screen.findByText('Report 906')).toBeInTheDocument();
+ expect((ctrApi.getChannelAudit as jest.Mock).mock.calls).toEqual([[906],[906]]);
+ expect(ctrApi.auditChannel).not.toHaveBeenCalled();
+});
