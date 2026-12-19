@@ -3,7 +3,8 @@ import { SignIn } from '@clerk/clerk-react';
 import { dark } from '@clerk/themes';
 import { motion } from 'framer-motion';
 import { Link, useLocation } from 'react-router-dom';
-import { Play, Coins, Library } from 'lucide-react';
+import { pluginConsentReturn } from '../../utils/pluginConsentReturn';
+import { Coins, Library } from 'lucide-react';
 import { FeatureCard } from './SignInWeb3/components/FeatureCard';
 import { storePendingReferralCode } from '../../utils/referralAttribution';
 
@@ -14,6 +15,8 @@ export const SignInPage: React.FC = () => {
     const referralCode = new URLSearchParams(location.search).get('ref');
     storePendingReferralCode(referralCode);
   }, [location.search]);
+
+  const { destination, switchQuery } = pluginConsentReturn(location);
 
   return (
   <>
@@ -122,7 +125,9 @@ export const SignInPage: React.FC = () => {
           <SignIn 
             routing="path" 
             path="/sign-in"
-            signUpUrl="/sign-up"
+            signUpUrl={'/sign-up' + switchQuery}
+            forceRedirectUrl={destination}
+            signUpForceRedirectUrl={destination}
             appearance={{
               baseTheme: dark,
               variables: {

@@ -3,6 +3,7 @@ import SignUp from '../common/VerifiedEmailSignUp';
 import { dark } from '@clerk/themes';
 import { motion } from 'framer-motion';
 import { Link, useLocation } from 'react-router-dom';
+import { pluginConsentReturn } from '../../utils/pluginConsentReturn';
 import { Play, Wallet, Users, Trophy } from 'lucide-react';
 import { FeatureCard } from './SignInWeb3/components/FeatureCard';
 import { storePendingReferralCode } from '../../utils/referralAttribution';
@@ -14,6 +15,8 @@ const SignUpPage: React.FC = () => {
     const referralCode = new URLSearchParams(location.search).get('ref');
     storePendingReferralCode(referralCode);
   }, [location.search]);
+
+  const { destination, switchQuery } = pluginConsentReturn(location);
 
   return (
     <>
@@ -142,9 +145,10 @@ const SignUpPage: React.FC = () => {
             <SignUp 
               routing="path" 
               path="/sign-up"
-              signInUrl="/sign-in"
-              afterSignUpUrl="/onboarding"
-              redirectUrl="/onboarding"
+              signInUrl={'/sign-in' + switchQuery}
+              {...(destination
+                ? { forceRedirectUrl: destination, signInForceRedirectUrl: destination, consentQuery: switchQuery }
+                : { afterSignUpUrl: '/onboarding', redirectUrl: '/onboarding' })}
               appearance={{
                 baseTheme: dark,
                 variables: {

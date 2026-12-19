@@ -4,7 +4,7 @@ import { Link, useLocation } from 'react-router-dom';
 import { Eye, EyeOff } from 'lucide-react';
 
 type Signup = NonNullable<ReturnType<typeof useSignUp>['signUp']>;
-type Props = React.ComponentProps<typeof SignUp> & { social?: boolean };
+type Props = React.ComponentProps<typeof SignUp> & { social?: boolean; consentQuery?: string };
 
 // A create can return a challenge which Clerk already prepared. Preparing again
 // sends a second message and invalidates the first code. A placeholder
@@ -17,25 +17,33 @@ function pendingCode(signUp: Signup) {
 }
 
 /** Keep Clerk's built-in UI for OAuth continuations, transfers and invitations. */
-export default function VerifiedEmailSignUp({ social = true, ...props }: Props) {
+export default function VerifiedEmailSignUp({ social = true, consentQuery = '', ...props }: Props) {
   const { pathname, search, hash } = useLocation();
   const { isSignedIn } = useUser();
   const { signIn } = useSignIn();
   const { isLoaded, signUp } = useSignUp();
   const path = props.path || '/ai-thumbnails/sign-up';
   const params = new URLSearchParams(search);
+  const hasClerkState = (query: URLSearchParams) =>
+    Array.from(query.keys()).some(key => key.startsWith('__clerk') || key === 'ticket');
+  // Clerk can mirror the validated switch link into a root hash. Keep the
+  // email form for that case, but never capture a real SSO step or invitation.
+  const mirror = consentQuery && /^#\/(?:\?|$)/.test(hash) && !hasClerkState(new URLSearchParams(hash.slice(2)));
   const external = props.routing !== 'virtual' && (pathname.replace(/\/$/, '') !== path ||
-    hash.startsWith('#/') || Array.from(params.keys()).some(key => key.startsWith('__clerk') || key === 'ticket'));
+    (hash.startsWith('#/') && !mirror) || hasClerkState(params));
   if (!isLoaded) return <p role="status" className="text-center text-zinc-300">Loading sign-up…</p>;
   if (external || isSignedIn || signIn?.firstFactorVerification?.status === 'transferable'
       || signUp.verifications?.externalAccount?.status === 'transferable') return <SignUp {...props} />;
 
-  return <EmailForm social={social} path={path} signInPath={props.signInUrl || '/sign-in'}
+  // Only Clerk receives this internal callback. The fragment survives the
+  // trip back to the app without appearing in requests for the callback page.
+  const callback = path + '/sso-callback' + (consentQuery ? '#/' + consentQuery : '');
+  return <EmailForm social={social} callback={callback} signInPath={props.signInUrl || '/sign-in'}
     destination={props.forceRedirectUrl || '/onboarding'} />;
 }
 
-function EmailForm({ social, path, signInPath, destination }: {
-  social: boolean; path: string; signInPath: string; destination: string;
+function EmailForm({ social, callback, signInPath, destination }: {
+  social: boolean; callback: string; signInPath: string; destination: string;
 }) {
   const { signUp, setActive } = useSignUp();
   const [email, setEmail] = useState(() => signUp?.emailAddress || '');
@@ -123,7 +131,7 @@ function EmailForm({ social, path, signInPath, destination }: {
               <button key={provider} disabled={busy} type="button"
                 onClick={() => void run(() => signUp.authenticateWithRedirect({
                   strategy: provider === 'google' ? 'oauth_google' : 'oauth_discord',
-                  redirectUrl: path + '/sso-callback', redirectUrlComplete: destination,
+                  redirectUrl: callback, redirectUrlComplete: destination,
                 }))}
                 className="rounded-xl border border-white/15 bg-[#18181b] py-3 font-semibold capitalize hover:bg-zinc-800 disabled:opacity-50">
                 {provider === 'google' ? 'Google' : 'Discord'}

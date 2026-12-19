@@ -5,6 +5,7 @@ import { ToastContainer } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
 import Header from './components/common/Header';
 import ProtectedRoute from './components/pages/ProtectedRoute';
+import AuthPageRoute from './components/pages/AuthPageRoute';
 import ErrorBoundary from './components/common/ErrorBoundary';
 import AccountBlockedNotice from './components/common/AccountBlockedNotice';
 import Loader from './components/common/Loader';
@@ -409,17 +410,17 @@ function App() {
                   <Route
                     path="/sign-in/*"
                     element={
-                      <SignedOut>
+                      <AuthPageRoute>
                         <SignInPage />
-                      </SignedOut>
+                      </AuthPageRoute>
                     }
                   />
                   <Route
                     path="/sign-up/*"
                     element={
-                      <SignedOut>
+                      <AuthPageRoute>
                         <SignUpPage />
-                      </SignedOut>
+                      </AuthPageRoute>
                     }
                   />
                   <Route
