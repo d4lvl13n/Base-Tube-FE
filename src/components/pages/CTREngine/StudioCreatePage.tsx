@@ -193,6 +193,7 @@ export default function StudioCreatePage({
     <div ref={flow} className="thumbnail-flow studio-wide mx-auto w-full pb-8 text-white">
       <header className="mb-8 flex flex-wrap items-center justify-between gap-5">
         <div><p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#fa7517]">AI Thumbnail Studio</p><p className="mt-1 text-sm text-zinc-400">Your next video, made unmissable.</p></div>
+        <Link to="/ai-thumbnails/projects/compose" className={studioSecondary}>Compose with images · 0 credits</Link>
         <nav aria-label="Thumbnail creation progress" className="flex items-center gap-4 text-sm"><span aria-current="step" className="text-orange-400">1. Brief</span><ArrowRight className="h-3 w-3 text-zinc-600" /><span className="text-zinc-500">2. Choose</span><ArrowRight className="h-3 w-3 text-zinc-600" /><span className="text-zinc-500">3. Refine</span></nav>
       </header>
       {audit && <AuditSource audit={audit} onAttach={attach} disabled={busy || referencesBusy || attaching || brief.subjectAssetIds.length >= 4} />}

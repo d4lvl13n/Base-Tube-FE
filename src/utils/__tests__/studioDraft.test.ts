@@ -86,3 +86,10 @@ it('preserves only a bounded draft id on generate return URLs, never prompt or s
   rememberCreditsReturn('/ai-thumbnails/generate?draft=draft-1');
   expect(creditsReturnDestination()).toBe('/ai-thumbnails/generate?draft=draft-1');
 });
+
+it('returns from sign-in to the exact composition without forwarding unrelated parameters', () => {
+  const path = '/ai-thumbnails/projects/compose';
+  const id = '20000000-0000-4000-8000-000000000001';
+  expect(studioReturnDestination(path + '?version=' + id + '&token=private&source=image')).toBe(path + '?version=' + id);
+  expect(studioReturnDestination(path + '?version=https://outside.example')).toBe(path);
+});

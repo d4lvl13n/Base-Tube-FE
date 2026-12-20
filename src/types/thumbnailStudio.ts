@@ -187,7 +187,7 @@ export interface StudioVersion {
   assetId: string;
   parentVersionId: string | null;
   operationItemId: string | null;
-  kind: "import" | "generation" | "edit" | "overlay";
+  kind: "import" | "generation" | "edit" | "overlay" | "composition";
   instruction: string | null;
   editing: ThumbnailEditing | null;
   validation: StudioOutputValidation | null;

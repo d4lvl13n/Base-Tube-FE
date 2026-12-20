@@ -82,6 +82,7 @@ function Projects() {
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
+          <Link className={studioSecondary} to="/ai-thumbnails/projects/compose">Compose with images</Link>
           <Link className={studioSecondary} to="/ai-thumbnails/projects/profiles">
             Channel profiles
           </Link>

@@ -1171,6 +1171,7 @@ function Workspace({ projectId }: { projectId: string }) {
                     <option value="youtube">YouTube size (fit)</option>
                   </StudioSelect>
                 </div>
+                {current.kind === 'composition' && <Link className={studioCompactButton} to={'/ai-thumbnails/projects/compose?version='+current.id}>Edit layers</Link>}
                 <StudioDownloadButton onDownload={(choice) => download(current.id, choice)} />
                 {stage === "refine" && afterDownload(current.id)}
                 <button

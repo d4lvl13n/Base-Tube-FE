@@ -1,4 +1,4 @@
-const versionNames: Record<string, string> = { generation: 'Original thumbnail', edit: 'Edited thumbnail', overlay: 'Text edit', import: 'Imported thumbnail' };
+const versionNames: Record<string, string> = { composition: 'Composition', generation: 'Original thumbnail', edit: 'Edited thumbnail', overlay: 'Text edit', import: 'Imported thumbnail' };
 
 /** The saved label never changes when newer versions arrive or history is paginated. */
 export function studioVersionLabel(version: { id: string; kind?: string; createdAt?: string }): string {

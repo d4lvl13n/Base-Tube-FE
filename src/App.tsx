@@ -93,6 +93,7 @@ const CreateContentPass = lazy(() => import('./components/pages/CreatorHub/Creat
 const StudioProjectsPage = lazy(() => import('./components/pages/CTREngine/StudioProjectsPage'));
 const StudioProjectPage = lazy(() => import('./components/pages/CTREngine/StudioProjectPage'));
 const StudioProfilesPage = lazy(() => import('./components/pages/CTREngine/StudioProfilesPage'));
+const StudioCompositionPage = lazy(() => import('./components/pages/CTREngine/StudioCompositionPage'));
 const StudioBatchReview = lazy(() => import('./components/pages/CTREngine/StudioBatchReview'));
 const AIThumbnailsPricingPage = lazy(() => import('./components/pages/CTREngine/PricingPage'));
 const AIThumbnailsBillingSuccessPage = lazy(() => import('./components/pages/CTREngine/BillingSuccessPage'));
@@ -188,6 +189,7 @@ function App() {
                   <Route path="/ai-thumbnails/generate" element={<CTRGeneratePage />} />
                   <Route path="/ai-thumbnails/projects" element={studioPage(<StudioProjectsPage />)} />
                   <Route path="/ai-thumbnails/projects/profiles" element={studioPage(<StudioProfilesPage />)} />
+                  <Route path="/ai-thumbnails/projects/compose" element={studioPage(<StudioCompositionPage />)} />
                   <Route path="/ai-thumbnails/projects/batch" element={studioPage(<StudioBatchReview />)} />
                   <Route path="/ai-thumbnails/projects/:projectId" element={studioPage(<StudioProjectPage />)} />
                   <Route path="/ai-thumbnails/studio/*" element={<StudioRouteRedirect />} />

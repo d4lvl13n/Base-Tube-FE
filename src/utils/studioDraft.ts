@@ -106,7 +106,10 @@ export function studioReturnDestination(value: string | null): string | undefine
     const draft = input.get('draft');
     if (draft && validId(draft)) params.set('draft', draft);
   }
-  if (pathname.endsWith('/batch')) {
+  if (pathname === '/ai-thumbnails/projects/compose') {
+    const version = input.get('version');
+    if (version && /^[0-9a-f-]{36}$/i.test(version)) params.set('version', version);
+  } else if (pathname.endsWith('/batch')) {
     const projects = input.get('projects');
     if (projects && projects.split(',').length <= 3 && projects.split(',').every(id => /^[0-9a-f-]{36}$/i.test(id))) params.set('projects', projects);
   } else {

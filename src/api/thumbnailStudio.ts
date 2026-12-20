@@ -72,6 +72,16 @@ export interface StudioChannelContext {
   eligibleExperiments: Array<{ experimentId: string; videoIds: string[] }>;
 }
 export const thumbnailStudioApi = {
+  designLibrary: (params: {include:'templates'|'videos'|'assets'; page?:number; versionId?:string}) =>
+    post<import('../types/studioComposition').Library>('/compositions/library', params),
+  frames: (body: {videoId:number; seconds:number[]; requestKey:string}) =>
+    limited(() => post<{assetIds:string[]}>('/compositions/frames', body)),
+  compose: (body: import('../types/studioComposition').RenderRequest) =>
+    limited(() => post<import('../types/studioComposition').Gallery>('/compositions/render', body)),
+  previewDesign: (body:import('../types/studioComposition').Design, signal:AbortSignal) =>
+    exportRequest(api.post<Blob>(BASE+'/compositions/preview', body, {responseType:'blob', signal})),
+  saveTemplate: (versionId:string, name:string) =>
+    post<import('../types/studioComposition').Template>('/compositions/templates', {versionId,name}),
   ...createThumbnailStudioApi(api),
   capabilities: () => read<StudioCapabilities>("/capabilities"),
   projects: (params?: { cursor?: string; archived?: boolean }) =>
