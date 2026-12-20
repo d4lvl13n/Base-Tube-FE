@@ -8,6 +8,7 @@ import SignInPage from './SignInPage';
 import SignUpPage from './SignUpPage';
 
 let mockSignedIn = false;
+let mockLoaded = true;
 const mockRedirect = jest.fn();
 const mockActivate = jest.fn();
 const mockSocial = jest.fn();
@@ -15,7 +16,7 @@ jest.mock('@clerk/clerk-react', () => ({
   SignedIn: ({ children }: React.PropsWithChildren) => mockSignedIn ? children : null,
   SignedOut: ({ children }: React.PropsWithChildren) => mockSignedIn ? null : children,
   useClerk: () => ({ redirectWithAuth: mockRedirect }),
-  useUser: () => ({ isSignedIn: mockSignedIn }),
+  useUser: () => ({ isSignedIn: mockSignedIn, isLoaded: mockLoaded }),
   useSignIn: () => ({ signIn: {} }),
   useSignUp: () => ({
     isLoaded: true, setActive: mockActivate,
@@ -59,6 +60,7 @@ beforeEach(() => {
   jest.clearAllMocks();
   sessionStorage.clear();
   mockSignedIn = false;
+  mockLoaded = true;
   mockRedirect.mockResolvedValue(undefined);
   window.matchMedia = jest.fn(() => ({ matches: false, addListener: jest.fn(), removeListener: jest.fn() })) as any;
 });
@@ -81,6 +83,7 @@ it.each(['', redirect(target + '&resource=bad'), redirect('https://outside.examp
     visit('/sign-in' + search);
     expect(mockRedirect).not.toHaveBeenCalled();
     expect(screen.queryByRole('link')).toBeNull();
+    expect(screen.getByText(/already signed in/i)).toBeVisible();
   },
 );
 
@@ -183,3 +186,71 @@ it.each(['', '?redirect_url=%2Fdiscover', redirect(target + '&state=duplicate')]
     })));
   },
 );
+
+const loopback = 'http://127.0.0.1:53682/callback/basetube';
+const allScopes = 'audits:read audits:write projects:write studio:read studio:generate';
+const consentUrl = (scope: string, callback: string) =>
+  base + '?' + new URLSearchParams({ ...query, scope, redirect_uri: callback });
+
+it.each([
+  ['studio:read', query.redirect_uri],
+  ['projects:write studio:read', query.redirect_uri],
+  ['studio:read studio:generate', query.redirect_uri],
+  [allScopes, loopback],
+  ['studio:read', loopback],
+])('keeps Studio consent through login, signup and session restore for %s at %s', (scopes, callback) => {
+  const consent = consentUrl(scopes, callback);
+  const suffix = redirect(consent);
+  const login = visit('/sign-in' + suffix);
+  const register = screen.getByRole('link', { name: 'Sign up' });
+  expect(register).toHaveAttribute('href', '/sign-up' + suffix);
+  expect(register).toHaveAttribute('data-done', consent);
+  login.unmount();
+  const signup = visit('/sign-up' + suffix + '#/' + suffix);
+  expect(screen.getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/sign-in' + suffix);
+  signup.unmount();
+  mockSignedIn = true;
+  rememberSubscriptionCheckout();
+  visit('/sign-in' + suffix);
+  expect(mockRedirect).toHaveBeenCalledTimes(1);
+  expect(mockRedirect).toHaveBeenCalledWith(consent);
+  expect(screen.getByRole('link')).toHaveAttribute('href', consent);
+});
+
+it.each([
+  loopback + '/extra', loopback + '?next=elsewhere', loopback + '#other',
+  loopback.replace('127.0.0.1','localhost'), loopback.replace('53682','53683'),
+  loopback.replace('127.0.0.1','127.0.0.1.example.org'), loopback.replace('basetube','other'),
+])('does not open a similar but unregistered loopback URL (%#)', callback => {
+  mockSignedIn = true;
+  visit('/sign-in' + redirect(consentUrl(allScopes, callback)));
+  expect(mockRedirect).not.toHaveBeenCalled();
+  expect(screen.getByTestId('url')).toBeEmptyDOMElement();
+  expect(screen.queryByRole('link')).toBeNull();
+  expect(screen.getByText(/already signed in/i)).toBeVisible();
+});
+
+it('does not resume a consent with a different Studio permission', () => {
+  mockSignedIn = true;
+  visit('/sign-in' + redirect(consentUrl('studio:read studio:admin', loopback)));
+  expect(mockRedirect).not.toHaveBeenCalled();
+  expect(screen.getByTestId('url')).toBeEmptyDOMElement();
+  expect(screen.queryByRole('link')).toBeNull();
+});
+
+it('shows a loading status until Clerk has resolved the session', () => {
+  mockLoaded = false;
+  visit('/sign-in' + redirect());
+  expect(screen.getByText(/checking your session/i)).toBeVisible();
+  expect(screen.queryByRole('link')).toBeNull();
+  expect(mockRedirect).not.toHaveBeenCalled();
+});
+
+it('keeps a safe manual link if Clerk cannot resume automatically', async () => {
+  mockSignedIn = true;
+  mockRedirect.mockRejectedValueOnce(new Error('offline'));
+  const consent = consentUrl(allScopes, loopback);
+  visit('/sign-in' + redirect(consent));
+  await waitFor(() => expect(mockRedirect).toHaveBeenCalledWith(consent));
+  expect(screen.getByRole('link')).toHaveAttribute('href', consent);
+});

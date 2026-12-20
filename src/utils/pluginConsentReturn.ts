@@ -2,7 +2,16 @@
 // persist these parameters. Clerk owns the consent page and authorization.
 const CLIENT = 'cCk2fSnPA45nF1um';
 const CONSENT = 'https://accounts.base.tube/oauth-consent';
-const SCOPES = new Set(['openid', 'offline_access', 'audits:read', 'audits:write', 'projects:write']);
+// Match the registered public client exactly. Never accept arbitrary loopback
+// ports or paths even though the OAuth client is running on the creator's Mac.
+const CALLBACKS = new Set([
+  'https://chatgpt.com/connector_platform_oauth_redirect',
+  'http://127.0.0.1:53682/callback/basetube',
+]);
+const SCOPES = new Set([
+  'openid', 'offline_access', 'audits:read', 'audits:write', 'projects:write',
+  'studio:read', 'studio:generate',
+]);
 const CONSENT_PARAMS = new Set([
   'client_id', 'redirect_uri', 'resource', 'response_type', 'code_challenge_method', 'code_challenge',
   'scope', 'state', 'nonce', 'prompt', 'response_mode',
@@ -21,7 +30,7 @@ function validConsent(target: string) {
   const scope = params.get('scope');
   return keys.length === new Set(keys).size && keys.every(key => CONSENT_PARAMS.has(key))
     && params.get('client_id') === CLIENT
-    && params.get('redirect_uri') === 'https://chatgpt.com/connector_platform_oauth_redirect'
+    && CALLBACKS.has(params.get('redirect_uri') || '')
     && params.get('resource') === 'https://api.base.tube/mcp'
     && params.get('response_type') === 'code'
     && params.get('code_challenge_method') === 'S256'
