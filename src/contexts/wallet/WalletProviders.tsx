@@ -1,5 +1,5 @@
 import React, { useEffect } from 'react';
-import { WagmiProvider } from 'wagmi';
+import { WagmiContext } from 'wagmi';
 import { RainbowKitProvider } from '@rainbow-me/rainbowkit';
 import { OnchainKitProvider } from '@coinbase/onchainkit';
 import { baseSepolia } from 'wagmi/chains';
@@ -14,10 +14,11 @@ export default function WalletProviders({ children }: { children: React.ReactNod
   useEffect(() => { enableWallet(); }, [enableWallet]);
   const apiKey = process.env.REACT_APP_ONCHAINKIT_API_KEY;
   if (!apiKey) throw new Error('Missing OnchainKit API Key');
-  return <WagmiProvider config={config} reconnectOnMount={false}>
+  // WalletAuthRuntime owns reconnection. These controls subscribe to the same store.
+  return <WagmiContext.Provider value={config}>
     <OnchainKitProvider apiKey={apiKey} chain={baseSepolia} config={{
       appearance: { name: 'Base.Tube', logo: '/assets/basetubelogo.png', mode: 'dark', theme: 'hacker' },
       wallet: { display: 'modal', termsUrl: 'https://base.tube/terms', privacyUrl: 'https://base.tube/privacy' },
     }}><RainbowKitProvider modalSize="wide">{children}</RainbowKitProvider></OnchainKitProvider>
-  </WagmiProvider>;
+  </WagmiContext.Provider>;
 }

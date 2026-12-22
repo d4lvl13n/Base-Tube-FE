@@ -88,7 +88,8 @@ const CheckoutSuccessPage: React.FC = () => {
 
   const purchase = purchaseStatusResponse?.data;
   const effectiveStatus = statusOverride || purchase?.status || checkoutResolver?.status || 'reserved';
-  const display = getPurchaseDisplayCopy(effectiveStatus);
+  const vaultDelivery = purchase?.vaultDelivery === true;
+  const display = getPurchaseDisplayCopy(effectiveStatus, vaultDelivery);
   const passId = purchase?.passId || checkoutResolver?.pass_id || storedCheckout?.passId || null;
   const { data: passDetails } = usePassDetails(passId ?? undefined, { enabled: Boolean(passId) });
 
@@ -101,7 +102,7 @@ const CheckoutSuccessPage: React.FC = () => {
   const txHash = purchase?.claimTxHash || purchase?.mintTxHash || purchase?.txHash || null;
   const txUrl = getExplorerTxUrl(txHash, DEFAULT_CHAIN_ID);
   const hasEntitlement = hasPurchaseEntitlement(effectiveStatus);
-  const showClaimButton = canClaimPurchase(effectiveStatus, purchase?.paymentType);
+  const showClaimButton = canClaimPurchase(effectiveStatus, purchase?.paymentType, vaultDelivery);
   const isExpired = effectiveStatus === 'expired';
   const hasFatalError = isCheckoutError || isNegativePurchaseStatus(effectiveStatus);
   const isStillResolving = !purchaseId && isCheckoutResolving;
@@ -124,7 +125,7 @@ const CheckoutSuccessPage: React.FC = () => {
     }
 
     try {
-      setStatusOverride('minting');
+      setStatusOverride(vaultDelivery ? 'claiming' : 'minting');
       await claim.mutateAsync({ purchaseId, walletAddress: address });
       setStatusOverride(null);
     } catch (err) {
@@ -133,7 +134,7 @@ const CheckoutSuccessPage: React.FC = () => {
       setClaimNotice(
         /reverted|already|execution/i.test(raw)
           ? WALLET_ALREADY_HAS_THIS_PASS_NFT
-          : raw || 'Could not mint the NFT to this wallet. You can still watch.'
+          : raw || 'Could not claim the pass to this wallet. You can still watch.'
       );
     }
   };
@@ -281,10 +282,10 @@ const CheckoutSuccessPage: React.FC = () => {
                 <div className="rounded-2xl border border-white/10 bg-white/5 p-5">
                   <div className="flex items-center gap-3 mb-3">
                     <Gift className="w-5 h-5 text-orange-300" />
-                    <h2 className="text-lg font-semibold">Claim NFT</h2>
+                    <h2 className="text-lg font-semibold">Claim your pass</h2>
                   </div>
                   <p className="text-sm text-white/65 mb-4">
-                    Your payment is complete and access is unlocked. The NFT is not minted yet.
+                    You can already watch. Claim your pass to the wallet linked to this account.
                   </p>
                   {(claimNotice || linkModalState.type === 'error' || purchase?.lastStatusReason?.includes('Mint failed')) && (
                     <div className="mb-4 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-amber-100/90">
@@ -299,7 +300,7 @@ const CheckoutSuccessPage: React.FC = () => {
                       disabled={isClaiming || isLinking}
                       className="w-full py-3 rounded-xl bg-gradient-to-r from-[#fa7517] to-orange-500 text-black font-semibold disabled:opacity-60"
                     >
-                      {isClaiming || isPurchaseLoading ? 'Minting to your wallet…' : 'Claim NFT'}
+                      {isClaiming || isPurchaseLoading ? 'Claiming…' : 'Claim pass'}
                     </button>
                   ) : (
                     <button
@@ -316,7 +317,7 @@ const CheckoutSuccessPage: React.FC = () => {
                 </div>
               )}
 
-              {effectiveStatus === 'minting' && (
+              {effectiveStatus === 'minting' && !vaultDelivery && (
                 <div className="rounded-2xl border border-blue-500/20 bg-blue-500/10 p-5">
                   <div className="flex items-center gap-3 mb-3">
                     <Loader2 className="w-5 h-5 text-blue-300 animate-spin" />
@@ -328,7 +329,7 @@ const CheckoutSuccessPage: React.FC = () => {
                 </div>
               )}
 
-              {['claimed', 'minted', 'completed'].includes(effectiveStatus) && (
+              {(['claimed', 'completed'].includes(effectiveStatus) || (effectiveStatus === 'minted' && !vaultDelivery)) && (
                 <div className="rounded-2xl border border-emerald-500/20 bg-emerald-500/10 p-5">
                   <div className="flex items-center gap-3 mb-3">
                     <CheckCircle className="w-5 h-5 text-emerald-300" />
@@ -346,8 +347,7 @@ const CheckoutSuccessPage: React.FC = () => {
                 <div className="text-sm font-semibold mb-3">Next steps</div>
                 <ul className="space-y-2 text-sm text-white/65">
                   <li>Watch your premium content immediately once access is unlocked.</li>
-                  <li>Use Claim NFT for paid Stripe purchases that are still pending.</li>
-                  <li>Come back later if you want to mint after payment.</li>
+                  {purchase?.paymentType === 'stripe' && <li>You can also claim your pass later from your profile.</li>}
                 </ul>
               </div>
 

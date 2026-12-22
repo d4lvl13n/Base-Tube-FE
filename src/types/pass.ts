@@ -122,6 +122,8 @@ export interface Pass {
   tier_sales?: TierSaleDto[];
   /** GET /passes/me: when the holder can list this pass for resale. */
   resale_eligibility?: ResaleEligibilityDto | null;
+  resale_available?: boolean;
+  resale_activity?: { currentHolders: number; settledResales: number; royaltyAtomic: string };
   tier: string;
   /**
    * How many passes exist. Every pass has one; a pass created before caps were

@@ -1,5 +1,6 @@
-import React, { useLayoutEffect, useMemo } from 'react';
-import { WagmiProvider } from 'wagmi';
+import React, { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
+import { WagmiContext } from 'wagmi';
+import { reconnect } from 'wagmi/actions';
 import { useAuth as useClerkAuth } from '@clerk/clerk-react';
 import { config } from '../../config/wagmi';
 import { useWeb3Auth } from '../../hooks/useWeb3Auth';
@@ -17,5 +18,11 @@ function WalletSession({ onChange }: { onChange: (value: WalletAuthState) => voi
 
 /** Shares the singleton wagmi store with UI islands, but owns the auth session exactly once. */
 export default function WalletAuthRuntime({ onChange }: { onChange: (value: WalletAuthState) => void }) {
-  return <WagmiProvider config={config}><WalletSession onChange={onChange} /></WagmiProvider>;
+  const started = useRef(false);
+  useEffect(() => {
+    if (started.current) return;
+    started.current = true;
+    void reconnect(config).catch(() => undefined);
+  }, []);
+  return <WagmiContext.Provider value={config}><WalletSession onChange={onChange} /></WagmiContext.Provider>;
 }

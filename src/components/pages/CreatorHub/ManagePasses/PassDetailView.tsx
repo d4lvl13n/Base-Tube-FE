@@ -1,6 +1,7 @@
 // src/components/pages/CreatorHub/ManagePasses/PassDetailView.tsx
 import React, { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
+import { formatUnits } from 'viem';
 import { AlertCircle, ArrowLeft, Copy, ExternalLink, Link2, Lock, Pencil, RefreshCw } from 'lucide-react';
 import { useAddVideoToPass, usePassDetails } from '../../../../hooks/usePass';
 import RichTextDisplay from '../../../common/RichTextDisplay';
@@ -311,6 +312,17 @@ const PassDetailView: React.FC = () => {
                 )}
               </div>
             </section>
+
+            {pass.resale_activity && (
+              <section className={form.panel} aria-labelledby="pass-resale-heading">
+                <h2 id="pass-resale-heading" className={form.panelTitle}>Resale</h2>
+                <dl className={cx(list.divider, 'mt-2 tabular-nums')}>
+                  <DetailRow label="Current holders">{pass.resale_activity.currentHolders.toLocaleString()}</DetailRow>
+                  <DetailRow label="Settled resales">{pass.resale_activity.settledResales.toLocaleString()}</DetailRow>
+                  <DetailRow label="Royalties received">{formatUnits(BigInt(pass.resale_activity.royaltyAtomic), 6)} USDC</DetailRow>
+                </dl>
+              </section>
+            )}
 
             {gridOf(pass).length >= 2 && (
               <section className={form.panel} aria-labelledby="pass-grid-heading">

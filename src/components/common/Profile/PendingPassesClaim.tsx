@@ -311,7 +311,7 @@ const PendingPassesClaim: React.FC = () => {
 
           {/* Info text */}
           <p className="text-xs text-gray-500 text-center mt-3">
-            Claiming mints the NFT to your wallet on Base. It is not a withdrawal from a vault.
+            Claiming puts your pass in your linked wallet on Base. You can already watch while it is reserved for you.
           </p>
         </div>
       </motion.div>

@@ -30,6 +30,7 @@ export interface OnchainPurchaseStatusData {
   priceCents: number;
   currency: string;
   paymentType: 'stripe' | 'crypto';
+  vaultDelivery?: boolean;
   stripePaymentId?: string | null;
   paymentHash?: string | null;
   txHash?: string | null;

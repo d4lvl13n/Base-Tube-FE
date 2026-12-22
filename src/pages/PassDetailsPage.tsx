@@ -1,4 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { useAuth as useClerkAuth } from '@clerk/clerk-react';
+import { useAuth as useWalletAuth } from '../contexts/AuthContext';
 import { useParams, Link } from 'react-router-dom';
 import { usePassDetails, usePurchasedPasses } from '../hooks/usePass';
 import { useAccess } from '../hooks/useOnchainPass';
@@ -7,6 +9,7 @@ import { AnimatePresence, motion, useReducedMotion, type Variants } from 'framer
 import { ChevronDown, Lock as LockIcon } from 'lucide-react';
 import PremiumHeader from '../components/pass/PremiumHeader';
 import StickyPassHeader from '../components/pass/StickyPassHeader';
+import PassResaleMarket from '../components/pass/PassResaleMarket';
 import PassActionButton from '../components/pass/PassActionButton';
 import TestnetModeBadge from '../components/pass/TestnetModeBadge';
 import RichTextDisplay from '../components/common/RichTextDisplay';
@@ -84,14 +87,14 @@ const formatDuration = (seconds?: number): string => {
 };
 
 /** The questions, with the resale split this pass recorded (the decided 5% / 2% / 93% when none is recorded yet). */
-const faqItems = (resale: ResaleTerms): Array<{ q: string; a: string }> => [
+const faqItems = (resale: ResaleTerms, available: boolean): Array<{ q: string; a: string }> => [
   {
     q: 'What do I get when I buy this pass?',
-    a: 'Streaming access to every video in this pass, plus an NFT on Base that makes the pass yours. Watch as many times as you want, for as long as you hold the pass: it has no expiry date. Access ends only if the payment is refunded or disputed.',
+    a: 'Streaming access to every video in this pass, plus an NFT on Base that makes the pass yours. Watch as many times as you want, for as long as you hold the pass: it has no expiry date. Access ends if your payment is refunded or disputed.',
   },
   {
     q: 'Can I resell it later?',
-    a: `Yes. Your pass is an NFT you own on Base. List it on the BaseTube marketplace at the price you choose. When it sells, the streaming access moves to the new holder. ${resaleBuyerSentence(resale)}`,
+    a: available ? `Yes. Your pass is an NFT you own on Base. List it on the BaseTube marketplace at the price you choose. When it sells, the streaming access moves to the new holder. ${resaleBuyerSentence(resale)}` : 'Resale on Base.tube is currently unavailable for this edition.',
   },
   {
     q: 'Do I need a crypto wallet?',
@@ -99,7 +102,7 @@ const faqItems = (resale: ResaleTerms): Array<{ q: string; a: string }> => [
   },
   {
     q: 'What happens right after checkout?',
-    a: 'Card payments unlock streaming access instantly. The NFT is held in a claimable balance you can sweep to your wallet any time. Crypto purchases settle on-chain in one transaction.',
+    a: 'After card payment is confirmed, you can watch immediately and claim your pass to a linked wallet later. When you pay in crypto, access unlocks after payment confirmation.',
   },
 ];
 
@@ -110,17 +113,20 @@ const PassDetailsPage: React.FC = () => {
   const [expandedDesc, setExpandedDesc] = useState(false);
   const [isScrolled, setIsScrolled] = useState(false);
 
-  const { data: purchasedPasses, isLoading: isPurchasedLoading } = usePurchasedPasses();
+  const { isSignedIn } = useClerkAuth();
+  const { isAuthenticated } = useWalletAuth();
+  const signedIn = Boolean(isSignedIn || isAuthenticated);
+  const { data: purchasedPasses, isLoading: isPurchasedLoading } = usePurchasedPasses(signedIn);
   const ownsViaList = purchasedPasses?.some((p) => p.id === pass?.id);
   const isPublished = pass?.publish_status === 'published';
   const hasAccessFromApi = pass?.has_access === true;
   const { data: accessData, isLoading: isOnchainLoading } = useAccess(pass?.id, {
-    enabled: Boolean(pass?.id) && isPublished,
+    enabled: signedIn && Boolean(pass?.id) && isPublished,
   });
   const alreadyOwns =
-    isPublished &&
+    signedIn && isPublished &&
     (hasAccessFromApi || ownsViaList || Boolean(accessData?.data?.hasAccess));
-  const isAccessLoading = isPurchasedLoading || isOnchainLoading;
+  const isAccessLoading = signedIn && (isPurchasedLoading || isOnchainLoading);
   usePassVisitBeacon(
     pass
       ? {
@@ -583,6 +589,13 @@ const PassDetailsPage: React.FC = () => {
         <div className={`border-t ${FROST_BORDER_ALT}`} />
       </div>
 
+      <PassResaleMarket
+        passId={pass.id}
+        available={pass.resale_available === true}
+        soldOut={pass.pricing?.state === 'sold_out' ||
+          (pass.purchase_block_reason_code === 'PASS_SOLD_OUT' && pass.pricing?.state !== 'all_reserved')}
+      />
+
       {/* QUESTIONS */}
       <motion.section
         initial="hidden"
@@ -599,7 +612,7 @@ const PassDetailsPage: React.FC = () => {
           Questions
         </motion.div>
         <motion.div variants={fadeUpSmall}>
-          <FaqList items={faqItems(resaleTerms)} />
+          <FaqList items={faqItems(resaleTerms, pass.resale_available === true)} />
         </motion.div>
       </motion.section>
 

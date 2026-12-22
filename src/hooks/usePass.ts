@@ -90,9 +90,10 @@ export const useSignedVideoUrl = (videoId?: string | null, enabled = true) => {
  * Hook to list all passes purchased by the current user
  * Requires authentication
  */
-export const usePurchasedPasses = () => {
+export const usePurchasedPasses = (enabled = true) => {
   return useQuery<Pass[], Error>({
     queryKey: ['purchased-passes'],
+    enabled,
     queryFn: () => passApi.getPurchasedPasses(),
     staleTime: 1000 * 60 * 5, // 5 minutes
   });

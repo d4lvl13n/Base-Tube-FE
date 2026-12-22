@@ -48,14 +48,20 @@ export function isNegativePurchaseStatus(status?: string | null): boolean {
   return Boolean(status && NEGATIVE_PURCHASE_STATUSES.includes(status as OnchainPurchaseStatus));
 }
 
-export function canClaimPurchase(status?: string | null, paymentType?: string | null): boolean {
-  return status === 'pending' && paymentType === 'stripe';
+export function canClaimPurchase(status?: string | null, paymentType?: string | null, vaultDelivery = false): boolean {
+  if (paymentType !== 'stripe') return false;
+  return vaultDelivery ? status === 'minted' || status === 'claiming' : status === 'pending';
 }
 
-export function getPurchaseDisplayCopy(status?: string | null): {
+export function getPurchaseDisplayCopy(status?: string | null, vaultDelivery = false): {
   label: string;
   helper: string;
 } {
+  if (vaultDelivery) {
+    if (status === 'minted') return { label: 'Pass reserved for you', helper: 'You can watch now. Claim this pass to your wallet whenever you want.' };
+    if (status === 'pending' || status === 'minting') return { label: 'Preparing your pass', helper: 'Payment received. You can already watch while your pass is being issued.' };
+    if (status === 'claiming') return { label: 'Transferring your pass', helper: 'You can keep watching while your pass moves to your linked wallet.' };
+  }
   switch (status) {
     case 'reserved':
     case 'open':
@@ -137,6 +143,7 @@ export function normalizePurchaseStatusResponse(raw: any): OnchainPurchaseStatus
     priceCents: Number(payload?.priceCents ?? payload?.price_cents ?? 0),
     currency: payload?.currency ?? 'EUR',
     paymentType: payload?.paymentType ?? payload?.payment_type ?? 'stripe',
+    vaultDelivery: payload?.vaultDelivery === true,
     stripePaymentId: payload?.stripePaymentId ?? payload?.stripe_payment_id ?? null,
     paymentHash: payload?.paymentHash ?? payload?.payment_hash ?? null,
     txHash: payload?.txHash ?? payload?.tx_hash ?? null,

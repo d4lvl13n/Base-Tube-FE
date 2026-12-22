@@ -88,6 +88,10 @@ describe('content-pass purchase UX rules', () => {
 
   it('only allows explicit claim CTA for pending Stripe purchases', () => {
     expect(canClaimPurchase('pending', 'stripe')).toBe(true);
+    expect(canClaimPurchase('minted', 'stripe', true)).toBe(true);
+    expect(canClaimPurchase('minted', 'stripe', false)).toBe(false);
+    expect(canClaimPurchase('minting', 'stripe', true)).toBe(false);
+    expect(getPurchaseDisplayCopy('minted', true).label).toBe('Pass reserved for you');
     expect(canClaimPurchase('pending', 'crypto')).toBe(false);
     expect(canClaimPurchase('claimed', 'stripe')).toBe(false);
   });
