@@ -54,6 +54,7 @@ import {
   studioVideoId,
   StudioEntryState,
 } from "../../../utils/studioEntry";
+import { StudioBriefRevision, useRevisionOffer } from "./components/studio/StudioBriefRevision";
 import { StudioOperationPanel } from "./components/studio/StudioOperationPanel";
 import {
   loadStudioEditReviews,
@@ -168,6 +169,8 @@ function Workspace({ projectId }: { projectId: string }) {
     panel?.scrollIntoView?.({ behavior: "smooth", block: "center" });
     panel?.querySelector<HTMLElement>("[data-studio-focus]")?.focus({ preventScroll: true });
   }, [focusOperation]);
+  const [reviewing, setReviewing] = useState(false);
+  const [revisedId, setRevisedId] = useState<string>();
   const [referencesBusy, setReferencesBusy] = useState(false);
   const seenVersions = useRef<Set<string> | null>(null);
   const [includePersonas, setPersonas] = useState(false);
@@ -299,7 +302,7 @@ function Workspace({ projectId }: { projectId: string }) {
     return unit === null ? null : unit * count;
   })();
   const editCredits = studioItemCredits(pricing, "edit");
-  const generateKey = `generate:${count}:${quality}:${project.draft?.conceptMode ?? "explore"}`;
+  const generateKey = `generate:${count}:${quality}:${project.draft?.conceptMode ?? "explore"}:${revisedId || ""}`;
   const generate = (credits: number | null = generateCredits) =>
     runAction(
       generateKey,
@@ -406,6 +409,7 @@ function Workspace({ projectId }: { projectId: string }) {
     seenVersions.current = new Set(incoming.map(version => version.id));
   }, [serverVersions]);
   const lastGeneration = project.data?.lastGeneration;
+  const issue = useRevisionOffer(account, projectId, lastGeneration?.operationId, operation.operations);
   const summaryBrief = lastGeneration?.briefInput || project.draft;
   const summaryCount = lastGeneration?.conceptCount ?? count;
   const summaryQuality = lastGeneration?.quality ?? quality;
@@ -471,6 +475,21 @@ function Workspace({ projectId }: { projectId: string }) {
     referencesBusy ||
     project.saving ||
     Boolean(project.saveError);
+  if (reviewing) return <div className="thumbnail-flow mx-auto max-w-3xl py-5">
+    <StudioBriefRevision
+      key={JSON.stringify([draft.videoTitle, draft.subjectAssetIds, draft.overrides, draft.profile])}
+      draft={draft}
+      revision={data.currentRevision}
+      busy={project.saving || operation.busy}
+      onCancel={() => setReviewing(false)}
+      onApply={value => {
+        project.setDraft(value);
+        setRevisedId(issue?.id);
+        setStage("brief");
+        setReviewing(false);
+      }}
+    />
+  </div>;
   const stage =
     chosenStage ||
     entryStage ||
@@ -814,6 +833,25 @@ function Workspace({ projectId }: { projectId: string }) {
           </Link>
         </div>
       </header>
+      {issue && issue.revisionId === data.currentRevisionId && !generating && issue.id !== revisedId && (
+        <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-orange-400/25 bg-orange-400/5 p-4">
+          <div className="space-y-1">
+            <h2 className="font-semibold">{issue.errorCode === "GENERATION_DECLINED"
+              ? "The safety check declined this concept"
+              : "We couldn’t generate this concept"}</h2>
+            <p className="text-sm text-zinc-300">
+              {issue.actualCredits === 0 ? "No credits were charged for this concept." : `${issue.actualCredits} credits charged for this concept.`} Your original brief is saved.
+            </p>
+          </div>
+          <button type="button" className={studioSecondary} disabled={actionsDisabled}
+            onClick={() => { setStage("brief"); setReviewing(true); }}>Help me revise my brief</button>
+        </section>
+      )}
+      {issue && revisedId === issue.id && stage === "brief" && (
+        <p role="status" className="rounded-xl border border-emerald-400/25 p-3 text-sm text-emerald-200">
+          Review your updated brief. Nothing has been sent for generation. Choose Generate when you’re ready.
+        </p>
+      )}
       {project.saveError && (
         <div
           role="alert"

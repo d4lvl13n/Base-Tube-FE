@@ -1,3 +1,4 @@
+import { canRevise } from "./components/studio/StudioBriefRevision";
 import { StudioSelect } from "./components/studio/StudioSelect";
 import React, { useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
@@ -428,6 +429,11 @@ function Batch() {
               projects.map((project) => [project.id, project.name]),
             )}
             busy={busy || operation.busy}
+            summary={Array.from(new Set(op.items.filter(canRevise).map(item => item.projectId))).map(id =>
+              <Link key={id} className="block text-sm text-orange-300 underline" to={`/ai-thumbnails/projects/${id}`}>
+                Help me revise my brief · {projects.find(project => project.id === id)?.name || "Open project"}
+              </Link>,
+            )}
             renderRetry={(item) =>
               paid(`retry:${item.id}`, {
                 label: item.retryMode === "new_preparation" ? "Prepare concepts again" : "Retry",

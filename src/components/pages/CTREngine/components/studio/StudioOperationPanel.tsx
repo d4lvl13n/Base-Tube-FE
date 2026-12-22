@@ -113,7 +113,7 @@ export function StudioOperationPanel({
                 ends.
               </p>
             )}
-            {item.retryable && (
+            {item.retryable && item.errorCode !== "GENERATION_DECLINED" && (
               <div className="mt-2">
                 {renderRetry ? (
                   renderRetry(item)

@@ -839,3 +839,81 @@ it("shows manual preservation checks beside the comparison even with automatic c
   expect(screen.queryByRole("button", { name: "Not an issue" })).toBeNull();
   expect(api.quote).not.toHaveBeenCalled();
 });
+
+// A returning creator may have no browser storage, no versions and no active jobs.
+it.each(["GENERATION_DECLINED", "PROVIDER_REJECTED"])("guides a creator with a saved %s without sending the original again", async errorCode => {
+  const subject = project.versions[0].asset!;
+  api.asset.mockResolvedValue(subject);
+  project.versions = [];
+  const original = {
+    ...project.currentRevision.briefInput, videoTitle: "A funny reaction to a surprise dinner",
+    visualDirection: "Original composition", subjectAssetIds: [subject.id],
+    overrides: { text: { mode: "exact" as const, value: "COMEDY!" } },
+  };
+  project.currentRevision.briefInput = original;
+  project.currentRevision.profileSnapshot = {
+    id: "profile", version: 1, name: "Sports", settings: { ...defaultStudioSettings(), logoAssetId: "logo", faceAssetId: "profile-face" },
+  };
+  const failed = studioOperation({
+    state: "failed", startedAt: "2026-09-11T08:03:00Z", finishedAt: "2026-09-11T08:04:00Z", releasedCredits: 30,
+  });
+  failed.items = [0, 1].map(index => ({ ...failed.items[0], id: "failed-" + index, state: "failed", errorCode, quotedCredits: 15 }));
+  operations.set(failed.id, failed);
+  project.lastGeneration = { operationId: failed.id, revisionId: project.currentRevisionId, conceptCount: 2, quality: "high", briefInput: original };
+  open();
+  const help = () => screen.findByRole("button", { name: "Help me revise my brief" });
+  await help();
+  expect(screen.getByText(/No credits were charged for this concept/)).toBeVisible();
+  expect(Boolean(screen.queryByText(/safety check declined/i))).toBe(errorCode === "GENERATION_DECLINED");
+  fireEvent.click(await help());
+  const apply = () => screen.getByRole("button", { name: "Apply to my brief" });
+  expect(apply()).toBeDisabled();
+  expect((screen.getByLabelText("Suggested visual direction") as HTMLTextAreaElement).value).toContain("deadpan");
+  expect(screen.queryByRole("button", { name: /Generate 2/ })).toBeNull();
+  fireEvent.click(screen.getByRole("radio", { name: /reviewed the images/ }));
+  await waitFor(() => expect(apply()).toBeEnabled());
+  fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+  expect(api.patchProject).not.toHaveBeenCalled();
+  fireEvent.click(await help());
+  fireEvent.click(screen.getByRole("radio", { name: /Remove references/ }));
+  fireEvent.change(screen.getByLabelText("Suggested visual direction"), { target: { value: "Two fictional friends at dinner" } });
+  fireEvent.click(screen.getByRole("button", { name: "One focal point" }));
+  expect(screen.getByLabelText("Suggested visual direction")).not.toHaveValue("Two fictional friends at dinner");
+  fireEvent.click(screen.getByRole("button", { name: "Two reactions" }));
+  expect(screen.getByRole("button", { name: "Two reactions" })).toHaveAttribute("aria-pressed", "true");
+  fireEvent.click(apply());
+  expect(screen.getByLabelText("Visual direction")).toHaveValue("Two fictional friends at dinner");
+  expect(api.quote).not.toHaveBeenCalled();
+  expect(api.start).not.toHaveBeenCalled();
+  const generate = () => screen.getByRole("button", { name: "Generate 2 concepts · 30 credits" });
+  await waitFor(() => expect(generate()).toBeEnabled());
+  fireEvent.click(generate());
+  await waitFor(() => expect(api.start).toHaveBeenCalledTimes(1));
+  expect(api.quote).toHaveBeenCalledTimes(1);
+  expect(api.quote.mock.calls[0][0].retryOfItemId).toBeUndefined();
+  expect(api.quote.mock.calls[0][0].items[0].revisionId).toBe("revision-two");
+  expect(project.currentRevision.briefInput).toMatchObject({
+    videoTitle: original.videoTitle, visualDirection: "Two fictional friends at dinner", subjectAssetIds: [],
+    overrides: { logoAssetId: null, styleAssetId: null, faceAssetId: null, text: original.overrides.text },
+  });
+  expect(original.subjectAssetIds).toEqual([subject.id]);
+  expect(original.visualDirection).toBe("Original composition");
+  expect(project.currentRevision.profileSnapshot?.settings.logoAssetId).toBe("logo");
+});
+
+it("does not describe a newer saved brief as declined when reopening the project", async () => {
+  const prior = studioOperation({
+    state: "failed", startedAt: "2026-09-11T08:03:00Z", finishedAt: "2026-09-11T08:04:00Z",
+  });
+  prior.items[0] = { ...prior.items[0], state: "failed", errorCode: "GENERATION_DECLINED" };
+  operations.set(prior.id, prior);
+  project.lastGeneration = { operationId: prior.id, revisionId: prior.items[0].revisionId,
+    conceptCount: 1, quality: "high", briefInput: project.currentRevision.briefInput };
+  project.currentRevisionId = "revision-two";
+  project.currentRevision.id = "revision-two";
+  open();
+  await screen.findByRole("button", { name: "1. Brief" });
+  await waitFor(() => expect(client.isFetching()).toBe(0));
+  expect(screen.queryByRole("button", { name: "Help me revise my brief" })).toBeNull();
+  expect(api.start).not.toHaveBeenCalled();
+});
