@@ -65,5 +65,21 @@ export function studioItemFailureMessage(errorCode: string | null): string {
   if (errorCode === "AI_DAILY_CAPACITY") return AI_DAILY_CAPACITY_MESSAGE;
   if (errorCode === "PROVIDER_NOT_REACHED")
     return "The image service could not be reached, so nothing was created and the credits for this result were released. You can retry it.";
-  return "This result could not be completed. Other ready results are kept.";
+  switch (errorCode) {
+    case "GENERATION_DECLINED":
+      return "The safety check declined this request. Review your brief and reference images before starting a new generation.";
+    case "PROVIDER_INVALID_IMAGE":
+      return "This reference image could not be processed. Replace it with a still JPEG, PNG or WebP, then start a new generation.";
+    case "PROVIDER_INVALID_PARAMETER":
+      return "The image service could not process our settings. Your project is saved. Please try again later.";
+    case "PROVIDER_RATE_LIMIT":
+      return "The image service is busy. Please wait a minute before trying again.";
+    case "PROVIDER_QUOTA":
+    case "PROVIDER_ACCESS_DENIED":
+      return "Image creation is unavailable on our side. Your project is saved. Please try again later.";
+    case "PROVIDER_REJECTED":
+      return "The image service could not process this request. If it keeps happening, contact us at hello@base.tube.";
+    default:
+      return "This result could not be completed. Other ready results are kept.";
+  }
 }

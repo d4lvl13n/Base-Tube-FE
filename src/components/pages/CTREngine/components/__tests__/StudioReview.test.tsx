@@ -358,10 +358,28 @@ it("says when the image service was not reached: nothing created, credits releas
   expect(retry).toHaveBeenCalledWith(op.items[0]);
   op.items = [{ ...op.items[0], errorCode: "GENERATION_DECLINED" }];
   view.rerender(<StudioOperationPanel operation={op} onRetry={retry} busy={false} />);
-  expect(screen.getByText("This result could not be completed. Other ready results are kept.")).toBeInTheDocument();
+  expect(screen.getByText(/The safety check declined this request/)).toBeInTheDocument();
   op.items = [{ ...op.items[0], errorCode: "AI_DAILY_CAPACITY" }];
   view.rerender(<StudioOperationPanel operation={op} onRetry={retry} busy={false} />);
   expect(screen.getByText("AI Thumbnails has reached today's capacity. Try again after midnight UTC. No credits were used.")).toBeInTheDocument();
+});
+
+it.each([
+  ["PROVIDER_REJECTED", /could not process this request/],
+  ["PROVIDER_INVALID_IMAGE", /still JPEG, PNG or WebP/],
+  ["PROVIDER_INVALID_PARAMETER", /our settings/],
+  ["PROVIDER_RATE_LIMIT", /wait a minute/],
+  ["PROVIDER_QUOTA", /unavailable on our side/],
+  ["PROVIDER_ACCESS_DENIED", /unavailable on our side/],
+  ["OTHER", /Other ready results are kept/],
+] as const)("explains %s without inferring moderation or exposing internal codes", (errorCode, copy) => {
+  const op = studioOperation({ state: "failed", capturedCredits: 0, releasedCredits: 15 });
+  op.items = [{ ...op.items[0], state: "failed", retryable: false, retryMode: null, errorCode }];
+  render(<StudioOperationPanel operation={op} busy={false} />);
+  expect(screen.getByText(copy)).toBeInTheDocument();
+  expect(screen.queryByText(/safety check/i)).not.toBeInTheDocument();
+  expect(screen.queryByText(errorCode)).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Retry" })).not.toBeInTheDocument();
 });
 
 it("reassures a creator after a failed, released audit and offers a retry", () => {
