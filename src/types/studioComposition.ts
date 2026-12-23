@@ -3,6 +3,8 @@ export type Layout = keyof typeof counts;
 export type Photo = { assetId: string; x: number; y: number; zoom: number; saturation: number; brightness: number };
 export const slots = ["a", "b", "c", "d"] as const;
 export type Slot = (typeof slots)[number];
+/** The center of words placed by hand, in pixels of the 1280 × 720 thumbnail. */
+export type Spot = { x: number; y: number };
 export type Logo = { assetId: string; position: string; width: number };
 export type Design = {
   layout: Layout;
@@ -15,6 +17,9 @@ export type Design = {
     text: string;
     badge: string;
     position: string;
+    /** Absent until the words are moved by hand; then they win over `position`. */
+    place?: Spot;
+    badgePlace?: Spot;
     font: string;
     size: number;
     color: string;
@@ -72,17 +77,4 @@ export function activeDesign(design: Design): Design {
   const clean = { ...design };
   for (const slot of slots.slice(counts[clean.layout])) delete clean[slot];
   return clean;
-}
-export function variantsFor(design: Design): RenderRequest["variants"] {
-  if (counts[design.layout] === 2)
-    return [design.layout, ...(["diagonal", "split", "inset"] as const).filter((l) => l !== design.layout)].map(
-      (layout) => ({ layout }),
-    );
-  if (design.title.text || design.title.badge)
-    return [design.title.position, ...["bottom", "middle", "top"].filter((p) => p !== design.title.position)].map(
-      (position) => ({ title: { position } }),
-    );
-  if (design.layout === "grid")
-    return [{}, { division: design.division === 35 ? 40 : 35 }, { division: design.division === 65 ? 60 : 65 }];
-  return undefined;
 }

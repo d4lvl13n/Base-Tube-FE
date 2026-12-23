@@ -1,4 +1,4 @@
-import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import React, { createContext, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useLocation, useNavigationType } from 'react-router-dom';
 import '@fontsource-variable/geist';
 import '../ui/studio.css';
@@ -29,17 +29,29 @@ export interface AppFrameProps {
 const PHONE_TOP = 'calc(var(--st-topbar) + env(safe-area-inset-top))';
 const PHONE_BARS = 'calc(var(--st-tabbar) + env(safe-area-inset-bottom))';
 
+const WindowContext = createContext<(whole: boolean) => void>(() => undefined);
+/** While `on`, the page takes the whole window: the menu and the phone's bars are away. The page itself keeps its state. */
+export function useWholeWindow(on: boolean) {
+  const setWhole = useContext(WindowContext);
+  useLayoutEffect(() => {
+    if (!on) return;
+    setWhole(true);
+    return () => setWhole(false);
+  }, [on, setWhole]);
+}
+
 /** The frame every part of Base.Tube shares: a menu on the window's own grey, the page on its surface. */
 export function AppFrame({ menu, topBar, tabBar, bare = false, stage = false, over, children }: AppFrameProps) {
   const viewport = useViewport();
   const [collapsed, setCollapsed] = useState(readCollapsed);
+  const [whole, setWhole] = useState(false);
   const main = useRef<HTMLElement>(null);
   const phone = viewport === 'phone';
   const wide = viewport === 'wide';
-  const foldable = wide && !stage;
+  const foldable = wide && !stage && !whole;
   const rail = viewport === 'compact' || (wide && collapsed);
-  const margins = !phone && !stage;
-  const bars = phone && !bare;
+  const margins = !phone && !stage && !whole;
+  const bars = phone && !bare && !whole;
   usePlaceInPage(main);
   useKeyboardCare();
 
@@ -78,9 +90,9 @@ export function AppFrame({ menu, topBar, tabBar, bare = false, stage = false, ov
 
   return (
     <TooltipProvider>
-      <div className="studio min-h-dvh bg-st-shell" style={measures}>
+      <div className="studio group/frame min-h-dvh bg-st-shell" data-whole={whole || undefined} style={measures}>
         <a href="#studio-main" className="sr-only z-st-toast rounded-lg bg-st-fg px-4 py-2 text-ui font-medium text-st-shell focus:not-sr-only focus:fixed focus:left-3 focus:top-3">{shell.skipToContent}</a>
-        {phone ? bars && topBar : menu({ rail, onToggle: foldable ? toggle : undefined })}
+        {phone ? bars && topBar : !whole && menu({ rail, onToggle: foldable ? toggle : undefined })}
         <main
           ref={main}
           id="studio-main"
@@ -90,10 +102,10 @@ export function AppFrame({ menu, topBar, tabBar, bare = false, stage = false, ov
             phone
               ? cn('bg-st-surface', bare ? 'min-h-dvh' : 'min-h-[calc(100dvh-var(--st-topbar))] pb-[calc(var(--st-tabbar)+env(safe-area-inset-bottom))]')
               // Above the menu: a window opened by the page covers both.
-              : cn('fixed z-st-bar overflow-y-auto bg-st-surface', stage ? 'inset-0' : 'inset-y-2 left-[var(--st-menu)] right-2 rounded-xl'),
+              : cn('fixed z-st-bar overflow-y-auto bg-st-surface', stage || whole ? 'inset-0' : 'inset-y-2 left-[var(--st-menu)] right-2 rounded-xl'),
           )}
         >
-          {children}
+          <WindowContext.Provider value={setWhole}>{children}</WindowContext.Provider>
         </main>
         {bars && tabBar}
         {over}
@@ -104,7 +116,7 @@ export function AppFrame({ menu, topBar, tabBar, bare = false, stage = false, ov
 }
 
 /** The margins around a page. A workspace that fills its surface does without. */
-export const PageArea = ({ children }: { children: React.ReactNode }) => <div className="px-4 pb-16 pt-6 sm:px-6 md:pt-8 lg:px-10">{children}</div>;
+export const PageArea = ({ children }: { children: React.ReactNode }) => <div className="px-4 pb-16 pt-6 group-data-[whole]/frame:px-5 group-data-[whole]/frame:pb-5 group-data-[whole]/frame:pt-4 sm:px-6 md:pt-8 lg:px-10">{children}</div>;
 
 /** A new page starts at its top and takes the focus; Back returns to where the page was left. */
 function usePlaceInPage(main: React.RefObject<HTMLElement>) {

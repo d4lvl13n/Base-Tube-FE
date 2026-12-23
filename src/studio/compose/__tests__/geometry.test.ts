@@ -1,5 +1,5 @@
-import { photo } from '../../../types/studioComposition';
-import { frameAt, frames, H, logoBox, nearestCorner, nearestRow, pan, picture, splitAt, splitHandle, W } from '../geometry';
+import { emptyDesign, photo } from '../../../types/studioComposition';
+import { centerOf, frameAt, frames, H, landing, logoBox, nearestCorner, nearestRow, pan, picture, splitAt, splitHandle, W, words } from '../geometry';
 
 const layouts = ['single', 'diagonal', 'split', 'inset', 'triptych', 'grid'] as const;
 const wide = { width: 2560, height: 720 };
@@ -36,6 +36,23 @@ it('fills the frame, and drags only where a part of the image is hidden', () => 
   expect(shown).toEqual({ x: -640, y: 0, w: 2560, h: 720 });
   expect(pan(photo('a'), box, wide, 128, 50)).toEqual({ x: 40, y: 50 });
   expect(pan(photo('a'), box, wide, 5000, 0).x).toBe(0);
+});
+
+it('puts words where they are dropped, whole on the thumbnail, and catches the middle', () => {
+  const measure = () => ({ width: 501, height: 100, left: 0, ascent: 90 });
+  const title = { ...emptyDesign().title, text: 'Hello', badge: 'New', size: 80, font: 'sans' };
+  const { text, badge } = words({ ...title, place: { x: 900, y: 200 }, badgePlace: { x: 200, y: 600 } }, measure);
+  expect(Math.abs(centerOf(text!).x - 900)).toBeLessThanOrEqual(1);
+  expect(Math.abs(centerOf(text!).y - 200)).toBeLessThanOrEqual(1);
+  expect(Math.abs(centerOf(badge!.plaque).x - 200)).toBeLessThanOrEqual(1);
+  const corner = words({ ...title, place: { x: 0, y: 0 } }, measure).text!;
+  expect(corner.x).toBeGreaterThan(0);
+  expect(corner.y).toBeGreaterThan(0);
+  expect(landing(text!, W / 2 - 900 + 5, 0)).toMatchObject({ x: W / 2, onX: true, onY: false });
+  // Moved up again and again, it does not drift to a side.
+  let at = text!;
+  for (let step = 0; step < 5; step++) at = words({ ...title, place: landing(at, 0, -4, 0) }, measure).text!;
+  expect(at.x).toBe(text!.x);
 });
 
 it('snaps the logo to a corner and the text to a row', () => {

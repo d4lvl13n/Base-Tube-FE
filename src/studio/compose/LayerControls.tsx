@@ -65,7 +65,7 @@ function TextControls({ composition, textField }: { composition: Composition; te
       </Field>
       {(title.text || title.badge) && (
         <>
-          <Segmented block label={compose.position} value={title.position} options={Object.keys(ROWS).map((value) => ({ value, label: compose.rows[value as keyof typeof ROWS] }))} onChange={(position) => set({ position })} />
+          <Segmented block label={compose.position} value={title.place || title.badgePlace ? '' : title.position} options={Object.keys(ROWS).map((value) => ({ value, label: compose.rows[value as keyof typeof ROWS] }))} onChange={(position) => set({ position, place: undefined, badgePlace: undefined })} />
           <Select aria-label={compose.font} value={title.font} onChange={(event) => set({ font: event.target.value })}>
             {!fonts.includes(title.font) && <option disabled value={title.font}>{compose.fontMissing(compose.fonts[title.font] ?? title.font)}</option>}
             {fonts.map((font) => <option key={font} value={font}>{compose.fonts[font] ?? font}</option>)}

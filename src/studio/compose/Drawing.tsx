@@ -7,8 +7,8 @@ import { FACES, measureInk, weightOf } from './ink';
 import { visibleSlots } from './model';
 import type { MediaOf } from './useLayerMedia';
 
-/** A logo or a text on its way to a new place. */
-export interface Shift { layer: 'logo' | 'text'; dx: number; dy: number }
+/** A logo, a text or a badge on its way to a new place, and the center lines it stands on. */
+export interface Shift { layer: 'logo' | 'text' | 'badge'; dx: number; dy: number; onX?: boolean; onY?: boolean }
 
 export interface DrawingProps {
   design: Design;
@@ -26,6 +26,7 @@ export function Drawing({ design, mediaOf, onSize, shift, className }: DrawingPr
   const logo = mediaOf(design.logo?.assetId);
   const mark = design.logo && logo.width && logo.height ? logoBox(design.logo, logo as Size) : null;
   const moved = (layer: Shift['layer']) => (shift?.layer === layer ? shift : { dx: 0, dy: 0 });
+  const slide = (layer: Shift['layer']) => `translate(${moved(layer).dx} ${moved(layer).dy})`;
   const sized = (id: string) => (event: React.SyntheticEvent<HTMLImageElement>) => {
     const { naturalWidth: width, naturalHeight: height } = event.currentTarget;
     if (width && height) onSize?.(id, { width, height });
@@ -72,16 +73,20 @@ export function Drawing({ design, mediaOf, onSize, shift, className }: DrawingPr
       )}
       {(text || badge) && (
         <Layer>
-          <g transform={`translate(0 ${moved('text').dy})`}>
-            {text && <Letters at={text} text={design.title.text.trim()} font={design.title.font} fill={design.title.color} outline={design.title.outline} raised={design.title.depth} />}
-            {badge && (
+          {text && (
+            <g transform={slide('text')}>
+              <Letters at={text} text={design.title.text.trim()} font={design.title.font} fill={design.title.color} outline={design.title.outline} raised={design.title.depth} />
+            </g>
+          )}
+          {badge && (
+            <g transform={slide('badge')}>
               <g transform={`rotate(-3 ${badge.plaque.x + badge.plaque.w / 2} ${badge.plaque.y + badge.plaque.h / 2})`}>
                 <rect x={badge.plaque.x + 4} y={badge.plaque.y + 4} width={badge.plaque.w - 8} height={badge.plaque.h - 8} rx={12} fill={design.accent} stroke={design.title.outline} strokeWidth={8} />
                 <rect x={badge.plaque.x + 12} y={badge.plaque.y + 12} width={badge.plaque.w - 24} height={badge.plaque.h - 24} rx={5} fill="none" stroke={design.title.outline} strokeWidth={2} />
                 <Letters at={badge.word} text={design.title.badge.trim()} font={design.title.font} fill={design.title.outline} />
               </g>
-            )}
-          </g>
+            </g>
+          )}
         </Layer>
       )}
     </div>

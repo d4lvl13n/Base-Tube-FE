@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ImagePlus, LayoutGrid, Redo2, Smartphone, Stamp, Type, Undo2 } from 'lucide-react';
+import { ImagePlus, LayoutGrid, Maximize2, Minimize2, Redo2, Smartphone, Stamp, Type, Undo2 } from 'lucide-react';
 import { compose } from '../copy/compose';
 import { cn, IconButton, Popover } from '../ui';
 import { LayoutPicker } from './LayoutPicker';
@@ -28,12 +28,14 @@ export interface ToolbarProps {
   composition: Composition;
   phoneSize: boolean;
   onPhoneSize: (on: boolean) => void;
+  large: boolean;
+  onLarge: (on: boolean) => void;
   onPick: (target: Target) => void;
   onEditText: () => void;
 }
 
 /** What can be put on the thumbnail, and the way back. */
-export function Toolbar({ composition, phoneSize, onPhoneSize, onPick, onEditText }: ToolbarProps) {
+export function Toolbar({ composition, phoneSize, onPhoneSize, large, onLarge, onPick, onEditText }: ToolbarProps) {
   const { design, selected, select, undo, redo, canUndo, canRedo } = composition;
   const [choosing, setChoosing] = useState(false);
   return (
@@ -48,6 +50,7 @@ export function Toolbar({ composition, phoneSize, onPhoneSize, onPick, onEditTex
       <IconButton label={compose.undo} keys="⌘Z" side="top" disabled={!canUndo} onClick={undo} className="coarse:w-10"><Undo2 aria-hidden="true" /></IconButton>
       <IconButton label={compose.redo} keys="⇧⌘Z" side="top" disabled={!canRedo} onClick={redo} className="coarse:w-10"><Redo2 aria-hidden="true" /></IconButton>
       <IconButton label={compose.phoneSize} side="top" aria-pressed={phoneSize} onClick={() => onPhoneSize(!phoneSize)} className={cn('coarse:w-10', phoneSize && 'bg-st-fill-active text-st-fg')}><Smartphone aria-hidden="true" /></IconButton>
+      <IconButton label={large ? compose.smaller : compose.larger} keys={large ? 'Esc' : undefined} side="top" onClick={() => onLarge(!large)} className="max-md:hidden">{large ? <Minimize2 aria-hidden="true" /> : <Maximize2 aria-hidden="true" />}</IconButton>
     </div>
   );
 }

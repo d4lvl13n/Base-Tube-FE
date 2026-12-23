@@ -3,11 +3,16 @@ import { Check, Film, Images, Upload } from 'lucide-react';
 import { common } from '../copy/common';
 import { compose } from '../copy/compose';
 import { Button, cn, Dialog, Field, Input, LoadError, Notice, Select, Skeleton, Spinner, TabPanel, Tabs, Thumb } from '../ui';
-import { frameName, IMAGE_TYPES, isSlot, parseSeconds, roomFrom, type Target } from './model';
+import { filmIn, imagesIn } from './film';
+import { FilmPanel } from './FilmPanel';
+import { frameName, IMAGE_TYPES, isSlot, parseSeconds, roomFrom, roomToGrow, type Target } from './model';
+import type { Slot } from '../../types/studioComposition';
 import type { Composition } from './useComposition';
 import { useShelf } from './useImageLibrary';
 
 const text = compose.picker;
+/** A place to press or to drop a file on. The file field covers it. */
+const WELL = 'relative grid cursor-pointer place-items-center rounded-lg border border-dashed border-st-line-strong bg-st-fill text-ui-sm font-medium text-st-fg transition-colors duration-150 hover:bg-st-fill-hover has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-st-focus';
 
 export interface ImagePickerProps {
   composition: Composition;
@@ -17,10 +22,13 @@ export interface ImagePickerProps {
   onFiles: (files: File[], target: Target) => void;
   /** Why the last files were refused before being sent. */
   refused?: string;
+  /** The video of the computer whose frames are being picked. */
+  film: File | null;
+  onFilm: (film: File | null) => void;
 }
 
-/** One place to choose an image: upload, the creator's own images, a moment of a video. */
-export function ImagePicker({ composition, target, onClose, onFiles, refused }: ImagePickerProps) {
+/** One place to choose an image: upload, the creator's own images, the frames of a video. */
+export function ImagePicker({ composition, target, onClose, onFiles, refused, film, onFilm }: ImagePickerProps) {
   // The title stays while the dialog closes.
   const last = useRef<Target>('a');
   if (target) last.current = target;
@@ -29,6 +37,12 @@ export function ImagePicker({ composition, target, onClose, onFiles, refused }: 
   const problem = refused || (failure?.in === 'picker' ? failure.text : '');
   const [source, setSource] = useState<'images' | 'video'>('images');
   const video = source === 'video' && shown !== 'logo';
+  useEffect(() => { if (film) setSource('video'); }, [film]);
+  useDropAnywhere(target !== null, (files) => {
+    const [images, dropped] = [imagesIn(files), filmIn(files)];
+    if (images.length) onFiles(images, shown);
+    else if (dropped && shown !== 'logo') onFilm(dropped);
+  });
   const panel = <ImagesPanel composition={composition} target={shown} onDone={onClose} onFiles={onFiles} />;
   return (
     <Dialog open={target !== null} onOpenChange={(open) => { if (!open) onClose(); }} size="lg" locked={busy === 'upload' || busy === 'frames'} title={isSlot(shown) ? frameName(design, shown) : compose.logo} bodyClassName="space-y-4">
@@ -36,7 +50,7 @@ export function ImagePicker({ composition, target, onClose, onFiles, refused }: 
       {shown === 'logo' ? panel : (
         <Tabs label={compose.tools.image} value={video ? 'video' : 'images'} onChange={setSource} items={[{ value: 'images', label: text.images, icon: <Images /> }, { value: 'video', label: text.video, icon: <Film /> }]}>
           <TabPanel value="images" className="pt-4">{panel}</TabPanel>
-          <TabPanel value="video" className="pt-4"><VideoPanel composition={composition} target={shown} onDone={onClose} /></TabPanel>
+          <TabPanel value="video" keep={Boolean(film)} className="pt-4"><VideoPanel composition={composition} target={shown} film={film} onFilm={onFilm} onDone={onClose} /></TabPanel>
         </Tabs>
       )}
     </Dialog>
@@ -53,7 +67,7 @@ function ImagesPanel({ composition, target, onDone, onFiles }: { composition: Co
   return (
     <>
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-        <label className={cn('relative grid aspect-video cursor-pointer place-items-center rounded-lg border border-dashed border-st-line-strong bg-st-fill text-ui-sm font-medium text-st-fg transition-colors duration-150 hover:bg-st-fill-hover has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-st-focus', uploading && 'pointer-events-none')}>
+        <label className={cn(WELL, 'aspect-video', uploading && 'pointer-events-none')}>
           <span className="flex flex-col items-center gap-1.5">
             {uploading ? <Spinner className="size-5" /> : <Upload aria-hidden="true" className="size-5 text-st-fg-2" />}
             {uploading ? text.uploading : room > 1 ? text.uploadUpTo(room) : text.upload}
@@ -94,7 +108,62 @@ function ImagesPanel({ composition, target, onDone, onFiles }: { composition: Co
   );
 }
 
-function VideoPanel({ composition, target, onDone }: { composition: Composition; target: Target; onDone: () => void }) {
+/** A file dropped beside its place is taken too: the browser would leave the page to open it. */
+function useDropAnywhere(open: boolean, take: (files: DataTransfer | null) => void) {
+  const latest = useRef(take);
+  latest.current = take;
+  useEffect(() => {
+    if (!open) return;
+    const ours = (event: DragEvent) => !(event.target instanceof HTMLInputElement && event.target.type === 'file');
+    const over = (event: DragEvent) => { if (ours(event)) event.preventDefault(); };
+    const drop = (event: DragEvent) => { if (ours(event)) { event.preventDefault(); latest.current(event.dataTransfer); } };
+    window.addEventListener('dragover', over);
+    window.addEventListener('drop', drop);
+    return () => { window.removeEventListener('dragover', over); window.removeEventListener('drop', drop); };
+  }, [open]);
+}
+
+function VideoPanel({ composition, target, film, onFilm, onDone }: { composition: Composition; target: Slot; film: File | null; onFilm: (film: File | null) => void; onDone: () => void }) {
+  const { upload, busy } = composition;
+  const [unreadable, setUnreadable] = useState(false);
+  useEffect(() => { if (film) setUnreadable(false); }, [film]);
+  if (film) {
+    return (
+      <FilmPanel
+        key={`${film.name}:${film.size}:${film.lastModified}`}
+        film={film}
+        room={roomToGrow(target)}
+        sending={busy === 'upload'}
+        onUse={async (frames) => { if (await upload(frames, target, 'picker')) onDone(); }}
+        onOther={() => onFilm(null)}
+        onUnreadable={() => { setUnreadable(true); onFilm(null); }}
+      />
+    );
+  }
+  return (
+    <div className="space-y-5">
+      {unreadable && <Notice tone="danger">{compose.errors.film}</Notice>}
+      <label className={cn(WELL, 'h-44 px-4 text-center')}>
+        <span className="flex flex-col items-center gap-1.5">
+          <Film aria-hidden="true" className="size-5 text-st-fg-2" />
+          {text.film}
+          <span className="font-normal text-st-fg-2">{text.filmHow}</span>
+        </span>
+        <input
+          type="file"
+          aria-label={text.film}
+          accept="video/*,.mkv"
+          className="absolute inset-0 cursor-pointer opacity-0"
+          onChange={(event) => { const [chosen] = Array.from(event.target.files ?? []); if (chosen) onFilm(chosen); event.target.value = ''; }}
+        />
+      </label>
+      <OwnVideo composition={composition} target={target} onDone={onDone} />
+    </div>
+  );
+}
+
+/** The same from a video the creator has on Base.Tube. Nothing for who has none. */
+function OwnVideo({ composition, target, onDone }: { composition: Composition; target: Target; onDone: () => void }) {
   const { design, takeFrames, busy } = composition;
   const { items, next, state, error, load } = useShelf('videos');
   const [videoId, setVideoId] = useState('');
@@ -109,7 +178,7 @@ function VideoPanel({ composition, target, onDone }: { composition: Composition;
     if (await takeFrames(Number(videoId), seconds, target)) onDone();
   };
   if (state === 'failed') return <LoadError onRetry={() => void load()}>{error || text.videosFailed}</LoadError>;
-  if (!items.length) return state === 'ready' ? <p className="py-8 text-center text-ui text-st-fg-2">{text.noVideos}</p> : <div className="grid gap-4 sm:grid-cols-2"><Skeleton className="h-14" /><Skeleton className="h-14" /></div>;
+  if (!items.length) return null;
   return (
     <form onSubmit={submit} className="space-y-4">
       <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_11rem]">
@@ -125,7 +194,7 @@ function VideoPanel({ composition, target, onDone }: { composition: Composition;
         </Field>
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        <Button type="submit" variant="solid" loading={busy === 'frames'} disabled={!videoId || !times.trim()}>{text.addFrames(seconds?.length ?? 1)}</Button>
+        <Button type="submit" loading={busy === 'frames'} disabled={!videoId || !times.trim()}>{text.addFrames(seconds?.length ?? 1)}</Button>
         {next && <Button variant="ghost" loading={state === 'loading'} onClick={() => void load(next)}>{common.showMore}</Button>}
       </div>
     </form>

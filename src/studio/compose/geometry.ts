@@ -1,4 +1,4 @@
-import { counts, type Design, type Layout, type Logo, type Photo } from '../../types/studioComposition';
+import { counts, type Design, type Layout, type Logo, type Photo, type Spot } from '../../types/studioComposition';
 
 /**
  * Where everything lands on the 1280 × 720 thumbnail. The server draws the saved image;
@@ -120,6 +120,28 @@ function letter(ink: Ink, font: string, maxWidth: number, maxHeight: number): Si
   return { width, height: Math.max(1, Math.min(maxHeight, Math.round((width / ratio) * (font === 'condensed' ? 2 : 1.35)))) };
 }
 
+/** Room for the outline and the raised side of the letters. */
+const EDGE = 16;
+/** Where a box starts when its center is placed by hand: all of it stays on the thumbnail. */
+const startOf = (center: number, size: number, full: number) => Math.round(Math.max(EDGE, Math.min(center - size / 2, full - EDGE - size)));
+export const centerOf = ({ x, y, w, h }: Box): Spot => ({ x: x + w / 2, y: y + h / 2 });
+
+/** Closer than this to the middle of the thumbnail, words moved by hand stop on it. */
+const PULL = 12;
+export interface Landing extends Spot { onX: boolean; onY: boolean }
+/** Where the center of a box lands after a move, and whether it stopped on a center line. */
+export function landing(at: Box, dx: number, dy: number, pull = PULL): Landing {
+  const from = centerOf(at);
+  const onX = Math.abs(from.x + dx - W / 2) < pull;
+  const onY = Math.abs(from.y + dy - H / 2) < pull;
+  return {
+    // Rounded down: rounded to the nearest, a box of odd width would drift by a pixel at each move.
+    x: onX ? W / 2 : Math.floor(startOf(from.x + dx, at.w, W) + at.w / 2),
+    y: onY ? H / 2 : Math.floor(startOf(from.y + dy, at.h, H) + at.h / 2),
+    onX, onY,
+  };
+}
+
 const TILT = (3 * Math.PI) / 180;
 export interface Words { text?: Lettering; badge?: { plaque: Box; word: Lettering } }
 export function words(title: Design['title'], measure: (text: string, font: string) => Ink): Words {
@@ -129,15 +151,21 @@ export function words(title: Design['title'], measure: (text: string, font: stri
   if (title.text.trim()) {
     const ink = measure(title.text.trim(), title.font);
     const { width, height } = letter(ink, title.font, 1190 - badgeWidth, title.size);
-    result.text = { x: title.badge ? 36 : Math.round((W - width) / 2), y: Math.round(y - height / 2), w: width, h: height, ink };
+    result.text = {
+      x: title.place ? startOf(title.place.x, width, W) : title.badge ? 36 : Math.round((W - width) / 2),
+      y: title.place ? startOf(title.place.y, height, H) : Math.round(y - height / 2),
+      w: width, h: height, ink,
+    };
   }
   if (title.badge.trim()) {
     const h = Math.min(title.size, 120);
     // Tilted by 3 degrees after it is drawn: its frame grows around the same top left corner.
     const [sin, cos] = [Math.sin(TILT), Math.cos(TILT)];
+    const [wide, tall] = [badgeWidth * cos + h * sin, h * cos + badgeWidth * sin];
+    const { badgePlace: hand } = title;
     const plaque = box(
-      Math.round(W - 40 - badgeWidth + (badgeWidth * cos + h * sin - badgeWidth) / 2),
-      Math.round(y - h / 2 - 10 + (h * cos + badgeWidth * sin - h) / 2),
+      Math.round((hand ? startOf(hand.x, wide, W) : W - 40 - badgeWidth) + (wide - badgeWidth) / 2),
+      Math.round((hand ? startOf(hand.y, tall, H) : y - h / 2 - 10) + (tall - h) / 2),
       badgeWidth, h,
     );
     const ink = measure(title.badge.trim(), title.font);

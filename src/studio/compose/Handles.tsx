@@ -1,9 +1,9 @@
 import React from 'react';
-import type { Design } from '../../types/studioComposition';
+import type { Design, Spot } from '../../types/studioComposition';
 import { compose } from '../copy/compose';
 import { cn } from '../ui';
 import type { Shift } from './Drawing';
-import { clamp, CORNERS, logoBox, nearestCorner, nearestRow, place, ROWS, splitAt, splitHandle, type Box, type RowName, type Size, type Words } from './geometry';
+import { centerOf, clamp, CORNERS, landing, logoBox, nearestCorner, place, splitAt, splitHandle, type Box, type Size, type Words } from './geometry';
 import { arrow, isDelete, plusMinus, type useCanvasDrag } from './useCanvasDrag';
 
 interface HandleProps {
@@ -78,67 +78,78 @@ export function LogoHandle({ design, selected, drag, size, shift, onShift, onSel
   );
 }
 
-/** The text and its badge: dragged to the top, the middle or the bottom, sized from a corner. */
-export function TextHandle({ design, words, selected, drag, shift, onShift, onSelect, onChange, onEdit }: HandleProps & { words: Words; shift: Shift | null; onShift: (shift: Shift | null) => void; onEdit: () => void }) {
-  const at: Box | undefined = words.text ?? words.badge?.plaque;
-  if (!at) return null;
-  const moving = shift?.layer === 'text' ? shift : null;
-  const title = design.title;
-  const row = title.position as RowName;
-  const patch = (part: Partial<Design['title']>, tag?: string) => onChange((was) => ({ ...was, title: { ...was.title, ...part } }), tag);
+interface WordsHandleProps extends HandleProps { words: Words; shift: Shift | null; onShift: (shift: Shift | null) => void; onEdit: () => void }
+
+/** The text and its badge: each one goes where it is dragged. */
+export function WordsHandle({ words, ...rest }: WordsHandleProps) {
+  return (
+    <>
+      {words.text && <WordHandle {...rest} part="text" at={words.text} sizes />}
+      {words.badge && <WordHandle {...rest} part="badge" at={words.badge.plaque} sizes={!words.text} />}
+    </>
+  );
+}
+
+const WORD = {
+  text: { field: 'text', spot: 'place' },
+  badge: { field: 'badge', spot: 'badgePlace' },
+} as const;
+
+/** `sizes`: the corner that changes the size of both stands on this one. */
+function WordHandle({ part, at, sizes, design, selected, drag, shift, onShift, onSelect, onChange, onEdit }: Omit<WordsHandleProps, 'words'> & { part: keyof typeof WORD; at: Box; sizes: boolean }) {
+  const moving = shift?.layer === part ? shift : null;
+  const { title } = design;
+  const { field, spot } = WORD[part];
+  const patch = (change: Partial<Design['title']>, tag?: string) => onChange((was) => ({ ...was, title: { ...was.title, ...change } }), tag);
   const size = (value: number) => clamp(Math.round(value), 40, 210);
-  const landing = moving ? nearestRow(ROWS[row] + moving.dy) : null;
+  const put = ({ x, y }: Spot, tag?: string) => patch({ [spot]: { x, y } }, tag);
 
   const onKeyDown = (event: React.KeyboardEvent) => {
     const step = arrow(event);
     const grow = plusMinus(event);
-    if (step?.y) {
+    if (step) {
       event.preventDefault();
-      const rows = Object.keys(ROWS) as RowName[];
-      patch({ position: rows[clamp(rows.indexOf(row) + Math.sign(step.y), 0, rows.length - 1)] });
-    } else if (grow) { event.preventDefault(); patch({ size: size(title.size + grow * 4) }, 'text:size'); }
+      const to = landing(at, step.x * 4, step.y * 4, 0);
+      const was = title[spot] ?? to;
+      put({ x: step.x ? to.x : was.x, y: step.y ? to.y : was.y }, `move:${part}`);
+    }
+    else if (grow) { event.preventDefault(); patch({ size: size(title.size + grow * 4) }, 'text:size'); }
     else if (event.key === 'Enter') { event.preventDefault(); onEdit(); }
-    else if (isDelete(event)) { event.preventDefault(); patch({ text: '', badge: '' }); }
+    else if (isDelete(event)) { event.preventDefault(); patch({ [field]: '' }); }
   };
-  const grab = (event: React.PointerEvent<HTMLElement>) => {
-    onSelect();
-    drag.begin(event, {
-      move: ({ dy }) => onShift({ layer: 'text', dx: 0, dy }),
-      end: ({ dy }) => { onShift(null); patch({ position: nearestRow(ROWS[row] + dy) }); },
-    });
-  };
-  const moved = (box: Box) => place({ ...box, y: box.y + (moving?.dy ?? 0) });
   return (
-    <>
-      {moving && (Object.keys(ROWS) as RowName[]).map((name) => (
-        <span key={name} aria-hidden="true" className={cn('pointer-events-none absolute rounded-sm border border-dashed border-st-fg', name === landing ? 'bg-st-fg/20' : 'opacity-40')} style={place({ ...at, y: ROWS[name] - at.h / 2 })} />
-      ))}
-      {words.text && words.badge && (
-        <span aria-hidden="true" onPointerDown={grab} onClick={() => { if (!drag.wasDrag()) onSelect(); }} className="absolute cursor-grab touch-none" style={moved(words.badge.plaque)} />
-      )}
-      <div className="group/item pointer-events-none absolute" style={moved(at)}>
-        <button
-          type="button"
-          aria-label={compose.text}
-          aria-pressed={selected}
-          onFocus={onSelect}
-          onClick={() => { if (!drag.wasDrag()) onSelect(); }}
-          onDoubleClick={onEdit}
-          onKeyDown={onKeyDown}
-          onPointerDown={grab}
-          className="pointer-events-auto absolute inset-0 cursor-grab touch-none outline-none active:cursor-grabbing"
+    <div className="group/item pointer-events-none absolute" style={place({ ...at, x: at.x + (moving?.dx ?? 0), y: at.y + (moving?.dy ?? 0) })}>
+      <button
+        type="button"
+        aria-label={compose[part]}
+        aria-pressed={selected}
+        onFocus={onSelect}
+        onClick={() => { if (!drag.wasDrag()) onSelect(); }}
+        onDoubleClick={onEdit}
+        onKeyDown={onKeyDown}
+        onPointerDown={(event) => {
+          onSelect();
+          const from = centerOf(at);
+          drag.begin(event, {
+            move: ({ dx, dy }) => {
+              const to = landing(at, dx, dy);
+              onShift({ layer: part, dx: to.x - from.x, dy: to.y - from.y, onX: to.onX, onY: to.onY });
+            },
+            end: ({ dx, dy }) => { onShift(null); put(landing(at, dx, dy)); },
+          });
+        }}
+        className="pointer-events-auto absolute inset-0 cursor-grab touch-none outline-none active:cursor-grabbing"
+      />
+      <Outline selected={selected} />
+      {sizes && selected && !moving && (
+        <span
+          aria-hidden="true"
+          onPointerDown={(event) => drag.begin(event, { move: ({ dy, tag }) => patch({ size: size(title.size * (1 + (2 * dy) / at.h)) }, tag) })}
+          className={cn(KNOB, ACTIVE, 'pointer-events-auto cursor-nwse-resize touch-none')}
+          style={{ left: '100%', top: '100%' }}
         />
-        <Outline selected={selected} />
-        {selected && !moving && (
-          <span
-            aria-hidden="true"
-            onPointerDown={(event) => drag.begin(event, { move: ({ dy, tag }) => patch({ size: size(title.size * (1 + (2 * dy) / at.h)) }, tag) })}
-            className={cn(KNOB, ACTIVE, 'pointer-events-auto cursor-nwse-resize touch-none')}
-            style={{ left: '100%', top: '100%' }}
-          />
-        )}
-      </div>
-    </>
+      )}
+    </div>
   );
 }
 

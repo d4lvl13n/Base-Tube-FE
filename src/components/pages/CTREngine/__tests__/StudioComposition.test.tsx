@@ -4,7 +4,8 @@ import { MemoryRouter } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { CompositionEditor } from "../../../../studio/compose/CompositionEditor";
 import { downloadStudioBlob, thumbnailStudioApi } from "../../../../api/thumbnailStudio";
-import { activeDesign, emptyDesign, photo, variantsFor } from "../../../../types/studioComposition";
+import { variantsFor } from "../../../../studio/compose/model";
+import { activeDesign, emptyDesign, photo } from "../../../../types/studioComposition";
 
 jest.mock("../../../../hooks/useStudioAccount", () => ({ useStudioAccount: () => "clerk:test" }));
 jest.mock("../../../../api/thumbnailStudio", () => ({
@@ -169,7 +170,7 @@ test("two timestamps in original order and no paid action", async () => {
   api.designLibrary.mockResolvedValue({ ...library, videos: [{ videoId: 15, title: "Review", duration: 30 }] });
   tool("Image");
   // Radix tabs change on mouse down.
-  fireEvent.mouseDown(await screen.findByRole("tab", { name: "Video frame" }));
+  fireEvent.mouseDown(await screen.findByRole("tab", { name: "From a video" }));
   fireEvent.click(await screen.findByRole("combobox", { name: "Base.Tube video" }));
   fireEvent.click(screen.getByRole("option", { name: "Review" }));
   api.frames.mockResolvedValue({ assetIds: ["first", "second"] });
@@ -270,14 +271,34 @@ test("the keyboard moves what is on the canvas", async () => {
   tool("Text");
   fireEvent.change(screen.getByRole("textbox", { name: "Text" }), { target: { value: "Hello" } });
   const canvas = within(screen.getByRole("group", { name: "Thumbnail" }));
+  expect(screen.getByRole("radio", { name: "Bottom" })).toBeChecked();
   fireEvent.keyDown(canvas.getByRole("button", { name: "Text" }), { key: "ArrowUp" });
+  // Placed by hand: it is in none of the three rows any more, until one is chosen.
+  screen.getAllByRole("radio", { name: /^(Top|Middle|Bottom)$/ }).forEach((row) => expect(row).not.toBeChecked());
+  expect(JSON.parse(localStorage.getItem(stored)!).design.title.place).toEqual({ x: expect.any(Number), y: expect.any(Number) });
+  fireEvent.click(screen.getByRole("radio", { name: "Middle" }));
   expect(screen.getByRole("radio", { name: "Middle" })).toBeChecked();
+  expect(JSON.parse(localStorage.getItem(stored)!).design.title).not.toHaveProperty("place");
   const split = canvas.getByRole("slider", { name: "Split" });
   const before = Number(split.getAttribute("aria-valuenow"));
   fireEvent.keyDown(split, { key: "ArrowRight" });
   expect(Number(split.getAttribute("aria-valuenow"))).toBeGreaterThan(before);
   fireEvent.keyDown(document.body, { key: "z", metaKey: true });
   expect(split).toHaveAttribute("aria-valuenow", String(before));
+});
+
+test("a video of the computer is opened in the picker, and one that cannot be read says so", async () => {
+  Object.assign(URL, { createObjectURL: jest.fn(() => "blob:film"), revokeObjectURL: jest.fn() });
+  start();
+  await waitFor(() => expect(api.designLibrary).toHaveBeenCalled());
+  tool("Image");
+  fireEvent.mouseDown(await screen.findByRole("tab", { name: "From a video" }));
+  fireEvent.change(screen.getByLabelText("Choose a video on your computer"), { target: { files: [new File(["x"], "trip.mkv", { type: "video/x-matroska" })] } });
+  expect(await screen.findByRole("button", { name: "Pick this frame" })).toBeDisabled();
+  fireEvent.error(screen.getByLabelText("trip.mkv"));
+  expect(await screen.findByRole("alert")).toHaveTextContent("This browser can’t open that video");
+  expect(screen.getByLabelText("Choose a video on your computer")).toBeInTheDocument();
+  expect(api.upload).not.toHaveBeenCalled();
 });
 
 test("a version that cannot load offers a retry and a new design", async () => {

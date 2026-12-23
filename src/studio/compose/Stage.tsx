@@ -3,26 +3,28 @@ import type { Slot } from '../../types/studioComposition';
 import { compose } from '../copy/compose';
 import { cn } from '../ui';
 import { Drawing, type Shift } from './Drawing';
+import { filmIn, imagesIn } from './film';
 import { FrameButton } from './FrameButton';
 import { clipPath, frameAt, frames, H, hasSplit, W, words, type Size } from './geometry';
-import { LogoHandle, SplitHandle, TextHandle } from './Handles';
+import { LogoHandle, SplitHandle, WordsHandle } from './Handles';
 import { measureInk } from './ink';
 import { firstEmpty, isSlot, visibleSlots, type Target } from './model';
 import { useCanvasDrag } from './useCanvasDrag';
 import type { Composition } from './useComposition';
 
-const imagesIn = (list: DataTransfer | null) => Array.from(list?.files ?? []).filter((file) => ['image/jpeg', 'image/png', 'image/webp'].includes(file.type));
 const typing = (target: EventTarget | null) => target instanceof HTMLElement && (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName));
 
 export interface StageProps {
   composition: Composition;
   onPick: (target: Target) => void;
   onFiles: (files: File[], target: Target) => void;
+  /** A video from the computer: its frames go here. */
+  onFilm: (film: File, target: Slot) => void;
   onEditText: () => void;
 }
 
 /** The thumbnail, large, and everything on it within reach: images, text, logo, divider. */
-export function Stage({ composition, onPick, onFiles, onEditText }: StageProps) {
+export function Stage({ composition, onPick, onFiles, onFilm, onEditText }: StageProps) {
   const { design, mediaOf, remember, selected, select, change, preview } = composition;
   const stage = useRef<HTMLDivElement>(null);
   const drag = useCanvasDrag(stage);
@@ -62,7 +64,9 @@ export function Stage({ composition, onPick, onFiles, onEditText }: StageProps) 
         const slot = shown[under(event)] ?? shown[0];
         setOver(null);
         const files = imagesIn(event.dataTransfer);
+        const film = filmIn(event.dataTransfer);
         if (files.length) onFiles(files, slot);
+        else if (film) onFilm(film, slot);
       }}
     >
       <div className="absolute inset-0 overflow-hidden rounded-xl">
@@ -84,16 +88,21 @@ export function Stage({ composition, onPick, onFiles, onEditText }: StageProps) 
           />
         ))}
         {over !== null && over >= 0 && <span aria-hidden="true" className="pointer-events-none absolute inset-0 grid place-items-center bg-st-fg/25" style={{ clipPath: clipPath(places[over].shape) }} />}
+        {shift?.onX && <span aria-hidden="true" className={cn(GUIDE, 'inset-y-0 left-1/2 w-px')} />}
+        {shift?.onY && <span aria-hidden="true" className={cn(GUIDE, 'inset-x-0 top-1/2 h-px')} />}
       </div>
       <FrameOutline shape={isSlot(selected) && design[selected]?.assetId ? places[shown.indexOf(selected as Slot)]?.shape : undefined} />
       {hasSplit(design.layout) && <SplitHandle {...handle} selected={selected === 'divider'} onSelect={() => select('divider')} />}
       {design.logo && logo.width && logo.height && (
         <LogoHandle {...handle} size={logo as Size} selected={selected === 'logo'} shift={shift} onShift={setShift} onSelect={() => select('logo')} />
       )}
-      <TextHandle {...handle} words={lettering} selected={selected === 'text'} shift={shift} onShift={setShift} onSelect={() => select('text')} onEdit={onEditText} />
+      <WordsHandle {...handle} words={lettering} selected={selected === 'text'} shift={shift} onShift={setShift} onSelect={() => select('text')} onEdit={onEditText} />
     </div>
   );
 }
+
+/** The middle of the thumbnail, while words stand on it. */
+const GUIDE = 'pointer-events-none absolute bg-st-fg shadow-[0_0_0_1px_rgb(0_0_0/0.5)]';
 
 /** The selected image's edge, over a dark line so it shows on any picture. */
 function FrameOutline({ shape }: { shape?: Array<[number, number]> }) {

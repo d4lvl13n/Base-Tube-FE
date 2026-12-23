@@ -1,6 +1,8 @@
-import React, { useCallback, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import type { Slot } from '../../types/studioComposition';
 import { compose } from '../copy/compose';
-import { Button, ButtonLink, LoadError, Notice, Page, Skeleton } from '../ui';
+import { useWholeWindow } from '../shell/AppFrame';
+import { Button, ButtonLink, cn, LoadError, Notice, Page, Skeleton } from '../ui';
 import { ComposeHeader } from './ComposeHeader';
 import { ImagePicker } from './ImagePicker';
 import { LayerControls } from './LayerControls';
@@ -21,9 +23,20 @@ export function CompositionEditor({ account, initialVersion }: { account: string
   const opening = useTemplateInAddress(composition);
   const [target, setTarget] = useState<Target | null>(null);
   const [phoneSize, setPhoneSize] = useState(false);
+  const [large, setLarge] = useState(false);
+  // The video stays open between two visits to the picker: its other moments can fill other places.
+  const [film, setFilm] = useState<File | null>(null);
   const [refused, setRefused] = useState('');
   const textField = useRef<HTMLInputElement>(null);
   useUndoKeys({ undo, redo, enabled: readable && !target });
+  useWholeWindow(large);
+  useEffect(() => {
+    if (!large) return;
+    // An open menu or window takes the key first, and says so.
+    const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape' && !event.defaultPrevented) setLarge(false); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [large]);
 
   const pick = useCallback((next: Target) => { setRefused(''); setPhoneSize(false); setTarget(next); }, []);
   const editText = () => {
@@ -38,6 +51,7 @@ export function CompositionEditor({ account, initialVersion }: { account: string
     setRefused('');
     if (await upload(files, to, target ? 'picker' : 'page')) setTarget(null);
   };
+  const openFilm = (next: File, to: Slot) => { setFilm(next); pick(to); };
 
   if (reading === 'failed' && initialVersion) {
     return (
@@ -51,14 +65,14 @@ export function CompositionEditor({ account, initialVersion }: { account: string
   if (opening || (reading === 'loading' && initialVersion)) return <EditorSkeleton />;
   const problem = failure?.in === 'page' && failure.text;
   return (
-    <Page width="full" className="mx-auto max-w-[110rem]">
+    <Page width="full" className={cn('mx-auto', !large && 'max-w-[110rem]')}>
       <ComposeHeader composition={composition} />
       <div className="grid items-start gap-x-6 gap-y-4 xl:grid-cols-[minmax(0,1fr)_18.5rem]">
-        <div className="sticky top-[calc(var(--st-topbar)+env(safe-area-inset-top))] z-10 -mx-4 space-y-2 bg-st-surface px-4 pb-2 sm:-mx-6 sm:px-6 md:top-0 md:pt-2 xl:static xl:mx-0 xl:bg-transparent xl:p-0">
-          <div className="mx-auto max-w-[calc(42dvh*16/9)] md:max-w-[calc(52dvh*16/9)] xl:max-w-[calc((100dvh-14rem)*16/9)]">
-            {phoneSize ? <PhoneSize composition={composition} /> : <Stage composition={composition} onPick={pick} onFiles={receive} onEditText={editText} />}
+        <div className="sticky top-[var(--st-page-sticky)] z-10 -mx-4 space-y-2 bg-st-surface px-4 pb-2 sm:-mx-6 sm:px-6 md:pt-2 xl:static xl:mx-0 xl:bg-transparent xl:p-0">
+          <div className={cn('mx-auto max-w-[calc(42dvh*16/9)]', large ? 'md:max-w-[calc(64dvh*16/9)] xl:max-w-[calc((100dvh-9.5rem)*16/9)]' : 'md:max-w-[calc(52dvh*16/9)] xl:max-w-[calc((100dvh-14rem)*16/9)]')}>
+            {phoneSize ? <PhoneSize composition={composition} /> : <Stage composition={composition} onPick={pick} onFiles={receive} onFilm={openFilm} onEditText={editText} />}
           </div>
-          <Toolbar composition={composition} phoneSize={phoneSize} onPhoneSize={setPhoneSize} onPick={pick} onEditText={() => { setPhoneSize(false); editText(); }} />
+          <Toolbar composition={composition} phoneSize={phoneSize} onPhoneSize={setPhoneSize} large={large} onLarge={setLarge} onPick={pick} onEditText={() => { setPhoneSize(false); editText(); }} />
           {refused && !target && <Notice tone="danger">{refused}</Notice>}
           {problem && <Notice tone="danger">{problem}</Notice>}
           {preview.error && <Notice tone="danger" title={compose.previewFailed} action={<Button size="sm" onClick={preview.retry}>{common.retry}</Button>}>{preview.error}</Notice>}
@@ -69,7 +83,7 @@ export function CompositionEditor({ account, initialVersion }: { account: string
           <div className="border-t border-st-line px-2 pb-2 pt-4 empty:hidden"><LayerControls composition={composition} onPick={pick} textField={textField} /></div>
         </aside>
       </div>
-      <ImagePicker composition={composition} target={target} onClose={() => { setTarget(null); composition.clearFailure(); }} onFiles={receive} refused={refused} />
+      <ImagePicker composition={composition} target={target} onClose={() => { setTarget(null); composition.clearFailure(); }} onFiles={receive} refused={refused} film={film} onFilm={setFilm} />
       <p role="status" className="sr-only">{busy ? compose.busy[busy] : ''}</p>
     </Page>
   );

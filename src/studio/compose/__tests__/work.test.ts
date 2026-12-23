@@ -1,5 +1,5 @@
 import { emptyDesign, photo, type Design } from '../../../types/studioComposition';
-import { firstEmpty, isComplete, layersOf, parseSeconds, presentLayer, roomFrom, swapped, threeLabel, withImages } from '../model';
+import { firstEmpty, isComplete, layersOf, parseSeconds, presentLayer, roomFrom, swapped, threeLabel, variantsFor, withImages } from '../model';
 import { clearRecovery, isDesign, loadRecovery, saveRecovery } from '../recovery';
 import { historyReducer, type History } from '../useHistory';
 
@@ -57,6 +57,12 @@ describe('recovery', () => {
 
 describe('the design', () => {
   const grid: Design = { ...blank, layout: 'grid' };
+  it('takes the layout that holds all the frames picked in a video', () => {
+    expect(withImages(blank, 'a', ['one', 'two', 'three'])).toMatchObject({ layout: 'triptych', c: { assetId: 'three' } });
+    expect(withImages({ ...blank, layout: 'single' }, 'a', ['one', 'two']).layout).toBe('diagonal');
+    expect(withImages(blank, 'b', ['one', 'two', 'three'])).toMatchObject({ layout: 'grid', d: { assetId: 'three' } });
+    expect(withImages({ ...blank, layout: 'inset' }, 'a', ['one', 'two']).layout).toBe('inset');
+  });
   it('fills the frames in order from the chosen one, and never past the last', () => {
     expect(roomFrom(grid, 'c')).toBe(2);
     expect(roomFrom(grid, 'logo')).toBe(1);
@@ -80,6 +86,12 @@ describe('the design', () => {
   it('reads the times of video frames', () => {
     expect(parseSeconds('10, 4.5', 2)).toEqual([10, 4.5]);
     for (const wrong of ['', '1,', 'ten', '-4', '1,2,3']) expect(parseSeconds(wrong, 2)).toBeNull();
+  });
+  it('keeps the text placed by hand in the first of three versions, and leaves its row out of the others', () => {
+    const place = { x: 300, y: 120 };
+    const variants = variantsFor({ ...grid, title: { ...grid.title, text: 'Hi', position: 'bottom', place } })!;
+    expect(variants[0].title).toMatchObject({ place });
+    expect(variants.slice(1)).toEqual([{ title: { position: 'bottom' } }, { title: { position: 'middle' } }]);
   });
   it('says what three saved versions differ by', () => {
     expect(threeLabel(blank)).toBe('Save in 3 layouts');

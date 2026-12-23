@@ -14,6 +14,7 @@ const isPhoto = (value: unknown) => {
   const photo = value as Record<string, unknown> | null | undefined;
   return Boolean(photo) && typeof photo!.assetId === 'string' && ['x', 'y', 'zoom', 'saturation', 'brightness'].every((key) => typeof photo![key] === 'number');
 };
+const isSpot = (value: any) => value === undefined || (typeof value?.x === 'number' && typeof value.y === 'number');
 /** Anything that is not a whole design is ignored: a half-read one would break the canvas. */
 export function isDesign(value: unknown): value is Design {
   const design = value as Record<string, any> | null;
@@ -22,7 +23,7 @@ export function isDesign(value: unknown): value is Design {
   if (design.logo !== null && !(typeof design.logo?.assetId === 'string' && typeof design.logo.width === 'number' && typeof design.logo.position === 'string')) return false;
   const blank = emptyDesign() as Record<string, any>;
   return ['divider', 'division', 'accent'].every((key) => typeof design[key] === typeof blank[key])
-    && Boolean(design.title) && Object.keys(blank.title).every((key) => typeof design.title[key] === typeof blank.title[key]);
+    && Boolean(design.title) && isSpot(design.title.place) && isSpot(design.title.badgePlace) && Object.keys(blank.title).every((key) => typeof design.title[key] === typeof blank.title[key]);
 }
 
 /** Work older than a day goes away, whichever page it was on. */
