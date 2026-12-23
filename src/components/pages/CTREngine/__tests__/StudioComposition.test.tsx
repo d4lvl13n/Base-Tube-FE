@@ -3,7 +3,7 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import { MemoryRouter } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { CompositionEditor } from "../../../../studio/compose/CompositionEditor";
-import { thumbnailStudioApi } from "../../../../api/thumbnailStudio";
+import { downloadStudioBlob, thumbnailStudioApi } from "../../../../api/thumbnailStudio";
 import { activeDesign, emptyDesign, photo, variantsFor } from "../../../../types/studioComposition";
 
 jest.mock("../../../../hooks/useStudioAccount", () => ({ useStudioAccount: () => "clerk:test" }));
@@ -32,10 +32,10 @@ const template = { templateId: "duo", name: "Duo", design };
 const library = { fonts: ["condensed"], assets: [], templates: [template], videos: [], nextPage: null };
 const stored = "thumbnail-studio:compose:v1:clerk:test:new";
 let client: QueryClient;
-const start = (version?: string) =>
+const start = (version?: string, search = "") =>
   render(
     <QueryClientProvider client={client}>
-      <MemoryRouter>
+      <MemoryRouter initialEntries={[`/ai-thumbnails/projects/compose${search}`]}>
         <CompositionEditor account="clerk:test" initialVersion={version} />
       </MemoryRouter>
     </QueryClientProvider>,
@@ -113,6 +113,35 @@ test("template → two real images → three layouts → B → edit badge only �
   expect(api.saveTemplate).toHaveBeenCalledWith("v0", "New duo");
   moreActions();
   expect(await screen.findByRole("menuitem", { name: "Template: New duo" })).toHaveAttribute("aria-disabled", "true");
+});
+
+test("a template picked in the search starts a design, even one of a later page", async () => {
+  const other = { ...template, templateId: "older", name: "Older duo" };
+  api.designLibrary.mockImplementation(async ({ page = 1 }) => (page === 1 ? { ...library, nextPage: 2 } : { ...library, templates: [other] }) as any);
+  start(undefined, "?template=older");
+  await waitFor(() => expect(screen.getByRole("toolbar", { name: "Tools" })).toBeInTheDocument());
+  tool("Layout");
+  // The first page of templates is on the panel; the design came from the second one.
+  expect(await screen.findByRole("button", { name: "Duo" })).not.toHaveAttribute("aria-current");
+  fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+  fireEvent.click(button("Save in 3 layouts"));
+  await waitFor(() => expect(api.compose).toHaveBeenCalledTimes(1));
+  expect(api.compose.mock.calls[0][0]).toMatchObject({ templateId: "older" });
+});
+
+test("opens the project on the version that is on screen, and names the file after it", async () => {
+  api.exportVersion.mockResolvedValue(new Blob(["jpeg"]));
+  start();
+  await chooseTemplate();
+  tool("Text");
+  fireEvent.change(screen.getByLabelText("Badge"), { target: { value: "NOW" } });
+  fireEvent.change(screen.getByLabelText("Project name"), { target: { value: "City Duo" } });
+  fireEvent.click(button("Save in 3 layouts"));
+  await waitFor(() => expect(button("Version B")).toBeEnabled());
+  fireEvent.click(button("Version B"));
+  expect(screen.getByRole("link", { name: "Open project" })).toHaveAttribute("href", "/ai-thumbnails/projects/p1?version=v1");
+  fireEvent.click(button("Download"));
+  await waitFor(() => expect(downloadStudioBlob).toHaveBeenCalledWith(expect.any(Blob), "City Duo, version B.jpg"));
 });
 
 test("existing version reopens, phone preview does not save, uncertain retry reuses key", async () => {
@@ -199,7 +228,7 @@ test("a private library image reaches the render by ID only", async () => {
   fireEvent.click(await screen.findByRole("button", { name: "Real shot" }));
   fireEvent.click(await screen.findByRole("button", { name: "Save as a project" }));
   await screen.findByRole("link", { name: "Open project" });
-  expect(screen.getByRole("link", { name: "Open project" })).toHaveAttribute("href", "/ai-thumbnails/projects/p1");
+  expect(screen.getByRole("link", { name: "Open project" })).toHaveAttribute("href", "/ai-thumbnails/projects/p1?version=v0");
   expect(api.compose.mock.calls[0][0].changes.a.assetId).toBe("asset1");
   expect(JSON.stringify(api.compose.mock.calls[0][0])).not.toContain("blob:private");
   expect(localStorage.getItem(stored) ?? "").not.toContain("blob:private");

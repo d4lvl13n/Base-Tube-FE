@@ -3,7 +3,7 @@ import { useStudioAccount } from '../../hooks/useStudioAccount';
 import { library } from '../copy/library';
 import { toast } from '../ui';
 import { ImageActions } from './ImageActions';
-import { imageTitle, type LibraryImage } from './images';
+import { type ImageId, imageTitle, type LibraryImage } from './images';
 import { ImageViewer } from './ImageViewer';
 import { useImage } from './useImages';
 import { useOpenImage } from './useOpenImage';
@@ -15,8 +15,8 @@ export interface OpenImageProps {
   /** The images in the wall, in its order: the ones before and after. */
   shown: readonly LibraryImage[];
   ready: boolean;
-  renew: (id: number) => void;
-  remove: (id: number) => Promise<void>;
+  renew: (id: ImageId) => void;
+  remove: (id: ImageId) => Promise<void>;
   /** Reads more of the wall before the last image is reached. */
   onNearEnd?: () => void;
 }
@@ -25,7 +25,7 @@ export interface OpenImageProps {
 export function OpenImage({ images, shown, ready, renew, remove, onNearEnd }: OpenImageProps) {
   const { id, step, browse, close } = useOpenImage();
   const signedIn = useStudioAccount() !== 'anonymous';
-  const deleted = useRef<number | null>(null);
+  const deleted = useRef<ImageId | null>(null);
   const held = images.find((image) => image.id === id);
   // A shared address may name an image further than what is loaded.
   const single = useImage(ready && !held && id !== deleted.current ? id : null);

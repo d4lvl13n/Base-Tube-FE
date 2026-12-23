@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom';
 import { downloadGalleryThumbnail } from '../../api/galleryThumbnails';
 import { library } from '../copy/library';
 import { cn, IconButton, Menu, MenuItem, MenuLink, MenuSeparator, type ThumbShape, toast } from '../ui';
-import { imageShape, imageTitle, ownWords, type LibraryImage } from './images';
+import { type ImageId, imageShape, imageTitle, ownWords, type LibraryImage } from './images';
 import { useDownload } from './useDownload';
 import type { ImageStep } from './useOpenImage';
 import { WallThumb } from './Wall';
@@ -14,8 +14,8 @@ export interface ImageTileProps {
   frame: ThumbShape;
   /** The address of the image up close. */
   to: string;
-  onOpen: (id: number, step?: ImageStep) => void;
-  onFailed: (id: number) => void;
+  onOpen: (id: ImageId, step?: ImageStep) => void;
+  onFailed: (id: ImageId) => void;
 }
 
 const onImage = 'bg-black/70 text-white hover:bg-black';

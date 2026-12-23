@@ -10,7 +10,6 @@ import type { StudioOperationItem, StudioProject, StudioVersion } from '../../ty
 import { buildStudioBatchQuote } from '../../utils/studioBatch';
 import { studioItemCredits } from '../../utils/studioPricing';
 import { batch as text } from '../copy/compose';
-import type { Quality } from '../create/CreateAction';
 import { BATCH_LIMIT, gapOf, isMaking, progressOf, readChosen } from './batch';
 
 /** Up to three videos and the one click that makes the thumbnails of all of them. */
@@ -23,7 +22,6 @@ export function useBatch(account: string) {
   const [params, setParams] = useSearchParams();
   const [chosen, setChosen] = useState(() => readChosen(params.get('projects')));
   const [counts, setCounts] = useState<Record<string, number>>({});
-  const [quality, setQuality] = useState<Quality>('high');
   const [choosing, setChoosing] = useState<string | null>(null);
   const [refused, setRefused] = useState<{ projectId: string; message: string } | null>(null);
 
@@ -62,7 +60,7 @@ export function useBatch(account: string) {
   // A video whose thumbnails are being made waits; the others can still be created.
   const open = projects.filter((project) => !isMaking(project.id, operation.operations));
   const total = open.reduce((sum, project) => sum + countOf(project), 0);
-  const createKey = `batch:${open.map((project) => `${project.id}:${countOf(project)}`).join(',')}:${quality}`;
+  const createKey = `batch:${open.map((project) => `${project.id}:${countOf(project)}`).join(',')}`;
   const create = {
     key: createKey,
     count: total,
@@ -73,7 +71,7 @@ export function useBatch(account: string) {
       return operation.run({
         key: createKey,
         credits: unit === null ? null : unit * total,
-        request: async () => buildStudioBatchQuote((await readAgain(shown)).filter((project) => ids.includes(project.id)), counts, quality),
+        request: async () => buildStudioBatchQuote((await readAgain(shown)).filter((project) => ids.includes(project.id)), counts),
       });
     },
   };
@@ -91,7 +89,7 @@ export function useBatch(account: string) {
       const current = await thumbnailStudioApi.project(item.projectId);
       client.setQueryData(studioProjectKey(current.id, account), current);
       if (current.currentRevisionId !== item.revisionId) throw new Error(text.videoChanged);
-      if (item.retryMode === 'new_preparation') return buildStudioBatchQuote([current], { [current.id]: item.input.conceptCount || 1 }, item.input.quality || 'high');
+      if (item.retryMode === 'new_preparation') return buildStudioBatchQuote([current], { [current.id]: item.input.conceptCount || 1 });
       return { items: [{ projectId: item.projectId, revisionId: item.revisionId, action: item.action, input: item.input }], retryOfItemId: item.id };
     },
   });
@@ -121,8 +119,6 @@ export function useBatch(account: string) {
     gaps: open.filter((project) => gapOf(project, open)).length,
     counts: { of: countOf, set: (id: string, count: number) => setCounts((current) => ({ ...current, [id]: count })) },
     priceOf,
-    quality,
-    setQuality,
     create,
     retry: { key: retryKey, credits: retryCredits, run: retry },
     use,

@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import { ArrowRight } from 'lucide-react';
+import { ArrowRight, Layers } from 'lucide-react';
 import AIThumbnailsLayout from './AIThumbnailsLayout';
 import type useCTREngine from '../../../hooks/useCTREngine';
 import { thumbnailStudioApi, studioError } from '../../../api/thumbnailStudio';
@@ -34,10 +34,10 @@ import { create as text } from '../../../studio/copy/create';
 import { AuditNotice } from '../../../studio/create/AuditNotice';
 import { Composer } from '../../../studio/create/Composer';
 import { CreateFrame, useTemplateFill } from '../../../studio/create/CreateFrame';
-import { CreateOptions, type Quality } from '../../../studio/create/CreateAction';
-import { youtubeLink } from '../../../studio/create/youtube';
+import { CreateOptions } from '../../../studio/create/CreateAction';
+import { brokenYoutubeLink, youtubeLink } from '../../../studio/create/youtube';
 import { uploadMaterial } from '../../../studio/project/uploadMaterial';
-import { Button, Notice, YouTubeLogo } from '../../../studio/ui';
+import { Button, ButtonLink, Notice, Price, YouTubeLogo } from '../../../studio/ui';
 import { StudioErrorText } from './components/studio/StudioErrorDetail';
 import { StudioCreditsScope, StudioPaidAction } from './components/studio/StudioPaidAction';
 
@@ -45,9 +45,9 @@ import { StudioCreditsScope, StudioPaidAction } from './components/studio/Studio
 function firstDraft(account: string, params: URLSearchParams, visitor: ReturnType<typeof loadStudioDraft>): StudioCreateDraft | null {
   if (visitor && (params.has('draft') || !params.has('prompt'))) {
     const { draft } = visitor;
-    return { audit: draft.audit, brief: studioBriefFromDraft(draft), count: draft.count, quality: draft.quality === 'high' ? 'high' : 'standard' };
+    return { audit: draft.audit, brief: studioBriefFromDraft(draft), count: draft.count };
   }
-  if (params.has('prompt')) return { brief: { ...emptyStudioBrief(), videoTitle: params.get('prompt')!.slice(0, 500) }, count: 2, quality: 'high' };
+  if (params.has('prompt')) return { brief: { ...emptyStudioBrief(), videoTitle: params.get('prompt')!.slice(0, 500) }, count: 2 };
   return loadStudioCreateDraft(account);
 }
 
@@ -80,7 +80,6 @@ export default function StudioCreatePage({ access }: { access: ReturnType<typeof
     return initial;
   });
   const [count, setCount] = useState(kept?.count || 2);
-  const [quality, setQuality] = useState<Quality>(kept?.quality || 'high');
   const [noStyle, setNoStyle] = useState(kept?.noStyle ?? false);
   // Every new thumbnail follows the default channel style until another choice is made, and a chosen one as it is today.
   const styles = useChannelStyles();
@@ -97,13 +96,13 @@ export default function StudioCreatePage({ access }: { access: ReturnType<typeof
   // The text survives a reload of this tab until its project exists.
   const [unsaved, setUnsaved] = useState(false);
   // The default channel style is there from the start: alone, it is nothing the creator wrote.
-  const empty = isEmptyStudioCreateDraft({ brief: style && style === channelStyle ? { ...value, profile: null } : value, count, quality, audit, noStyle });
+  const empty = isEmptyStudioCreateDraft({ brief: style && style === channelStyle ? { ...value, profile: null } : value, count, audit, noStyle });
   useEffect(() => {
     if (empty) clearStudioCreateDraft(account);
-    else if (!saveStudioCreateDraft(account, { brief: value, count, quality, audit, noStyle })) { setUnsaved(true); return; }
+    else if (!saveStudioCreateDraft(account, { brief: value, count, audit, noStyle })) { setUnsaved(true); return; }
     setUnsaved(false);
     if (visitorDraft) clearStudioDraft(visitorDraft.id);
-  }, [account, empty, value, count, quality, audit, noStyle, visitorDraft]);
+  }, [account, empty, value, count, audit, noStyle, visitorDraft]);
   // The link's idea is used once, after it is saved. A reload then restores the edits.
   useEffect(() => {
     if (!params.has('prompt') && !params.has('site_ref')) return;
@@ -149,7 +148,6 @@ export default function StudioCreatePage({ access }: { access: ReturnType<typeof
     setNoStyle(false);
     setValue(emptyStudioBrief());
     setCount(2);
-    setQuality('high');
   };
 
   // The price on the button: the catalog the server prices with, else the one read with the balance.
@@ -165,8 +163,9 @@ export default function StudioCreatePage({ access }: { access: ReturnType<typeof
   /** Only a web address: the video behind it is read first, free. */
   const link = youtubeLink(value.videoTitle);
   const videoId = link?.alone ? link.id : null;
+  const linkBroken = brokenYoutubeLink(value.videoTitle);
   const styleUnknown = styles.profilesLoading && !noStyle;
-  const blocked = busy || waiting || styleUnknown || !hasTitle || Boolean(videoId) || brief.wordsMissing;
+  const blocked = busy || waiting || styleUnknown || !hasTitle || Boolean(videoId) || linkBroken || brief.wordsMissing;
 
   const create = async () => {
     if (creating.current || blocked || short || start.message) return;
@@ -175,7 +174,7 @@ export default function StudioCreatePage({ access }: { access: ReturnType<typeof
     setError(null);
     try {
       if (credits === null) throw new Error(text.priceUnavailable);
-      const request = { name: value.videoTitle.trim().slice(0, 200), briefInput: withStudioLanguage(value), generation: { conceptCount: count, quality, expectedCredits: credits } };
+      const request = { name: value.videoTitle.trim().slice(0, 200), briefInput: withStudioLanguage(value), generation: { conceptCount: count, quality: 'high' as const, expectedCredits: credits } };
       const result = await thumbnailStudioApi.createGeneration(request, studioCreationKey(account, request));
       followGeneration(account, result.projectId, result.operationId);
       invalidateStudioProjectLists(client, account);
@@ -205,7 +204,7 @@ export default function StudioCreatePage({ access }: { access: ReturnType<typeof
       invalidateStudioProjectLists(client, account);
       if (!mounted.current) return;
       clearStudioCreateDraft(account);
-      navigate(`/ai-thumbnails/projects/${project.id}${search}`, { state: { studioEntry: { conceptCount: count, quality, ...entry } } });
+      navigate(`/ai-thumbnails/projects/${project.id}${search}`, { state: { studioEntry: { conceptCount: count, ...entry } } });
     } catch (failure) {
       if (mounted.current) setError(studioError(failure));
       void client.invalidateQueries({ queryKey: ['thumbnail-studio', 'capabilities'] });
@@ -249,9 +248,15 @@ export default function StudioCreatePage({ access }: { access: ReturnType<typeof
     </>
   );
 
+  const compose = (
+    <ButtonLink to="/ai-thumbnails/projects/compose" variant="ghost" size="sm" className="self-center">
+      <Layers aria-hidden="true" />{text.compose}<Price credits={0} sayFree />
+    </ButtonLink>
+  );
+
   return (
     <AIThumbnailsLayout usageAccess={usage} isLoadingQuota={access.isLoadingQuota}>
-      <CreateFrame above={above} onUseTemplate={template.fill}>
+      <CreateFrame above={above} below={compose} onUseTemplate={template.fill}>
         <StudioCreditsScope availableCredits={available} noticeClassName="order-last">
           <div ref={template.box}>
             <Composer
@@ -276,11 +281,12 @@ export default function StudioCreatePage({ access }: { access: ReturnType<typeof
                   workingLabel={busy ? text.starting : text.preparing}
                   availableCredits={available}
                   unavailable={start.message}
-                  after={<CreateOptions count={count} onCount={setCount} mode={value.conceptMode} onMode={(conceptMode) => brief.patch({ conceptMode })} quality={quality} onQuality={setQuality} disabled={busy} muted={blocked || short || Boolean(start.message)} />}
+                  after={<CreateOptions count={count} onCount={setCount} mode={value.conceptMode} onMode={(conceptMode) => brief.patch({ conceptMode })} disabled={busy} muted={blocked || short || Boolean(start.message)} />}
                 />
               )}
             />
           </div>
+          {linkBroken && <p role="status" className="text-ui-sm text-st-warning-fg">{briefText.linkIncomplete}</p>}
           {hasTitle && brief.wordsMissing && <p role="status" className="text-ui-sm text-st-warning-fg">{briefText.wordsMissing}</p>}
           {problem && <p role="alert" className="text-ui-sm text-st-danger-fg"><StudioErrorText error={problem} />{error && <> {text.stillHere}</>}</p>}
           {references.previewFailed && <p role="status" className="text-ui-sm text-st-fg-2">{briefText.previewFailed}</p>}

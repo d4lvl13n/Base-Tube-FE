@@ -5,7 +5,7 @@ import type { StudioOperation, StudioOperationItem } from '../../types/thumbnail
 import { project as text } from '../copy/project';
 import { Button, cn, IconButton, Spinner, Thumb } from '../ui';
 import { useWorkspace } from './useWorkspace';
-import { shapeOf, versionLabel } from './versions';
+import { shapeOf } from './versions';
 
 /** Room left beside the selected version, so the next one shows. */
 const EDGE = 24;
@@ -15,7 +15,7 @@ interface Making { operation: StudioOperation; item: StudioOperationItem }
 
 /** Every version in the order of the board, with the ones being made in front. */
 export function Filmstrip() {
-  const { versions, ordered, current, comparing, view, toggleCompared, show, history, data, work, go, draft } = useWorkspace();
+  const { versions, ordered, current, comparing, view, toggleCompared, show, history, data, work, go, draft, nameOf } = useWorkspace();
   const making: Making[] = work.operation.operations
     .filter((operation) => !isStudioTerminal(operation.state))
     .flatMap((operation) => operation.items
@@ -57,10 +57,10 @@ export function Filmstrip() {
             </li>
           );
         })}
-        {ordered.map((version, index) => {
+        {ordered.map((version) => {
           const chosen = choosing ? comparing.versions.some((item) => item.id === version.id) : version.id === current?.id && view !== 'all';
           const kept = data.selectedVersionId === version.id;
-          const label = text.position(versionLabel(version), index + 1, ordered.length);
+          const label = nameOf(version);
           return (
             <li key={version.id} className="shrink-0">
               <button

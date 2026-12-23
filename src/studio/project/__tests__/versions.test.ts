@@ -116,13 +116,13 @@ describe('edits', () => {
     expect(editChange({ kind: 'framing', text: 'Closer' })).toBe('Closer');
   });
 
-  it('says what the project protects, and nothing when it protects nothing', () => {
+  it('says what an edit keeps: the words of this very image, not the ones of the project', () => {
     const { brief } = studioProject().currentRevision;
     const free = { ...brief, text: { mode: 'suggest' as const, value: '' }, logoAssetId: null, rules: { faces: 'allow' as const, logos: 'allow' as const, prices: 'allow' as const, additional: [] } };
-    expect(editLimits(free, { kind: 'background', text: 'Blue' })).toBe('');
+    expect(editLimits(free, null, { kind: 'background', text: 'Blue' })).toBe('');
     const strict = { ...free, text: { mode: 'exact' as const, value: 'WOW' }, logoAssetId: 'logo', rules: { ...free.rules, prices: 'forbid' as const, additional: ['No red arrows'] } };
-    expect(editLimits(strict, { kind: 'background', text: 'Blue' })).toBe('Keeps the text “WOW” and your logo. No prices. No red arrows.');
-    expect(editLimits(strict, { kind: 'headline', text: 'NEW' })).toBe('Keeps your logo. No prices. No red arrows.');
+    expect(editLimits(strict, 'ONE BRIDGE', { kind: 'background', text: 'Blue' })).toBe('Keeps the text “ONE BRIDGE” and your logo. No prices. No red arrows.');
+    expect(editLimits(strict, 'ONE BRIDGE', { kind: 'headline', text: 'NEW' })).toBe('Keeps your logo. No prices. No red arrows.');
   });
 
   it('knows which button of the editor asked, so only that one waits', () => {

@@ -25,6 +25,16 @@ export function pairGap(project: Pick<StudioProjectSummary, 'youtubeChannelId'>,
   return !channel || channel === project.youtubeChannelId ? null : 'channel';
 }
 
+type Tickable = Pick<StudioProjectSummary, 'youtubeChannelId' | 'selectedVersionId'>;
+/**
+ * What keeps a video out of the ones already ticked. Together they are made, or their chosen
+ * thumbnails are downloaded in one file: the second needs no link. `alone`: a ticked one is in the way.
+ */
+export function joinGap(project: Tickable, ticked: Tickable[]): 'link' | 'channel' | 'alone' | null {
+  if (!ticked.length || [project, ...ticked].every((item) => item.selectedVersionId)) return null;
+  return pairGap(project, ticked) ?? (ticked.some((item) => !item.youtubeChannelId) ? 'alone' : null);
+}
+
 const IMAGE_ACTIONS = ['generate', 'edit', 'overlay'];
 export const isActive = (item: StudioOperationItem) => !['succeeded', 'failed'].includes(item.state);
 const newestFirst = (operations: StudioOperation[]) => operations.slice().sort((a, b) => Date.parse(b.startedAt || '') - Date.parse(a.startedAt || ''));

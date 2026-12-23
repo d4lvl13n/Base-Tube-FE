@@ -7,7 +7,7 @@ import { Frame } from './Frame';
 import { DismissButton, MakingStatus, RetryButton } from './parts';
 import { canRevise } from './revision';
 import { useWorkspace } from './useWorkspace';
-import { type BoardTile, shapeOf, versionLabel } from './versions';
+import { type BoardTile, shapeOf } from './versions';
 
 const RATIO = { landscape: 'aspect-video', portrait: 'aspect-[9/16]' };
 
@@ -38,7 +38,7 @@ export function BoardView({ onRevise }: { onRevise: () => void }) {
 const shapeOfTile = (tile: BoardTile, fallback: ThumbShape): ThumbShape => (tile.version ? shapeOf(tile.version) : fallback);
 
 function Tile({ tile: { operation, item, version }, index, onRevise }: { tile: BoardTile; index: number; onRevise: () => void }) {
-  const { draft, history, go, work, data, target, tiles } = useWorkspace();
+  const { draft, history, go, work, data, target, tiles, nameOf } = useWorkspace();
   const shape = shapeOfTile({ key: '', operation, item, version }, draft.outputFormat);
   // The hook brings the page here when the work starts, and gives the focus to its first tile.
   const lead = operation && item && operation.items[0].id === item.id ? { id: `studio-operation-${operation.id}` } : {};
@@ -56,7 +56,7 @@ function Tile({ tile: { operation, item, version }, index, onRevise }: { tile: B
           onClick={() => go({ version: version.id, view: null })}
           className="block w-full rounded-xl transition-transform duration-150 ease-st-out active:scale-[0.99]"
         >
-          <Thumb src={image.src} alt={versionLabel(version)} shape={shape} fresh={history.fresh.has(version.id)} eager={index < 4} className="rounded-xl" />
+          <Thumb src={image.src} alt={nameOf(version)} shape={shape} fresh={history.fresh.has(version.id)} eager={index < 4} className="rounded-xl" />
           <span aria-hidden="true" className={cn('pointer-events-none absolute inset-0 rounded-xl ring-inset transition-shadow duration-150', chosen ? 'ring-2 ring-white' : 'group-hover:ring-2 group-hover:ring-white/50')} />
         </button>
         {data.selectedVersionId === version.id && <KeptMark />}

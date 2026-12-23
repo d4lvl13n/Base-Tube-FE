@@ -2,12 +2,10 @@
 export const create = {
   heading: 'What’s your video about?',
   create: (count: number) => `Create ${count} thumbnail${count === 1 ? '' : 's'}`,
-  options: 'Number and quality',
+  options: 'Number of thumbnails and ideas',
   number: 'Number of thumbnails',
   ideas: 'Ideas',
   ideaModes: { explore: 'Different ideas', variations: 'Same idea, variations' },
-  quality: 'Quality',
-  qualities: { standard: 'Standard', high: 'High' },
   starting: 'Starting…',
   preparing: 'Preparing your images…',
   priceUnavailable: 'The price is unavailable. Try again.',
@@ -25,6 +23,9 @@ export const create = {
   styleOffer: 'Use the look you downloaded?',
   styleUse: 'Use it',
   styleKeep: 'Keep mine',
+
+  /** The other way: images of one's own, put together by hand. */
+  compose: 'Compose with your own images',
 
   account: 'Create a free account',
 } as const;

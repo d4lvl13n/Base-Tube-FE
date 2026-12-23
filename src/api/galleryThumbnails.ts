@@ -2,27 +2,38 @@ import api from './index';
 import { fileName } from '../studio/fileName';
 import type { ThumbnailEditing } from '../types/thumbnail';
 
+/** A number, or the id of the saved version for a composition. */
+export type GalleryId = number | string;
+
 export interface GalleryThumbnail {
   editing?: ThumbnailEditing;
-  id: number;
+  id: GalleryId;
   thumbnailUrl: string;
   prompt: string;
   /** A Studio image: the name of its project (the video it was made for). */
   title?: string | null;
   size: string;
-  quality: string;
-  style: string;
+  quality: string | null;
+  style: string | null;
   downloadCount: number;
   createdAt: string;
   /** Null for a Studio image: those are private. */
   shareUrl: string | null;
   /** A Studio output: it belongs to a project, so it cannot be shared or deleted from the gallery. */
   studio?: boolean;
+  /** A composition says which project it is in. */
+  projectId?: string;
 }
 
-/** Downloads one of the account's own images, Studio outputs included (`/api/v1/users/me/thumbnails/:id/download`). */
-export async function downloadGalleryThumbnail(thumbnailId: string | number, title = ''): Promise<void> {
-  const response = await api.get<Blob>(`/api/v1/users/me/thumbnails/${encodeURIComponent(String(thumbnailId))}/download`, { responseType: 'blob' });
+const VERSION = /^[0-9a-f-]{36}$/i;
+/** The file of an image: a composition's comes from its saved version. */
+const fileOf = (id: GalleryId) => (VERSION.test(String(id))
+  ? `/api/v1/thumbnail-studio/versions/${id}/export?format=png&size=original`
+  : `/api/v1/users/me/thumbnails/${encodeURIComponent(String(id))}/download`);
+
+/** Downloads one of the account's own images, Studio outputs included. */
+export async function downloadGalleryThumbnail(thumbnailId: GalleryId, title = ''): Promise<void> {
+  const response = await api.get<Blob>(fileOf(thumbnailId), { responseType: 'blob' });
   const type = response.data.type || '';
   const extension = type.includes('webp') ? 'webp' : type.includes('jpeg') ? 'jpg' : 'png';
   const url = URL.createObjectURL(response.data);

@@ -38,7 +38,7 @@ export function ComposeHeader({ composition }: { composition: Composition }) {
                 ? <MenuItem icon={<LayoutTemplate aria-hidden="true" />} disabled onSelect={() => undefined}>{compose.savedAsTemplate(currentTemplate.name)}</MenuItem>
                 : <MenuItem icon={<LayoutTemplate aria-hidden="true" />} disabled={Boolean(busy)} onSelect={() => setNaming(true)}>{compose.saveTemplate}</MenuItem>}
             </Menu>
-            {gallery && <ButtonLink to={`/ai-thumbnails/projects/${gallery.projectId}`} className="flex-1 sm:flex-none">{compose.openProject}</ButtonLink>}
+            {gallery && <ButtonLink to={`/ai-thumbnails/projects/${gallery.projectId}?version=${version}`} className="flex-1 sm:flex-none">{compose.openProject}</ButtonLink>}
             <Button variant="solid" loading={busy === 'export'} disabled={Boolean(busy)} onClick={download} className="flex-1 sm:flex-none"><Download aria-hidden="true" />{common.download}</Button>
           </>
         ) : (

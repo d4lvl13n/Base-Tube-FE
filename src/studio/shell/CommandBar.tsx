@@ -1,10 +1,14 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
 import { Command } from 'cmdk';
 import * as Dialog from '@radix-ui/react-dialog';
 import type { LucideIcon } from 'lucide-react';
 import { CreditCard, History, ImagePlus, Images, Layers, Palette, ScanSearch, Search, SquareStack, TvMinimalPlay } from 'lucide-react';
+import { useStudioAccount } from '../../hooks/useStudioAccount';
 import { projectCover, useStudioProjects } from '../../hooks/useStudioProjects';
+import { LayoutGlyph } from '../compose/LayoutPicker';
+import { readTemplates } from '../compose/templates';
 import { shell } from '../copy/shell';
 import { Thumb, useFocusReturn } from '../ui';
 import { STUDIO_NAV } from './nav';
@@ -37,6 +41,9 @@ export default function CommandBar({ open, onOpenChange }: { open: boolean; onOp
   const member = useSession() === 'member';
   const { projects } = useStudioProjects({ enabled: member && open });
   const [query, setQuery] = useState('');
+  const account = useStudioAccount();
+  // Read once something is typed: most of the time a page or a project is what is looked for.
+  const templates = useQuery({ queryKey: ['thumbnail-studio', account, 'templates'], queryFn: readTemplates, enabled: member && open && Boolean(query.trim()), staleTime: 60_000, retry: false });
   const focus = useFocusReturn();
   const go = (to: string) => { onOpenChange(false); setQuery(''); navigate(to); };
   const entries = (list: Entry[]) => list.filter((entry) => member || !entry.member).map(({ to, label, icon: Icon }) => (
@@ -64,6 +71,16 @@ export default function CommandBar({ open, onOpenChange }: { open: boolean; onOp
                     <Command.Item key={project.id} value={`${project.name} ${project.id}`} onSelect={() => go(`/ai-thumbnails/projects/${project.id}`)} className={item}>
                       <Thumb src={projectCover(project)?.asset?.url} alt="" className="h-6 w-[2.625rem] shrink-0 rounded [&_svg]:size-3.5" />
                       <span className="min-w-0 flex-1 truncate">{project.name}</span>
+                    </Command.Item>
+                  ))}
+                </Command.Group>
+              )}
+              {Boolean(query.trim()) && Boolean(templates.data?.length) && (
+                <Command.Group heading={text.templates} className={group}>
+                  {templates.data!.map(({ templateId, name, design }) => (
+                    <Command.Item key={templateId} value={`${text.template} ${name} ${templateId}`} onSelect={() => go(`/ai-thumbnails/projects/compose?template=${templateId}`)} className={item}>
+                      <LayoutGlyph layout={design.layout} division={design.division} className="h-6 w-[2.625rem] shrink-0" />
+                      <span className="min-w-0 flex-1 truncate">{name}</span>
                     </Command.Item>
                   ))}
                 </Command.Group>

@@ -9,7 +9,7 @@ import { batch as text } from '../copy/compose';
 import { library } from '../copy/library';
 import { EmptyLibrary, WallThumb } from '../library/Wall';
 import { Button, cn, Dialog, LoadError, Page, PageHeader, Skeleton } from '../ui';
-import { BATCH_LIMIT, pairGap } from './batch';
+import { BATCH_LIMIT, joinGap, pairGap } from './batch';
 
 const GRID = 'grid grid-cols-2 gap-x-3 gap-y-5 sm:grid-cols-3';
 
@@ -28,7 +28,14 @@ export function useBatchProjects(account: string) {
 type List = ReturnType<typeof useBatchProjects>;
 interface PickerProps { list: List; picked: string[]; onPick: (ids: string[]) => void; disabled?: boolean; className?: string }
 
-/** Projects as pictures with a tick. The ones that cannot be made together say why, and can still be opened here. */
+/** The one line that says why nothing else can be ticked. */
+function KeptOut({ list, picked, className }: Pick<PickerProps, 'list' | 'picked' | 'className'>) {
+  const chosen = list.projects.filter((project) => picked.includes(project.id));
+  const alone = chosen.length < BATCH_LIMIT && chosen.some((project) => !project.youtubeChannelId) && list.projects.some((project) => !picked.includes(project.id) && joinGap(project, chosen));
+  return alone ? <p role="status" className={cn('text-ui-sm text-st-fg-2', className)}>{text.add.alone}</p> : null;
+}
+
+/** Projects as pictures with a tick. One that could be neither created nor downloaded with the others cannot be ticked, and says why. */
 function Picker({ list, picked, onPick, disabled, className }: PickerProps) {
   const chosen = list.projects.filter((project) => picked.includes(project.id));
   const failed = list.error ? studioError(list.error).message : null;
@@ -45,7 +52,7 @@ function Picker({ list, picked, onPick, disabled, className }: PickerProps) {
               project={project}
               on={on}
               gap={on ? null : pairGap(project, chosen)}
-              disabled={disabled || (full && !on)}
+              disabled={disabled || (!on && (full || joinGap(project, chosen) !== null))}
               onChange={() => onPick(on ? picked.filter((id) => id !== project.id) : [...picked, project.id])}
             />
           );
@@ -67,7 +74,7 @@ function Choice({ project, on, gap, disabled, onChange }: { project: StudioProje
   return (
     <li>
       <label className={cn('group relative block cursor-pointer rounded-lg transition-opacity duration-150 has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-4 has-[:focus-visible]:outline-st-focus', disabled && 'cursor-default opacity-45')}>
-        <input type="checkbox" className="absolute inset-0 z-10 size-full cursor-[inherit] appearance-none opacity-0" aria-label={project.name} checked={on} disabled={disabled} onChange={onChange} />
+        <input type="checkbox" className="absolute inset-0 z-10 size-full cursor-[inherit] appearance-none opacity-0" aria-label={project.name} aria-describedby={gap ? `batch-gap-${project.id}` : undefined} checked={on} disabled={disabled} onChange={onChange} />
         <span className={cn('relative block rounded-lg transition-shadow duration-150', on && 'shadow-[0_0_0_2px_rgb(var(--st-surface)),0_0_0_4px_rgb(var(--st-fg))]')}>
           {cover
             ? <WallThumb src={cover.asset?.url} alt="" shape={cover.outputFormat ?? 'landscape'} />
@@ -75,7 +82,7 @@ function Choice({ project, on, gap, disabled, onChange }: { project: StudioProje
           <Tick on={on} className="absolute right-2 top-2" />
         </span>
         <span className="mt-2 line-clamp-2 break-words text-ui-sm font-medium text-st-fg">{project.name}</span>
-        {gap && <span className="mt-0.5 block text-ui-xs text-st-fg-3">{gap === 'link' ? text.add.noLink : text.add.otherChannel}</span>}
+        {gap && <span id={`batch-gap-${project.id}`} className="mt-0.5 block text-ui-xs text-st-fg-3">{gap === 'link' ? text.add.noLink : text.add.otherChannel}</span>}
       </label>
     </li>
   );
@@ -119,7 +126,8 @@ export function BatchStart({ list, onStart }: { list: List; onStart: (ids: strin
         <Picker list={list} picked={picked} onPick={setPicked} />
       )}
       {picked.length > 0 && (
-        <div className="st-rise sticky bottom-0 z-10 -mb-4 mt-6 flex justify-end bg-st-surface py-4 max-md:bottom-[calc(var(--st-tabbar)+env(safe-area-inset-bottom))]">
+        <div className="st-rise sticky bottom-0 z-10 -mb-4 mt-6 flex flex-wrap items-center justify-end gap-x-6 gap-y-3 bg-st-surface py-4 max-md:bottom-[calc(var(--st-tabbar)+env(safe-area-inset-bottom))]">
+          <KeptOut list={list} picked={picked} className="mr-auto min-w-0 flex-1 basis-64" />
           <Button variant="solid" size="lg" className="max-sm:w-full" onClick={() => onStart(picked)}>{text.add.go(picked.length)}</Button>
         </div>
       )}
@@ -131,6 +139,7 @@ export function BatchStart({ list, onStart }: { list: List; onStart: (ids: strin
 export function BatchAdd({ list, open, onOpenChange, picked, onPick, disabled }: PickerProps & { open: boolean; onOpenChange: (open: boolean) => void }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange} size="lg" title={text.add.title} footer={<Button variant="solid" onClick={() => onOpenChange(false)}>{common.done}</Button>}>
+      <KeptOut list={list} picked={picked} className="pb-4" />
       <Picker list={list} picked={picked} onPick={onPick} disabled={disabled} className="pt-1" />
     </Dialog>
   );

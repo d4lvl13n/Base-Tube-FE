@@ -1,8 +1,9 @@
-import type { GalleryThumbnail } from '../../api/galleryThumbnails';
+import type { GalleryId, GalleryThumbnail } from '../../api/galleryThumbnails';
 import { library } from '../copy/library';
 import type { ThumbShape } from '../ui';
 
 export type LibraryImage = GalleryThumbnail;
+export type ImageId = GalleryId;
 export type ImageFormat = 'all' | 'video' | 'short';
 export type ImageOrder = 'newest' | 'oldest';
 

@@ -15,7 +15,7 @@ import type { ImageStep } from './useOpenImage';
 const quiet = 'w-full justify-start px-2.5 text-st-fg-2 [&_svg]:shrink-0 [&_svg]:text-st-fg-3';
 
 export interface ImageActionsProps {
-  image: { id: string | number; title?: string | null; prompt: string; studio?: boolean; size?: string; /** Missing for a private image. */ shareUrl?: string | null };
+  image: { id: string | number; title?: string | null; prompt: string; studio?: boolean; projectId?: string; size?: string; /** Missing for a private image. */ shareUrl?: string | null };
   imageUrl: string;
   /** The account can make projects and styles from it. */
   signedIn: boolean;
@@ -55,12 +55,13 @@ function Actions({ image, imageUrl, signedIn, onDelete, onStep }: Omit<ImageActi
       <div className="grid gap-2 sm:grid-flow-row-dense sm:grid-cols-2 lg:grid-cols-1">
         <DownloadButton status={status} onClick={() => void start(() => downloadGalleryThumbnail(image.id, image.title || ownWords(image)))} />
         {Boolean(failure) && <Notice tone="danger" className="col-span-full">{text.downloadFailed}</Notice>}
-        {signedIn && <OpenThumbnailProject thumbnailId={image.id} prompt={image.prompt} title={image.title || ownWords(image)} shape={imageShape(image.size)} studio={image.studio} />}
+        {signedIn && <OpenThumbnailProject thumbnailId={image.id} prompt={image.prompt} title={image.title || ownWords(image)} shape={imageShape(image.size)} studio={image.studio} projectId={image.projectId} />}
       </div>
       <div className="mt-4 grid grid-cols-2 lg:grid-cols-1 lg:gap-0.5">
         {image.shareUrl && <Button variant="ghost" className={quiet} onClick={() => onStep('share')}><Share2 aria-hidden="true" />{text.share}</Button>}
         <ButtonLink variant="ghost" className={quiet} to={`/ai-thumbnails/audit?url=${encodeURIComponent(imageUrl)}`}><ScanSearch aria-hidden="true" />{text.audit}</ButtonLink>
-        {signedIn && <Button variant="ghost" className={quiet} onClick={() => onStep('look')}><Palette aria-hidden="true" />{library.look.title}</Button>}
+        {/* A look is kept from an image made by the Studio, not from a composition. */}
+        {signedIn && !image.projectId && <Button variant="ghost" className={quiet} onClick={() => onStep('look')}><Palette aria-hidden="true" />{library.look.title}</Button>}
         {onDelete && <Button variant="ghost" className={quiet} onClick={() => onStep('delete')}><Trash2 aria-hidden="true" />{text.delete}</Button>}
       </div>
     </>

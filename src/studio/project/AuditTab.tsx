@@ -73,7 +73,7 @@ export function AuditTab() {
       {loadOlder && <Button size="sm" variant="ghost" className="-ml-2.5" onClick={() => void loadOlder()}>{text.audit.loadEarlier}</Button>}
     </>
   );
-  if (audit) return <AuditReport key={audit.id} audit={audit} versionId={current.id} before={before} after={after} />;
-  if (carried) return <AuditReport key={`${carried.audit.id}:${current.id}`} audit={carried.audit} left={carried.findings} versionId={current.id} before={before} after={after} />;
+  if (audit) return <AuditReport key={audit.id} audit={audit} version={current} before={before} after={after} />;
+  if (carried) return <AuditReport key={`${carried.audit.id}:${current.id}`} audit={carried.audit} left={carried.findings} version={current} before={before} after={after} />;
   return <PanelBody>{before}{after}</PanelBody>;
 }

@@ -25,6 +25,9 @@ export function versionLabel(version: { kind?: string; createdAt?: string }, now
   return text.versionName(name, today ? date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : shortDay(date));
 }
 
+/** The words this image shows: '' for none, null when nobody knows (an imported image, a composition). */
+export const headlineOf = ({ headline }: Pick<StudioVersion, 'headline'>): string | null => headline ?? null;
+
 export const MAX_COMPARED = 3;
 
 export interface Comparison {

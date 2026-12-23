@@ -14,13 +14,12 @@ import { useChannelStyles } from '../brief/useChannelStyles';
 import { useReferences } from '../brief/useReferences';
 import { project as text } from '../copy/project';
 import { fileName } from '../fileName';
-import type { Quality } from '../create/CreateAction';
 import { toast } from '../ui';
 import { type Tab, useProjectAddress, type View } from './address';
 import { useMaterial } from './useMaterial';
 import { usePaidWork } from './usePaidWork';
 import { useVersions } from './useVersions';
-import { boardTiles, comparison, shapeOf } from './versions';
+import { boardTiles, comparison, shapeOf, versionLabel } from './versions';
 
 export type LoadedProject = ReturnType<typeof useStudioProject> & { data: StudioProject; draft: NonNullable<ReturnType<typeof useStudioProject>['draft']> };
 
@@ -38,14 +37,13 @@ export function useWorkspaceState(project: LoadedProject) {
     try { await task(); } catch (failure) { setError(studioError(failure)); }
   };
 
-  // How many, and how fine: as chosen on Create, else as last created here.
+  // How many: as chosen on Create, else as last created here.
   const entry = (location.state as { studioEntry?: StudioEntryState } | null)?.studioEntry;
   const last = entry ?? data.lastGeneration;
   /** The fixes chosen in an audit that opened this project, until the first change is made. */
   const [chosenFixes] = useState(() => (location.state as { studioFixes?: string } | null)?.studioFixes);
   const fixes = data.versions.length === 1 ? chosenFixes : undefined;
   const [count, setCount] = useState(() => (last?.conceptCount && last.conceptCount >= 1 && last.conceptCount <= 3 ? last.conceptCount : 2));
-  const [quality, setQuality] = useState<Quality>(() => (last?.quality === 'standard' ? 'standard' : 'high'));
   const [revisedId, setRevisedId] = useState<string>();
 
   const styles = useChannelStyles();
@@ -60,7 +58,6 @@ export function useWorkspaceState(project: LoadedProject) {
     brief,
     projectId: data.id,
     count,
-    quality,
     revisedId,
     onCreating: () => go({ view: 'all', version: null }),
     onEditing: (version) => go({ version, view: null }),
@@ -139,6 +136,11 @@ export function useWorkspaceState(project: LoadedProject) {
     versions,
     /** The versions in the order of the board, for every place that lists them. */
     ordered,
+    /** "Thumbnail, 10:32, 2 of 3": two made in the same minute still have their own names. */
+    nameOf: (version: StudioVersion) => {
+      const place = ordered.findIndex((item) => item.id === version.id);
+      return place < 0 || ordered.length < 2 ? versionLabel(version) : text.position(versionLabel(version), place + 1, ordered.length);
+    },
     current,
     /** What an edit, an audit or a download is about. */
     target,
@@ -155,8 +157,6 @@ export function useWorkspaceState(project: LoadedProject) {
     }),
     count,
     setCount,
-    quality,
-    setQuality,
     revisedId,
     setRevisedId,
     fixes,

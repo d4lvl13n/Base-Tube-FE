@@ -162,7 +162,9 @@ export const planCredits = {
     edit: 'AI edit',
     audit: 'Audit',
     auditWithOpinions: 'Audit with audience opinions',
-    text: 'Text change',
+    textInImage: 'Rewrite text that is part of the image',
+    textLayer: 'Change text that is a separate layer',
+    compose: 'Compose with your own images',
   },
 
   today: 'Today',

@@ -10,7 +10,7 @@ import { brief as briefText } from '../copy/brief';
 import { create as createText } from '../copy/create';
 import { project as text } from '../copy/project';
 import { CreateOptions } from '../create/CreateAction';
-import { youtubeLink } from '../create/youtube';
+import { brokenYoutubeLink, youtubeLink } from '../create/youtube';
 import { Button, Disclosure, Field, Notice, Segmented, Textarea, Working } from '../ui';
 import { PanelBody, PanelFooter } from './panel';
 import { DismissButton, FailedWork, Paid } from './parts';
@@ -143,17 +143,19 @@ function Suggestions() {
 }
 
 function Create() {
-  const { work, count, setCount, quality, setQuality, brief, draft, creation, project, start, available, blocked, choosing } = useWorkspace();
+  const { work, count, setCount, brief, draft, creation, project, start, available, blocked, choosing } = useWorkspace();
   const { create } = work;
   const untitled = !draft.videoTitle.trim();
   // A web address is not a subject: thumbnails made from it would be wasted credits.
   const link = Boolean(youtubeLink(draft.videoTitle)?.alone);
-  const unavailable = untitled || link || brief.wordsMissing;
+  const broken = brokenYoutubeLink(draft.videoTitle);
+  const unavailable = untitled || link || broken || brief.wordsMissing;
   const short = create.credits !== null && available !== undefined && available < create.credits;
   return (
     <>
       {link && <p role="status" className="text-ui-sm text-st-warning-fg">{text.video.linkAsTitle}</p>}
-      {brief.wordsMissing && !untitled && !link && <p role="status" className="text-ui-sm text-st-warning-fg">{briefText.wordsMissing}</p>}
+      {broken && <p role="status" className="text-ui-sm text-st-warning-fg">{briefText.linkIncomplete}</p>}
+      {brief.wordsMissing && !untitled && !link && !broken && <p role="status" className="text-ui-sm text-st-warning-fg">{briefText.wordsMissing}</p>}
       <Paid
         action={create.key}
         className="flex flex-wrap gap-y-2 [&>div:first-child]:w-full"
@@ -171,8 +173,6 @@ function Create() {
             onCount={setCount}
             mode={draft.conceptMode}
             onMode={(conceptMode) => brief.patch({ conceptMode })}
-            quality={quality}
-            onQuality={setQuality}
             disabled={work.operation.busy || Boolean(creation)}
             secondary={choosing}
             muted={unavailable || short || blocked || Boolean(start.message) || Boolean(project.saveError)}

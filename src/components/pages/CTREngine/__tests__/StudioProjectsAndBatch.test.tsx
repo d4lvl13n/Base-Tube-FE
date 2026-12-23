@@ -180,6 +180,21 @@ describe("batch", () => {
     expect(screen.getByRole("button", { name: /^Create all/ })).toBeDisabled();
     expect(screen.getByText("2 videos aren’t ready yet.")).toBeInTheDocument();
   });
+  it("does not let videos be ticked together when nothing can be done with them together", async () => {
+    projects[1] = { ...projects[1], youtubeChannelId: null };
+    api.projects.mockResolvedValue({ items: projects, nextCursor: null });
+    page("/ai-thumbnails/projects/batch", <StudioBatchReview />);
+    const [first, second] = [await screen.findByRole("checkbox", { name: "Video 1" }), screen.getByRole("checkbox", { name: "Video 2" })];
+    expect(second).toHaveAccessibleDescription("No YouTube link");
+    // Alone, it can be made.
+    expect(second).toBeEnabled();
+    fireEvent.click(first);
+    expect(second).toBeDisabled();
+    fireEvent.click(first);
+    fireEvent.click(second);
+    expect(first).toBeDisabled();
+    expect(screen.getByText(/The video you chose has no YouTube link\./)).toBeInTheDocument();
+  });
   it("retries only what failed, at its own price", async () => {
     const item = { ...studioOperation().items[0], projectId: ids[0], revisionId: "revision-0", quotedCredits: 15 };
     const done = studioOperation({

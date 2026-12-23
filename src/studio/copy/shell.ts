@@ -101,9 +101,12 @@ export const shell = {
   },
   command: {
     title: 'Search and commands',
-    placeholder: 'Search projects or jump to…',
+    placeholder: 'Search projects, templates or jump to…',
     empty: 'Nothing matches. Try another word.',
     projects: 'Projects',
+    templates: 'Templates',
+    /** Typing this word lists them all. */
+    template: 'template',
     actions: 'Do',
     pages: 'Go to',
     newThumbnail: 'New thumbnail',

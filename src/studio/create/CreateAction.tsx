@@ -5,7 +5,6 @@ import { cn, IconButton, Popover, Segmented } from '../ui';
 import { create as text } from '../copy/create';
 
 type Mode = NonNullable<StudioBriefInputV1['conceptMode']>;
-export type Quality = 'standard' | 'high';
 
 const Line = ({ label, children }: { label: string; children: React.ReactNode }) => (
   <div>
@@ -19,8 +18,6 @@ export interface CreateOptionsProps {
   onCount: (count: number) => void;
   mode?: Mode;
   onMode?: (mode: Mode) => void;
-  quality?: Quality;
-  onQuality?: (quality: Quality) => void;
   disabled?: boolean;
   /** The main button beside it is grey. */
   muted?: boolean;
@@ -28,8 +25,8 @@ export interface CreateOptionsProps {
   secondary?: boolean;
 }
 
-/** The arrow joined to the Create button: how many, how different, how fine. */
-export function CreateOptions({ count, onCount, mode = 'explore', onMode, quality, onQuality, disabled, muted, secondary }: CreateOptionsProps) {
+/** The arrow joined to the Create button: how many, and how different. */
+export function CreateOptions({ count, onCount, mode = 'explore', onMode, disabled, muted, secondary }: CreateOptionsProps) {
   return (
     <Popover
       label={text.options}
@@ -53,11 +50,6 @@ export function CreateOptions({ count, onCount, mode = 'explore', onMode, qualit
       {onMode && count > 1 && (
         <Line label={text.ideas}>
           <Segmented block label={text.ideas} value={mode} options={(['explore', 'variations'] as const).map((value) => ({ value, label: text.ideaModes[value] }))} onChange={onMode} />
-        </Line>
-      )}
-      {quality && onQuality && (
-        <Line label={text.quality}>
-          <Segmented block label={text.quality} value={quality} options={(['standard', 'high'] as const).map((value) => ({ value, label: text.qualities[value] }))} onChange={onQuality} />
         </Line>
       )}
     </Popover>

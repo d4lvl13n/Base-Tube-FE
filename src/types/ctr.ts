@@ -267,6 +267,8 @@ export interface AuditHistoryItem {
   userId: string;
   thumbnailUrl: string;
   youtubeVideoId?: string;
+  /** The title of its video. Missing on older audits. */
+  title?: string | null;
   overallScore: number;
   detectedNiche: string;
   confidence: 'low' | 'medium' | 'high';

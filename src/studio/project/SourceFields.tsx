@@ -43,14 +43,15 @@ export function SourceFields() {
   const script = data.currentRevision.sourceContext.assets?.find((asset) => asset.kind === 'script');
 
   const link = youtubeLink(url);
+  const [refused, setRefused] = useState(false);
   return (
     <Disclosure summary={text.video.source} defaultOpen={Boolean(source)}>
       <div className="space-y-5">
-        <form className="space-y-2" onSubmit={(event) => { event.preventDefault(); if (link && !blocked) void material.readVideo(url.trim()); }}>
-          <Field label={text.video.videoLink}>
-            <Input ref={field} type="url" inputMode="url" placeholder={text.video.videoLinkPlaceholder} value={url} onChange={(event) => setUrl(event.target.value)} />
+        <form noValidate className="space-y-2" onSubmit={(event) => { event.preventDefault(); setRefused(!link); if (link && !blocked) void material.readVideo(url.trim()); }}>
+          <Field label={text.video.videoLink} error={refused ? text.video.linkIncomplete : undefined}>
+            <Input ref={field} type="url" inputMode="url" placeholder={text.video.videoLinkPlaceholder} value={url} onChange={(event) => { setUrl(event.target.value); setRefused(false); }} />
           </Field>
-          <Button type="submit" block loading={busy === 'video'} disabled={!link || blocked}>{busy === 'video' ? text.video.reading : briefText.readVideo}</Button>
+          <Button type="submit" block loading={busy === 'video'} disabled={!url.trim() || blocked}>{busy === 'video' ? text.video.reading : briefText.readVideo}</Button>
           {error?.from === 'video' && <p role="alert" className="text-ui-sm text-st-danger-fg">{problem('video')}</p>}
           {material.video && (
             <Paid secondary buttonClassName="w-full" action={`prepare_brief:youtube:${material.video.operationId}`} label={text.video.suggestDetails} credits={0} onRun={() => void material.askFromVideo()} />

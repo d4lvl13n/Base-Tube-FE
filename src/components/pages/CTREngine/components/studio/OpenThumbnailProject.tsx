@@ -8,7 +8,7 @@ import { invalidateStudioProjectLists } from '../../../../../hooks/useStudioProj
 import { brief as briefText } from '../../../../../studio/copy/brief';
 import { library } from '../../../../../studio/copy/library';
 import { EDIT_INSTRUCTION } from '../../../../../studio/library/images';
-import { Button, Notice, type ThumbShape } from '../../../../../studio/ui';
+import { Button, ButtonLink, Notice, type ThumbShape } from '../../../../../studio/ui';
 import { emptyStudioBrief } from '../../../../../types/thumbnailStudio';
 import { StudioErrorText } from './StudioErrorDetail';
 
@@ -20,6 +20,8 @@ export interface OpenThumbnailProjectProps {
   shape?: ThumbShape;
   /** It was made in a project. */
   studio?: boolean;
+  /** Known for a composition: its id is the one of a version of this project. */
+  projectId?: string;
 }
 
 /** How many pages of projects are read to find the one an image was made in. */
@@ -47,12 +49,13 @@ async function projectOf(assetId: string, name: string): Promise<{ id: string; v
 }
 
 /** An image is edited in a project: its own when it came from one, else a new one made from it, free. */
-export function OpenThumbnailProject({ thumbnailId, prompt, title, shape = 'landscape', studio = false }: OpenThumbnailProjectProps) {
+export function OpenThumbnailProject({ thumbnailId, prompt, title, shape = 'landscape', studio = false, projectId }: OpenThumbnailProjectProps) {
   const navigate = useNavigate();
   const client = useQueryClient();
   const account = useStudioAccount();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<StudioErrorInfo | null>(null);
+  if (projectId) return <ButtonLink block to={`/ai-thumbnails/projects/${projectId}?tab=edit&version=${thumbnailId}`}>{library.image.edit}</ButtonLink>;
   if (!/^\d+$/.test(String(thumbnailId))) return null;
   const open = async () => {
     setBusy(true);

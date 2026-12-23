@@ -192,6 +192,8 @@ export interface StudioVersion {
   editing: ThumbnailEditing | null;
   validation: StudioOutputValidation | null;
   validationFeedback?: import("@basetube/api").StudioValidationFeedback[];
+  /** The words this image shows: "" for none, null when they are not known. */
+  headline?: string | null;
   createdAt: string;
 }
 export interface StudioOutputValidation {
@@ -321,6 +323,8 @@ export interface StudioItemInput {
   quality?: "standard" | "high";
   sourceVersionId?: string;
   instruction?: string;
+  /** The words an edited image must show: "" for none, null to keep unknown ones as they are. */
+  headline?: string | null;
   selectedFindingIds?: string[];
   text?: string;
   style?: Partial<StudioStyle>;

@@ -9,6 +9,7 @@ import { roomFrom, type Target } from './model';
 import { SavedVersions } from './SavedVersions';
 import { PhoneSize, Stage } from './Stage';
 import { Toolbar } from './Toolbar';
+import { useTemplateInAddress } from './templates';
 import { useComposition } from './useComposition';
 import { useUndoKeys } from './useHistory';
 import { common } from '../copy/common';
@@ -17,6 +18,7 @@ import { common } from '../copy/common';
 export function CompositionEditor({ account, initialVersion }: { account: string; initialVersion?: string }) {
   const composition = useComposition(account, initialVersion);
   const { design, select, busy, failure, preview, reading, readable, readError, reread, upload, undo, redo } = composition;
+  const opening = useTemplateInAddress(composition);
   const [target, setTarget] = useState<Target | null>(null);
   const [phoneSize, setPhoneSize] = useState(false);
   const [refused, setRefused] = useState('');
@@ -46,7 +48,7 @@ export function CompositionEditor({ account, initialVersion }: { account: string
       </Page>
     );
   }
-  if (reading === 'loading' && initialVersion) return <EditorSkeleton />;
+  if (opening || (reading === 'loading' && initialVersion)) return <EditorSkeleton />;
   const problem = failure?.in === 'page' && failure.text;
   return (
     <Page width="full" className="mx-auto max-w-[110rem]">

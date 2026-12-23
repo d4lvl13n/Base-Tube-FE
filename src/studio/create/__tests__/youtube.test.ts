@@ -1,4 +1,4 @@
-import { youtubeLink } from '../youtube';
+import { brokenYoutubeLink, youtubeLink } from '../youtube';
 
 const id = 'dQw4w9WgXcQ';
 
@@ -13,3 +13,15 @@ it.each([
 it('finds no address in a title about YouTube', () => {
   expect(youtubeLink('How YouTube pays creators')).toBeNull();
 });
+
+it.each([
+  'https://www.youtube.com/watch?v=',
+  'youtube.com/watch?v=abc',
+  'https://youtu.be/',
+  'https://www.youtube.com/@channel',
+  'Remake https://www.youtube.com/shorts/abc with a dog',
+])('knows that "%s" leads to no video', (value) => expect(brokenYoutubeLink(value)).toBe(true));
+
+it.each([
+  '', 'How YouTube pays creators', 'I tried youtube.com for 30 days', 'https://youtu.be/' + id, 'Remake https://www.youtube.com/watch?v=' + id,
+])('leaves "%s" alone', (value) => expect(brokenYoutubeLink(value)).toBe(false));

@@ -6,11 +6,11 @@ import { editChange } from './edits';
 import { Frame } from './Frame';
 import { MakingStatus } from './parts';
 import { useWorkspace } from './useWorkspace';
-import { shapeOf, versionLabel } from './versions';
+import { shapeOf } from './versions';
 
 /** The thumbnail alone: with the part an audit speaks of, the version before while a key is held, and an edit while it runs. */
 export function OneView({ holding }: { holding: boolean }) {
-  const { current, parent, history, focusBox, work } = useWorkspace();
+  const { current, parent, history, focusBox, work, nameOf } = useWorkspace();
   if (!current) return null;
   const shown = holding && parent ? parent : current;
   const image = history.image(shown);
@@ -23,7 +23,7 @@ export function OneView({ holding }: { holding: boolean }) {
         src={image.src}
         shape={shapeOf(shown)}
         fit="contain"
-        alt={versionLabel(shown)}
+        alt={nameOf(shown)}
         fresh={!holding && history.fresh.has(shown.id)}
         className="size-full rounded-xl"
       >

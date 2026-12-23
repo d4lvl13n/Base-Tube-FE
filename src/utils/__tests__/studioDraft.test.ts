@@ -61,16 +61,16 @@ it('returns from checkout only to a thumbnail screen', () => {
 describe('signed-in create draft', () => {
   const brief = { ...emptyStudioBrief(), videoTitle: 'Camera review', subjectAssetIds: ['asset-1'], overrides: { text: { mode: 'exact' as const, value: 'BEST?' } } };
   it('keeps one unsaved brief per account and tab until it expires', () => {
-    expect(saveStudioCreateDraft('clerk:alice', { brief, count: 3, quality: 'standard' }, 1000)).toBe(true);
-    expect(loadStudioCreateDraft('clerk:alice', 2000)).toEqual({ brief, count: 3, quality: 'standard' });
+    expect(saveStudioCreateDraft('clerk:alice', { brief, count: 3 }, 1000)).toBe(true);
+    expect(loadStudioCreateDraft('clerk:alice', 2000)).toEqual({ brief, count: 3 });
     expect(loadStudioCreateDraft('clerk:bob', 2000)).toBeNull();
     expect(loadStudioCreateDraft('clerk:alice', 1000 + STUDIO_DRAFT_TTL + 1)).toBeNull();
-    expect(saveStudioCreateDraft('anonymous', { brief, count: 2, quality: 'high' })).toBe(false);
+    expect(saveStudioCreateDraft('anonymous', { brief, count: 2 })).toBe(false);
   });
   it('rejects malformed drafts and drops unknown fields', () => {
     sessionStorage.setItem('thumbnail-studio:create:v1:clerk:alice', JSON.stringify({ expiresAt: Date.now() + 1000, draft: { brief: { schemaVersion: 2 }, count: 2, quality: 'high' } }));
     expect(loadStudioCreateDraft('clerk:alice')).toBeNull();
-    saveStudioCreateDraft('clerk:alice', { brief: { ...brief, secret: 'x' } as any, count: 2, quality: 'high' });
+    saveStudioCreateDraft('clerk:alice', { brief: { ...brief, secret: 'x' } as any, count: 2 });
     expect(loadStudioCreateDraft('clerk:alice')?.brief).not.toHaveProperty('secret');
     clearStudioCreateDraft('clerk:alice');
     expect(loadStudioCreateDraft('clerk:alice')).toBeNull();

@@ -111,7 +111,7 @@ it('opens the account gate for "generate", keeps the brief and starts nothing', 
   fireEvent.click(screen.getByRole('radio', { name: 'My words' }));
   fireEvent.change(screen.getByLabelText('Your words'), { target: { value: 'CALM WAVES' } });
   fireEvent.click(screen.getByRole('radio', { name: 'Before, after' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Number and quality' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Number of thumbnails and ideas' }));
   fireEvent.click(await screen.findByRole('radio', { name: '3' }));
   fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
   fireEvent.click(createAccount());

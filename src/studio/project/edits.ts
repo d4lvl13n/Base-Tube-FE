@@ -74,11 +74,14 @@ export function editChange({ kind, text: words }: EditRequest): string {
   return wanted ? text.edit.replaceText(wanted) : text.edit.removeText;
 }
 
-/** What the project protects in every edit, beyond what the editor already shows. Empty when nothing does. */
-export function editLimits(brief: StudioBrief, request: EditRequest): string {
+/**
+ * What an edit protects, beyond what the editor already shows. `headline`: the words on this very
+ * image, never those of the details, which may be about newer thumbnails. Empty when nothing is.
+ */
+export function editLimits(brief: StudioBrief, headline: string | null, request: EditRequest): string {
   const changesText = request.kind === 'headline' || request.kind === 'overlay';
   const keeps = [
-    !changesText && brief.text.mode === 'exact' && brief.text.value ? text.edit.keptText(brief.text.value) : '',
+    !changesText && headline ? text.edit.keptText(headline) : '',
     brief.logoAssetId && brief.rules.logos === 'allow' ? text.edit.keptLogo : '',
   ].filter(Boolean);
   const avoids = (['faces', 'logos', 'prices'] as const).filter((rule) => brief.rules[rule] === 'forbid').map((rule) => briefText.rules[rule].toLowerCase());

@@ -59,6 +59,7 @@ export function AuditFields({ form, access, refused, blocked, children }: AuditF
           label={audit.form.submit}
           actionKey="thumbnail-audit"
           credits={price}
+          sayFree={!blocked}
           availableCredits={available}
           disabled={blocked || !form.source}
           state={refused ? REFUSED : undefined}

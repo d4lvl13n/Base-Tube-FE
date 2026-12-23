@@ -1,6 +1,6 @@
 import { studioOperation, studioProject } from '../../../tests/fixtures/studio';
 import type { StudioOperationItem, StudioVersion } from '../../../types/thumbnailStudio';
-import { failuresOf, firstSlots, gapOf, needsALook, progressOf, readChosen, slotsOf } from '../batch';
+import { failuresOf, firstSlots, gapOf, joinGap, needsALook, progressOf, readChosen, slotsOf } from '../batch';
 
 const NOW = Date.parse('2026-09-26T10:05:00Z');
 const project = studioProject({ id: 'p1' });
@@ -25,6 +25,20 @@ it('tells what keeps a video from being made with the others', () => {
   expect(gapOf(unlinked, [unlinked, project])).toBe('link');
   expect(gapOf(project, [unlinked, project])).toBeNull();
   expect(gapOf(stranger, [project, stranger])).toBe('channel');
+});
+
+it('lets videos be ticked together when they can be made, or downloaded, together', () => {
+  const linked = { youtubeChannelId: 'channel-one', selectedVersionId: null };
+  const unlinked = { youtubeChannelId: null, selectedVersionId: null };
+  expect(joinGap(unlinked, [])).toBeNull();
+  expect(joinGap(linked, [linked])).toBeNull();
+  expect(joinGap(unlinked, [linked])).toBe('link');
+  expect(joinGap(linked, [unlinked])).toBe('alone');
+  expect(joinGap({ ...linked, youtubeChannelId: 'channel-two' }, [linked])).toBe('channel');
+  // Each has its chosen thumbnail: one file can hold them, link or not.
+  const done = { youtubeChannelId: null, selectedVersionId: 'v1' };
+  expect(joinGap(done, [done, { ...linked, selectedVersionId: 'v2' }])).toBeNull();
+  expect(joinGap(done, [linked])).toBe('link');
 });
 
 it('keeps the place of an image from the click to its arrival', () => {

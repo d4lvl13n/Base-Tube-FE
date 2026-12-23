@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import type { StudioAudit, StudioFinding } from '../../types/thumbnailStudio';
+import type { StudioAudit, StudioFinding, StudioVersion } from '../../types/thumbnailStudio';
 import { AudienceOpinions } from '../audit/AuditDetails';
 import { common } from '../copy/common';
 import { project as text } from '../copy/project';
@@ -14,7 +14,7 @@ const SHOWN = 5;
 export interface AuditReportProps {
   audit: StudioAudit;
   /** The version the fixes are for. */
-  versionId: string;
+  version: StudioVersion;
   /** The audit was of an earlier version: what it advised and is still to do. */
   left?: StudioFinding[];
   before: React.ReactNode;
@@ -22,8 +22,9 @@ export interface AuditReportProps {
 }
 
 /** One audit: the fixes to tick, then what works. Pointing at a fix shows its place on the image. */
-export function AuditReport({ audit, versionId, left, before, after }: AuditReportProps) {
+export function AuditReport({ audit, version, left, before, after }: AuditReportProps) {
   const { data, versions, work, setFocusBox } = useWorkspace();
+  const versionId = version.id;
   const findings = left ?? audit.result.findings;
   // What it said of the whole image is about the earlier one.
   const { strengths, limitations, personaOpinion } = left ? { strengths: [], limitations: [], personaOpinion: undefined } : audit.result;
@@ -31,7 +32,7 @@ export function AuditReport({ audit, versionId, left, before, after }: AuditRepo
   const ordered = [...findings.filter((finding) => finding.severity === 'must_fix'), ...findings.filter((finding) => finding.severity !== 'must_fix')];
   // What must be fixed is ticked, until an edit of this version was started since the audit: it may hold these fixes.
   const editing = work.editing(versionId);
-  const edited = Boolean(left || editing) || versions.some((version) => version.parentVersionId === versionId && version.createdAt > audit.createdAt);
+  const edited = Boolean(left || editing) || versions.some((other) => other.parentVersionId === versionId && other.createdAt > audit.createdAt);
   const [picked, setPicked] = useState<string[] | null>(null);
   const chosen = picked ?? (edited ? [] : ordered.filter((finding) => finding.severity === 'must_fix' && finding.editable).map((finding) => finding.id));
   const [all, setAll] = useState(false);
@@ -41,7 +42,7 @@ export function AuditReport({ audit, versionId, left, before, after }: AuditRepo
   const fixes = findings.filter((finding) => chosen.includes(finding.id));
   const ids = fixes.map((finding) => finding.id);
   const instruction = correctionFor(fixes);
-  const apply = async () => { if (await work.correct(versionId, instruction, ids, Boolean(left))) setPicked([]); };
+  const apply = async () => { if (await work.correct(version, instruction, ids, Boolean(left))) setPicked([]); };
   const group = (title: string, items: StudioFinding[]) => items.length > 0 && (
     <section>
       <h2 className="mb-1.5 text-ui-sm font-medium text-st-fg-2">{title}</h2>

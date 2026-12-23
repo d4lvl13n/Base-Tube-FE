@@ -256,6 +256,46 @@ describe("opening a project", () => {
     expect(strip().getByRole("button", { name: /2 of 2/ })).toHaveAttribute("aria-current", "true");
   });
 
+  it("asks which thumbnail to download when none is open, and tells two of the same minute apart", async () => {
+    const [first] = project.versions;
+    project.versions = [first, { ...first, id: "version-two", assetId: "asset-two" }];
+    project.selectedVersionId = null;
+    open({ search: "?view=all" });
+    await opened();
+    fireEvent.click(screen.getByRole("button", { name: "Download" }));
+    const choice = within(await screen.findByRole("dialog", { name: "Choose the thumbnail to download" }));
+    expect(api.exportVersion).not.toHaveBeenCalled();
+    const names = choice.getAllByRole("button").map((button) => within(button).getByRole("img").getAttribute("alt"));
+    expect(names).toHaveLength(2);
+    expect(names[0]).toMatch(/1 of 2$/);
+    expect(names[1]).toMatch(/2 of 2$/);
+    fireEvent.click(choice.getAllByRole("button")[1]);
+    await waitFor(() => expect(api.exportVersion).toHaveBeenCalledTimes(1));
+    expect(["version-one", "version-two"]).toContain(api.exportVersion.mock.calls[0][0]);
+    // Nothing was kept in the creator's place.
+    expect(api.patchProject).not.toHaveBeenCalled();
+  });
+
+  it("puts the free way first on a composition", async () => {
+    project.versions = [{ ...project.versions[0], kind: "composition" }];
+    open();
+    await openTab("Edit");
+    expect(screen.getByRole("link", { name: "Move images and text by hand Free" })).toHaveAttribute("href", "/ai-thumbnails/projects/compose?version=version-one");
+  });
+
+  it("keeps the words this very image shows, whatever the project asks for now", async () => {
+    project.currentRevision.brief = { ...project.currentRevision.brief, text: { mode: "exact", value: "ONLY ONE WAY" } };
+    project.versions = [{ ...project.versions[0], headline: "ONE BRIDGE" }];
+    open();
+    await openTab("Edit");
+    expect(screen.getByText(/ONE BRIDGE/)).toBeInTheDocument();
+    expect(screen.queryByText(/ONLY ONE WAY/)).toBeNull();
+    chooseEdit("Background", "A beach");
+    fireEvent.click(screen.getByRole("button", { name: "Apply edit 18 credits" }));
+    await waitFor(() => expect(api.quote).toHaveBeenCalledTimes(1));
+    expect(api.quote.mock.calls[0][0].items[0].input).toMatchObject({ headline: "ONE BRIDGE" });
+  });
+
   it("never starts paid work from an old navigation entry", async () => {
     project.versions = [];
     open({ state: { studioEntry: { startGeneration: true, conceptCount: 2, quality: "high", generationCredits: 30 } } });
@@ -263,14 +303,14 @@ describe("opening a project", () => {
     spent();
   });
 
-  it("keeps the number and quality chosen on Create, without starting anything", async () => {
-    open({ state: { studioEntry: { conceptCount: 3, quality: "standard" } } });
+  it("keeps the number chosen on Create, without starting anything", async () => {
+    open({ state: { studioEntry: { conceptCount: 3 } } });
     await openTab("Video");
     expect(createButton("Create 3 thumbnails 45 credits")).toBeEnabled();
     spent();
   });
 
-  it("restores the number, the quality and the details of the last creation", async () => {
+  it("restores the number and the details of the last creation", async () => {
     project.versions = [];
     project.lastGeneration = { operationId: "saved-job", revisionId: "saved-revision", conceptCount: 1, quality: "standard", briefInput: project.currentRevision.briefInput };
     open();
@@ -278,7 +318,7 @@ describe("opening a project", () => {
     expect(screen.getByRole("textbox", { name: "Title" })).toHaveValue("A real video");
     fireEvent.click(createButton("Create 1 thumbnail 15 credits"));
     await waitFor(() => expect(api.quote).toHaveBeenCalledTimes(1));
-    expect(api.quote.mock.calls[0][0].items.map((item) => item.input)).toEqual([{ conceptIndex: 0, conceptCount: 1, quality: "standard" }]);
+    expect(api.quote.mock.calls[0][0].items.map((item) => item.input)).toEqual([{ conceptIndex: 0, conceptCount: 1, quality: "high" }]);
   });
 
   it.each([["youtube", "YouTube link"], ["image", "Existing thumbnail"]] as const)("opens the %s source of the address without reading anything", async (source, label) => {
@@ -460,7 +500,7 @@ describe("creating", () => {
   it("asks for all of them with the way of varying chosen just before", async () => {
     open();
     await openTab("Video");
-    fireEvent.click(screen.getByRole("button", { name: "Number and quality" }));
+    fireEvent.click(screen.getByRole("button", { name: "Number of thumbnails and ideas" }));
     fireEvent.click(await screen.findByRole("radio", { name: "Same idea, variations" }));
     fireEvent.keyDown(document.activeElement!, { key: "Escape" });
     fireEvent.click(createButton());
@@ -605,6 +645,7 @@ describe("the thumbnails", () => {
 describe("editing", () => {
   it("takes one click, says what the project protects, and follows the edit on its image", async () => {
     project.currentRevision.brief = { ...project.currentRevision.brief, text: { mode: "exact", value: "BEST CAMERA?" }, logoAssetId: "logo-1", rules: { faces: "forbid", logos: "allow", prices: "forbid", additional: ["Keep the red strap"] } };
+    project.versions = [{ ...project.versions[0], headline: "BEST CAMERA?" }];
     open();
     await opened();
     chooseEdit("Background", "Use a dark blue background");

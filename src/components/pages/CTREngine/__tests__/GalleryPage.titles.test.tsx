@@ -14,7 +14,7 @@ jest.mock("../components/studio/OpenThumbnailProject", () => ({ OpenThumbnailPro
 
 const get = api.get as jest.Mock;
 const remove = api.delete as jest.Mock;
-const image = (id: number, extra: object = {}) => ({ id, thumbnailUrl: `https://example.invalid/${id}.png`, size: "1536x864", quality: "high", style: "", downloadCount: 0, createdAt: "2026-10-30T10:00:00.000Z", shareUrl: null, prompt: `Prompt ${id}`, title: `Video ${id}`, ...extra });
+const image = (id: number | string, extra: object = {}) => ({ id, thumbnailUrl: `https://example.invalid/${id}.png`, size: "1536x864", quality: "high", style: "", downloadCount: 0, createdAt: "2026-10-30T10:00:00.000Z", shareUrl: null, prompt: `Prompt ${id}`, title: `Video ${id}`, ...extra });
 let saved: ReturnType<typeof image>[];
 let client: QueryClient;
 beforeEach(() => {
@@ -51,7 +51,7 @@ it("shows more images on request and does not skip one after a deletion", async 
   saved = Array.from({ length: 45 }, (_, index) => image(index + 1));
   open("?image=3");
   expect(within(await screen.findByRole("list", { name: "Images", hidden: true })).getAllByRole("listitem", { hidden: true })).toHaveLength(20);
-  expect(get.mock.calls[0][0]).toBe("/api/v1/users/me/thumbnails?limit=20&offset=0");
+  expect(get.mock.calls[0][0]).toBe("/api/v1/users/me/thumbnails?compositions=true&limit=20&offset=0");
   // Deleting is a step inside the detail, and asks first.
   fireEvent.click(await screen.findByRole("button", { name: "Delete" }));
   expect(remove).not.toHaveBeenCalled();
@@ -61,7 +61,7 @@ it("shows more images on request and does not skip one after a deletion", async 
   expect(remove).toHaveBeenCalledWith("/api/v1/users/me/thumbnails/3");
   expect(screen.queryByRole("link", { name: "Video 3" })).not.toBeInTheDocument();
   fireEvent.click(await screen.findByRole("button", { name: "Show more" }));
-  await waitFor(() => expect(get).toHaveBeenLastCalledWith("/api/v1/users/me/thumbnails?limit=20&offset=19"));
+  await waitFor(() => expect(get).toHaveBeenLastCalledWith("/api/v1/users/me/thumbnails?compositions=true&limit=20&offset=19"));
   expect(await screen.findByRole("link", { name: "Video 21" })).toBeInTheDocument();
 });
 
@@ -72,7 +72,7 @@ it("searches the whole library, not only what is on screen, and keeps the search
   fireEvent.change(screen.getByRole("searchbox", { name: "Search images" }), { target: { value: "bridge glass" } });
   expect(await screen.findByRole("link", { name: "Glass bridge" }, { timeout: 4000 })).toBeInTheDocument();
   expect(address()).toBe("?q=bridge+glass");
-  expect(get.mock.calls.map(([url]) => url.split("?")[1])).toEqual(["limit=20&offset=0", "limit=100&offset=20", "limit=100&offset=120"]);
+  expect(get.mock.calls.map(([url]) => url.split("?")[1])).toEqual(["compositions=true&limit=20&offset=0", "compositions=true&limit=100&offset=20", "compositions=true&limit=100&offset=120"]);
   expect(within(await wall()).getAllByRole("listitem")).toHaveLength(1);
   fireEvent.change(screen.getByRole("searchbox", { name: "Search images" }), { target: { value: "nothing like it" } });
   fireEvent.click(await screen.findByRole("button", { name: "Show all images" }));
@@ -134,6 +134,18 @@ it("shares from inside the detail, and only an image that has a public page", as
   expect(screen.queryByRole("button", { name: "Delete" })).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Download" }));
   await waitFor(() => expect(downloadGalleryThumbnail).toHaveBeenCalledWith(2, 'Video 2'));
+});
+
+it("shows a composition with the images: found by its title, opened by its address, downloaded, never deleted alone", async () => {
+  const id = "a1b2c3d4-0000-4000-8000-000000000001";
+  saved = [image(1), image(id, { prompt: "", title: "City Duo", studio: true, projectId: "project-one" })];
+  open("?q=city");
+  expect(await screen.findByRole("link", { name: "City Duo" })).toHaveAttribute("href", expect.stringContaining(`image=${id}`));
+  fireEvent.click(screen.getByRole("link", { name: "City Duo" }));
+  await screen.findByRole("dialog", { name: "Thumbnail details" });
+  fireEvent.click(screen.getByRole("button", { name: "Download" }));
+  await waitFor(() => expect(downloadGalleryThumbnail).toHaveBeenCalledWith(id, "City Duo"));
+  ["Share", "Delete", "Save this look"].forEach((name) => expect(screen.queryByRole("button", { name })).not.toBeInTheDocument());
 });
 
 it("says why an image cannot be deleted and keeps it", async () => {

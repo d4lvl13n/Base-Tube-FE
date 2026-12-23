@@ -130,9 +130,10 @@ export function StudioPaidAction({
   after,
   children,
   actionKey,
+  sayFree,
 }: {
   label: string;
-  /** The price on the button; 0 (free) and null (unknown) show none. */
+  /** The price on the button; 0 (free, unless `sayFree`) and null (unknown) show none. */
   credits: number | null;
   onRun: () => void;
   /** Nothing to send yet, or the page is busy. */
@@ -171,6 +172,8 @@ export function StudioPaidAction({
    * Defaults to the label.
    */
   actionKey?: string;
+  /** This button costs credits at other times: it says when it is free. */
+  sayFree?: boolean;
 }) {
   const [buyingCredits, setBuyingCredits] = useState(false);
   const scope = useContext(ShortfallContext);
@@ -225,7 +228,7 @@ export function StudioPaidAction({
       >
         {busy ? <Spinner /> : icon}
         {working ? workingLabel : running || label}
-        {!busy && <Price credits={credits} />}
+        {!busy && <Price credits={credits} sayFree={sayFree} />}
       </button>
       </ButtonGroup>
       {shortfall && !scope && (

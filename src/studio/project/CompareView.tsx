@@ -4,7 +4,7 @@ import { project as text } from '../copy/project';
 import { Button, cn, Segmented, Thumb } from '../ui';
 import { Frame } from './Frame';
 import { useWorkspace } from './useWorkspace';
-import { shapeOf, versionLabel } from './versions';
+import { shapeOf } from './versions';
 
 /** An edit over the image it came from, or up to three thumbnails side by side. */
 export function CompareView() {
@@ -60,15 +60,15 @@ function BeforeAfter({ before, after }: { before: StudioVersion; after: StudioVe
 }
 
 function SideBySide({ versions }: { versions: StudioVersion[] }) {
-  const { history, go } = useWorkspace();
+  const { history, go, nameOf } = useWorkspace();
   const [size, setSize] = useState<'large' | 'phone'>('large');
   return (
     <div className="flex min-h-0 flex-1 flex-col justify-center gap-6 lg:overflow-y-auto">
       <ul className={cn('grid gap-4', size === 'phone' ? 'justify-center sm:grid-flow-col' : versions.length === 3 ? 'sm:grid-cols-3' : 'sm:grid-cols-2')}>
         {versions.map((version) => (
           <li key={version.id} className={cn('space-y-2.5', size === 'phone' && 'w-40')}>
-            <button type="button" aria-label={text.compare.open(versionLabel(version))} onClick={() => go({ version: version.id, view: null })} className="block w-full rounded-lg">
-              <Thumb eager src={history.image(version).src} alt={versionLabel(version)} shape={shapeOf(version)} />
+            <button type="button" aria-label={text.compare.open(nameOf(version))} onClick={() => go({ version: version.id, view: null })} className="block w-full rounded-lg">
+              <Thumb eager src={history.image(version).src} alt="" shape={shapeOf(version)} />
             </button>
             <div className="flex justify-center"><KeepButton version={version}>{text.keep}</KeepButton></div>
           </li>

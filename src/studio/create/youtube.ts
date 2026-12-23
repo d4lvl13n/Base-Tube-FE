@@ -5,3 +5,14 @@ export function youtubeLink(value: string): { id: string; alone: boolean; words:
   const words = value.replace(match[0], ' ').replace(/\s+/g, ' ').trim();
   return { id: match[1], alone: !words, words };
 }
+
+const YOUTUBE = /^[("'“]*(?:https?:\/\/)?(?:www\.|m\.|music\.)?(?:youtube\.com|youtu\.be)(?:[/?#]|$)/i;
+const VIDEO_PATH = /youtube\.com\/(?:watch|shorts|live|embed)|youtu\.be\//i;
+
+/** A YouTube address that leads to no video: cut short, or something else than a video written alone. */
+export function brokenYoutubeLink(value: string): boolean {
+  if (youtubeLink(value)) return false;
+  const words = value.trim().split(/\s+/);
+  const address = words.find((word) => YOUTUBE.test(word));
+  return Boolean(address) && (words.length === 1 || VIDEO_PATH.test(address!));
+}

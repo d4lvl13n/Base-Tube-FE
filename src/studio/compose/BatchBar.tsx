@@ -1,11 +1,11 @@
 import React from 'react';
 import { StudioCreditsScope } from '../../components/pages/CTREngine/components/studio/StudioPaidAction';
 import { batch as text } from '../copy/compose';
-import { ProgressBar, Segmented } from '../ui';
+import { ProgressBar } from '../ui';
 import { BatchPaid } from './BatchPaid';
 import type { Batch } from './useBatch';
 
-/** Always in view: how far the running work is, how fine the next one, and the one button with its total. */
+/** Always in view: how far the running work is, and the one button with its total. */
 export function BatchBar({ batch }: { batch: Batch }) {
   const { create, progress, projects, open, gaps } = batch;
   return (
@@ -13,12 +13,6 @@ export function BatchBar({ batch }: { batch: Batch }) {
       <StudioCreditsScope availableCredits={batch.available}>
         <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
           {progress && <Progress {...progress} wide={open.length > 0} />}
-          {open.length > 0 && (
-            <div className="flex flex-1 items-center gap-3 text-ui-sm text-st-fg-2 max-sm:justify-between">
-              <span aria-hidden="true">{text.quality}</span>
-              <Segmented label={text.quality} value={batch.quality} disabled={batch.busy} options={(['standard', 'high'] as const).map((value) => ({ value, label: text.qualities[value] }))} onChange={batch.setQuality} />
-            </div>
-          )}
           {gaps > 0 && <p role="status" className="text-ui-sm text-st-warning-fg">{text.notReady(gaps)}</p>}
           <BatchPaid
             batch={batch}
@@ -27,7 +21,7 @@ export function BatchBar({ batch }: { batch: Batch }) {
             credits={create.credits}
             running={progress && !open.length ? text.creating(progress.making) : null}
             disabled={batch.busy || !batch.ready || gaps > 0}
-            className="flex flex-wrap items-center justify-end gap-2 max-sm:w-full"
+            className="ml-auto flex flex-wrap items-center justify-end gap-2 max-sm:w-full"
             buttonClassName="h-10 px-4 max-sm:w-full coarse:h-11"
             onRun={() => void create.run()}
           />

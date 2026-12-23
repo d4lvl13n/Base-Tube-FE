@@ -4,12 +4,14 @@ import { useStudioAccount } from '../../hooks/useStudioAccount';
 import { useStudioPricing } from '../../hooks/useStudioCapabilities';
 import { isStudioTerminal, studioRetries, useStudioOperation } from '../../hooks/useStudioOperation';
 import type { useStudioProject } from '../../hooks/useStudioProject';
-import type { StudioEditPreserve, StudioItemInput, StudioOperation, StudioOperationItem, StudioQuoteItem } from '../../types/thumbnailStudio';
+import type { StudioEditPreserve, StudioItemInput, StudioOperation, StudioOperationItem, StudioQuoteItem, StudioVersion } from '../../types/thumbnailStudio';
 import { studioItemCredits } from '../../utils/studioPricing';
-import type { Quality } from '../create/CreateAction';
 import { project as text } from '../copy/project';
 import type { Brief } from '../brief/useBrief';
 import { type EditRequest, type EditReview, editFromOperation, loadEditReviews, saveEditReviews } from './edits';
+
+/** The words the edited image must show: the new ones, else those already on this very image. A server that does not tell an image's words is not asked to keep them. */
+const wordsFor = ({ headline }: Pick<StudioVersion, 'headline'>, next?: string): Pick<StudioItemInput, 'headline'> => (headline === undefined ? {} : { headline: next ?? headline });
 
 interface Started { retryOfItemId?: string; retryOf?: string; then?: (started: StudioOperation) => void }
 
@@ -18,7 +20,6 @@ export interface PaidWorkOptions {
   brief: Brief;
   projectId: string;
   count: number;
-  quality: Quality;
   /** The declined creation these details replace. */
   revisedId?: string;
   onCreating: () => void;
@@ -30,7 +31,7 @@ export interface PaidWorkOptions {
  * saves the details, asks the price and starts, all under one key: the exact request. A refusal
  * or a changed price then shows beside the button that asked, and starts nothing else.
  */
-export function usePaidWork({ project, brief, projectId, count, quality, revisedId, onCreating, onEditing }: PaidWorkOptions) {
+export function usePaidWork({ project, brief, projectId, count, revisedId, onCreating, onEditing }: PaidWorkOptions) {
   const account = useStudioAccount();
   const pricing = useStudioPricing();
   const operation = useStudioOperation(projectId, project.data?.activeOperations.map((item) => item.id), () => { void project.refresh(); });
@@ -68,14 +69,14 @@ export function usePaidWork({ project, brief, projectId, count, quality, revised
   const confirm = async (key: string) => settle(key, await operation.confirm(key));
 
   const unit = studioItemCredits(pricing, 'generate');
-  const creations = (revisionId: string, total: number, fineness: Quality): StudioQuoteItem[] =>
-    Array.from({ length: total }, (_, index) => ({ projectId, revisionId, action: 'generate' as const, input: { conceptIndex: index, conceptCount: total, quality: fineness } }));
+  const creations = (revisionId: string, total: number): StudioQuoteItem[] =>
+    Array.from({ length: total }, (_, index) => ({ projectId, revisionId, action: 'generate' as const, input: { conceptIndex: index, conceptCount: total, quality: 'high' as const } }));
 
-  const createKey = `generate:${count}:${quality}:${project.draft?.conceptMode ?? 'explore'}:${revisedId || ''}`;
+  const createKey = `generate:${count}:${project.draft?.conceptMode ?? 'explore'}:${revisedId || ''}`;
   const create = {
     key: createKey,
     credits: unit === null ? null : unit * count,
-    run: () => run(createKey, unit === null ? null : unit * count, (revisionId) => creations(revisionId, count, quality), { then: onCreating }),
+    run: () => run(createKey, unit === null ? null : unit * count, (revisionId) => creations(revisionId, count), { then: onCreating }),
   };
 
   /** A free suggestion. */
@@ -93,7 +94,7 @@ export function usePaidWork({ project, brief, projectId, count, quality, revised
     return run(retryKey(item), retryCredits(item), (revisionId) => {
       sameDetails(revisionId);
       return again
-        ? creations(item.revisionId, item.input.conceptCount || 1, item.input.quality || 'high')
+        ? creations(item.revisionId, item.input.conceptCount || 1)
         : [{ projectId: item.projectId, revisionId: item.revisionId, action: item.action, input: item.input }];
     }, again ? { retryOf: item.id } : { retryOfItemId: item.id });
   };
@@ -114,18 +115,19 @@ export function usePaidWork({ project, brief, projectId, count, quality, revised
     retry: retryKey,
     ofEditor: (versionId: string, action: ThumbnailEditAction) => (action.kind === 'overlay' ? keys.overlay(versionId, action.text) : keys.edit(versionId, action.target, action.text, action.preserve)),
   };
-  const edit = (versionId: string, instruction: string, target: ThumbnailEditTarget, words?: string, preserve?: StudioEditPreserve[]) => {
-    if (target === 'headline' && words !== undefined) keepWords(words);
+  const edit = ({ id: versionId, ...version }: StudioVersion, instruction: string, target: ThumbnailEditTarget, words?: string, preserve?: StudioEditPreserve[]) => {
+    const newWords = target === 'headline' ? words : undefined;
+    if (newWords !== undefined) keepWords(newWords);
     return startEdit(keys.edit(versionId, target, words ?? instruction, preserve), versionId, { kind: target, text: words ?? instruction, preserve },
-      { sourceVersionId: versionId, instruction, ...(preserve?.length ? { preserve } : {}) });
+      { sourceVersionId: versionId, instruction, ...wordsFor(version, newWords), ...(preserve?.length ? { preserve } : {}) });
   };
   const overlay = (versionId: string, words: string) => {
     keepWords(words);
     return startEdit(keys.overlay(versionId, words), versionId, { kind: 'overlay', text: words }, { sourceVersionId: versionId, text: words }, 'overlay');
   };
   /** `carried`: the audit was of an earlier version, so the server knows these fixes only by their words. */
-  const correct = (versionId: string, instruction: string, findingIds: string[], carried = false) =>
-    startEdit(keys.correction(versionId, findingIds), versionId, { kind: 'correction', text: instruction }, { sourceVersionId: versionId, instruction, ...(carried ? {} : { selectedFindingIds: findingIds }) });
+  const correct = ({ id: versionId, ...version }: StudioVersion, instruction: string, findingIds: string[], carried = false) =>
+    startEdit(keys.correction(versionId, findingIds), versionId, { kind: 'correction', text: instruction }, { sourceVersionId: versionId, instruction, ...wordsFor(version), ...(carried ? {} : { selectedFindingIds: findingIds }) });
   const audit = (versionId: string, includePersonas: boolean) =>
     run(keys.audit(versionId, includePersonas), studioItemCredits(pricing, 'audit', { includePersonas }), (revisionId) => [{ projectId, revisionId, action: 'audit', input: { sourceVersionId: versionId, includePersonas } }]);
 

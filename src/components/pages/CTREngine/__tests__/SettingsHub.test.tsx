@@ -174,7 +174,10 @@ it("shows the balance, live prices, top-ups and Buy credits", async () => {
   expect(screen.getByText("Held for work in progress").closest("dt")!.nextSibling).toHaveTextContent("15");
   expect(fact("New thumbnail")).toHaveTextContent("15 credits");
   expect(fact("AI edit")).toHaveTextContent("18 credits");
-  expect(fact("Text change")).toHaveTextContent("Free");
+  // Words inside the picture are drawn again by AI; words on a layer are only moved.
+  expect(fact("Rewrite text that is part of the image")).toHaveTextContent("18");
+  expect(fact("Change text that is a separate layer")).toHaveTextContent("Free");
+  expect(fact("Compose with your own images")).toHaveTextContent("Free");
   expect(credits.getCreditLedger).toHaveBeenCalledWith({ limit: 100 });
   const purchase = (await screen.findByText("Credit pack")).closest("li")!;
   expect(purchase).toHaveTextContent("$14.99");

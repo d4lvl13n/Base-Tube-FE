@@ -4,6 +4,7 @@ import { downloadStudioBlob, thumbnailStudioApi as api } from '../../api/thumbna
 import { invalidateStudioProjectLists, studioProjectKey } from '../../hooks/useStudioProject';
 import { activeDesign, emptyDesign, slots, variantsFor, type Design, type Gallery, type Output, type RenderRequest, type Template } from '../../types/studioComposition';
 import { compose } from '../copy/compose';
+import { fileName } from '../fileName';
 import { toast } from '../ui';
 import { errorText, isComplete, isUntouched, presentLayer, withImages, type Layer, type Target } from './model';
 import { clearRecovery, loadRecovery, saveRecovery } from './recovery';
@@ -183,12 +184,17 @@ export function useComposition(account: string, opened?: string) {
     return run('template', 'page', async () => {
       const kept = await api.saveTemplate(version, title.trim());
       templates.put((items) => [kept, ...items.filter((item) => item.templateId !== version)]);
+      void client.invalidateQueries({ queryKey: ['thumbnail-studio', account, 'templates'] });
       toast.success(compose.templateSaved);
     });
   };
   const download = () => {
     if (!version || dirty) return;
-    void run('export', 'page', async () => downloadStudioBlob(await api.exportVersion(version, 'jpeg', 'youtube'), `studio-${version.slice(0, 8)}.jpg`));
+    // Saved together, the three differ by their letter only.
+    const place = gallery && gallery.outputs.length > 1 ? gallery.outputs.findIndex((output) => output.versionId === version) : -1;
+    const title = name.trim() || design.title.text.trim();
+    const titleOfFile = title && place >= 0 ? compose.fileOf(title, place) : title;
+    void run('export', 'page', async () => downloadStudioBlob(await api.exportVersion(version, 'jpeg', 'youtube'), fileName(titleOfFile, 'jpg')));
   };
 
   return {

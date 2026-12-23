@@ -109,6 +109,8 @@ export function studioReturnDestination(value: string | null): string | undefine
   if (pathname === '/ai-thumbnails/projects/compose') {
     const version = input.get('version');
     if (version && /^[0-9a-f-]{36}$/i.test(version)) params.set('version', version);
+    const template = input.get('template');
+    if (template && /^[0-9a-f-]{36}$/i.test(template)) params.set('template', template);
   } else if (pathname.endsWith('/batch')) {
     const projects = input.get('projects');
     if (projects && projects.split(',').length <= 3 && projects.split(',').every(id => /^[0-9a-f-]{36}$/i.test(id))) params.set('projects', projects);
@@ -308,7 +310,6 @@ export interface StudioCreateDraft {
   audit?: StudioAuditSource;
   brief: StudioBriefInputV1;
   count: number;
-  quality: 'standard' | 'high';
   /** "None" was chosen as the channel style: the default one is not put back. */
   noStyle?: boolean;
 }
@@ -318,7 +319,7 @@ const text = (value: unknown, limit: number) => (typeof value === 'string' ? val
 function cleanCreateDraft(value: any): StudioCreateDraft | null {
   const brief = value?.brief;
   if (!brief || typeof brief !== 'object' || brief.schemaVersion !== 1) return null;
-  if (![1, 2, 3].includes(value.count) || !['standard', 'high'].includes(value.quality)) return null;
+  if (![1, 2, 3].includes(value.count)) return null;
   const clean = emptyStudioBrief();
   clean.videoTitle = text(brief.videoTitle, 500);
   clean.summary = text(brief.summary, 3000);
@@ -331,7 +332,7 @@ function cleanCreateDraft(value: any): StudioCreateDraft | null {
   clean.profile = brief.profile && typeof brief.profile.id === 'string' && Number.isSafeInteger(brief.profile.version) ? { id: brief.profile.id, version: brief.profile.version } : null;
   clean.overrides = brief.overrides && typeof brief.overrides === 'object' ? brief.overrides : {};
   clean.styleOverrides = brief.styleOverrides && typeof brief.styleOverrides === 'object' ? brief.styleOverrides : {};
-  return { audit: cleanAuditSource(value.audit), brief: clean, count: value.count, quality: value.quality, ...(value.noStyle === true ? { noStyle: true } : {}) };
+  return { audit: cleanAuditSource(value.audit), brief: clean, count: value.count, ...(value.noStyle === true ? { noStyle: true } : {}) };
 }
 export function loadStudioCreateDraft(account: string, now = Date.now()): StudioCreateDraft | null {
   try {
@@ -357,7 +358,7 @@ export function clearStudioCreateDraft(account: string) {
   try { sessionStorage.removeItem(CREATE_PREFIX + account); } catch { /* Storage may be disabled. */ }
 }
 export function isEmptyStudioCreateDraft(value: StudioCreateDraft): boolean {
-  return !value.audit && !value.noStyle && value.count === 2 && value.quality === 'high' && JSON.stringify(value.brief) === JSON.stringify(emptyStudioBrief());
+  return !value.audit && !value.noStyle && value.count === 2 && JSON.stringify(value.brief) === JSON.stringify(emptyStudioBrief());
 }
 
 /** Start a new brief from a proposed video idea and its visual direction. */
@@ -365,7 +366,7 @@ export function studioCreateUrlForIdea(videoTitle: string, visualDirection: stri
   const title = videoTitle.trim().slice(0, 500);
   const direction = visualDirection.trim().slice(0, 3000);
   if (account !== 'anonymous') {
-    if (title) saveStudioCreateDraft(account, {brief:{...emptyStudioBrief(), videoTitle:title, visualDirection:direction}, count:2, quality:'high'});
+    if (title) saveStudioCreateDraft(account, {brief:{...emptyStudioBrief(), videoTitle:title, visualDirection:direction}, count:2});
     return '/ai-thumbnails/generate';
   }
   if (!title) return '/ai-thumbnails/generate';
@@ -406,7 +407,7 @@ export function studioCreateUrlForAudit(account: string, title: string, directio
     const id = createStudioDraftId();
     return saveStudioDraft(id, draft) ? `${path}?draft=${id}` : null;
   }
-  if (!saveStudioCreateDraft(account, { brief: studioBriefFromDraft(draft), count: 2, quality: 'high', audit })) return null;
+  if (!saveStudioCreateDraft(account, { brief: studioBriefFromDraft(draft), count: 2, audit })) return null;
   // An older anonymous idea must not replace the explicit signed-in choice on arrival.
   const previous = loadStudioDraft();
   if (previous) clearStudioDraft(previous.id);

@@ -10,6 +10,7 @@ import { AuditNotice } from '../../../studio/create/AuditNotice';
 import { Composer } from '../../../studio/create/Composer';
 import { CreateFrame, useTemplateFill } from '../../../studio/create/CreateFrame';
 import { CreateOptions } from '../../../studio/create/CreateAction';
+import { brokenYoutubeLink } from '../../../studio/create/youtube';
 import { Button } from '../../../studio/ui';
 import type { CTRUsageAccess } from '../../../types/ctr';
 import { emptyStudioBrief, type StudioBriefInputV1 } from '../../../types/thumbnailStudio';
@@ -105,7 +106,8 @@ export default function VisitorCreatePage({ usageAccess, isLoadingQuota }: { usa
     navigate({ pathname: location.pathname, search: next.toString(), hash: location.hash }, { replace: true, state: location.state });
   };
   // The idea comes first: it is what the new account opens on.
-  const blocked = !value.videoTitle.trim() || brief.wordsMissing;
+  const linkBroken = brokenYoutubeLink(value.videoTitle);
+  const blocked = !value.videoTitle.trim() || linkBroken || brief.wordsMissing;
   const createAccount = () => {
     if (blocked) return;
     persist();
@@ -118,6 +120,7 @@ export default function VisitorCreatePage({ usageAccess, isLoadingQuota }: { usa
         above={audit && <AuditNotice audit={audit} />}
         onUseTemplate={template.fill}
         below={<>
+          {linkBroken && <p role="status" className="text-ui-sm text-st-warning-fg">{briefText.linkIncomplete}</p>}
           {brief.wordsMissing && <p role="status" className="text-ui-sm text-st-warning-fg">{briefText.wordsMissing}</p>}
           <p className="text-center text-ui-sm text-st-fg-2">{visitorWelcomeLine(offer, catalogTrial(plans.data))}</p>
         </>}

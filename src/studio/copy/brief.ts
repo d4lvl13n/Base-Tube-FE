@@ -90,6 +90,7 @@ export const brief = {
   startFrom: 'Start from',
   sources: { youtube: 'YouTube video', script: 'Script', image: 'Existing thumbnail' },
   canvas: 'Blank canvas',
+  linkIncomplete: 'This YouTube link is incomplete. Paste the whole link, or write what your video is about.',
   readVideo: 'Use this video',
 
   /** Written in "What the image shows", for the creator and for the image service. */

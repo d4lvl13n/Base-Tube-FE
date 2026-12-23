@@ -3,7 +3,6 @@ import type { StudioProject, StudioQuoteInput } from "../types/thumbnailStudio";
 export function buildStudioBatchQuote(
   projects: StudioProject[],
   counts: Record<string, number>,
-  quality: "standard" | "high",
 ): StudioQuoteInput {
   if (!projects.length || projects.length > 3)
     throw new Error(errors.batch.howMany);
@@ -26,7 +25,7 @@ export function buildStudioBatchQuote(
       projectId: project.id,
       revisionId: project.currentRevisionId,
       action: "generate" as const,
-      input: { conceptIndex: index, conceptCount: count, quality },
+      input: { conceptIndex: index, conceptCount: count, quality: "high" as const },
     }));
   });
   if (items.length > 6) throw new Error(errors.batch.limit);

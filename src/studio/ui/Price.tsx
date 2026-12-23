@@ -2,8 +2,12 @@ import React from 'react';
 import { Coins } from 'lucide-react';
 import { common } from '../copy/common';
 
-/** What a click costs, at the end of its button. Free work and an unknown price show nothing. */
-export function Price({ credits }: { credits: number | null | undefined }) {
+/**
+ * What a click costs, at the end of its button. An unknown price shows nothing. Free work shows
+ * nothing either, unless the same button costs credits at other times (`sayFree`).
+ */
+export function Price({ credits, sayFree }: { credits: number | null | undefined; sayFree?: boolean }) {
+  if (credits === 0 && sayFree) return <span className="ml-1 font-medium opacity-80">{common.free}</span>;
   if (!credits) return null;
   return (
     <>

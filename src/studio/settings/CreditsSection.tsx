@@ -32,7 +32,9 @@ function Prices({ usageAccess }: { usageAccess: CTRUsageAccess | null }) {
     [text.actions.edit, pricing.thumbnail.editPerImage],
     [text.actions.audit, pricing.ctr.audit],
     [text.actions.auditWithOpinions, pricing.ctr.auditWithPersonas],
-    [text.actions.text, 0],
+    [text.actions.textInImage, pricing.thumbnail.editPerImage],
+    [text.actions.textLayer, 0],
+    [text.actions.compose, 0],
   ];
   return (
     <div className="border-y border-st-line">

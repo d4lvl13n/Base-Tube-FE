@@ -12,7 +12,6 @@ export interface StudioEntryState {
   /** The price that button showed; the quote must match it to start without another click. */
   generationCredits?: number | null;
   conceptCount?: number;
-  quality?: "standard" | "high";
   /** A file added on Create: its free details are asked once on arrival. */
   read?: { scriptAssetId?: string; imageAssetId?: string };
 }

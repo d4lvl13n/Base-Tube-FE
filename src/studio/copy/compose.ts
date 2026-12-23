@@ -20,6 +20,7 @@ export const compose = {
   savedAsTemplate: (name: string) => `Template: ${name}`,
   versions: 'Saved versions',
   version: (index: number) => `Version ${'ABC'[index]}`,
+  fileOf: (title: string, index: number) => `${title}, version ${'ABC'[index]}`,
 
   tools: { layout: 'Layout', image: 'Image', text: 'Text', logo: 'Logo' },
   toolbar: 'Tools',
@@ -31,6 +32,7 @@ export const compose = {
   layouts: { single: 'One image', diagonal: 'Diagonal', split: 'Side by side', inset: 'Inset', triptych: 'Three', grid: 'Four' },
   templates: 'Your templates',
   templatesFailed: 'Your templates couldn’t load.',
+  templateFailed: 'This template couldn’t be opened. Look for it in “Layout”.',
 
   canvas: 'Thumbnail',
   result: 'Your thumbnail',
@@ -121,6 +123,8 @@ export const batch = {
     go: (count: number) => (count === 1 ? 'Continue with this video' : `Continue with ${count} videos`),
     noLink: 'No YouTube link',
     otherChannel: 'Another channel',
+    /** The one already ticked keeps the others out. */
+    alone: 'The video you chose has no YouTube link. Without it, it can’t be created with other videos.',
   },
   remove: (name: string) => `Remove ${name}`,
   unread: 'this video',
@@ -137,8 +141,6 @@ export const batch = {
 
   number: (name: string) => `Thumbnails for ${name}`,
   numberUnit: (count: number) => (count === 1 ? 'thumbnail' : 'thumbnails'),
-  quality: 'Quality',
-  qualities: { standard: 'Standard', high: 'High' },
   createAll: 'Create all',
   create: (count: number) => `Create ${thumbnails(count)}`,
   creating: (count: number) => `Creating ${thumbnails(count)}…`,

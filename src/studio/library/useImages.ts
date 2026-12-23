@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { type InfiniteData, useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
 import api from '../../api/index';
 import { useStudioAccount } from '../../hooks/useStudioAccount';
-import type { LibraryImage } from './images';
+import type { ImageId, LibraryImage } from './images';
 
 const PATH = '/api/v1/users/me/thumbnails';
 const PAGE = 20;
@@ -25,7 +25,7 @@ export function useImages(everything: boolean) {
   const query = useInfiniteQuery({
     queryKey: key,
     queryFn: async ({ pageParam }): Promise<ImagePage> => {
-      const { data } = await api.get(`${PATH}?limit=${pageParam ? limit.current : PAGE}&offset=${pageParam}`);
+      const { data } = await api.get(`${PATH}?compositions=true&limit=${pageParam ? limit.current : PAGE}&offset=${pageParam}`);
       const images: LibraryImage[] = data?.data?.thumbnails ?? [];
       return { images, hasMore: Boolean(data?.data?.pagination?.hasMore) };
     },
@@ -43,9 +43,9 @@ export function useImages(everything: boolean) {
   }, [everything, data, hasNextPage, isFetching, isFetchNextPageError, fetchNextPage]);
 
   // The server signs a new address at every read. The first one is kept while it works: images do not blink.
-  const addresses = useRef(new Map<number, string>());
+  const addresses = useRef(new Map<ImageId, string>());
   const images = useMemo(() => {
-    const seen = new Set<number>();
+    const seen = new Set<ImageId>();
     return (data?.pages ?? []).flatMap((page) => page.images).filter(({ id }) => !seen.has(id) && Boolean(seen.add(id))).map((image) => {
       const kept = addresses.current.get(image.id);
       if (kept) return kept === image.thumbnailUrl ? image : { ...image, thumbnailUrl: kept };
@@ -54,16 +54,16 @@ export function useImages(everything: boolean) {
     });
   }, [data]);
 
-  const renewed = useRef(new Set<number>());
+  const renewed = useRef(new Set<ImageId>());
   /** An address stopped working: ask for a new one, once per image. */
-  const renew = useCallback((id: number) => {
+  const renew = useCallback((id: ImageId) => {
     if (renewed.current.has(id)) return;
     renewed.current.add(id);
     addresses.current.delete(id);
     void refetch({ cancelRefetch: false });
   }, [refetch]);
 
-  const remove = useCallback(async (id: number) => {
+  const remove = useCallback(async (id: ImageId) => {
     await api.delete(`${PATH}/${id}`);
     client.setQueryData<ImagePages>(key, (current) => current && {
       ...current,
@@ -74,8 +74,8 @@ export function useImages(everything: boolean) {
   return { ...query, images, renew, remove };
 }
 
-/** One image by its number, for an address opened before the page that holds it is loaded. */
-export function useImage(id: number | null) {
+/** One image by its id, for an address opened before the page that holds it is loaded. */
+export function useImage(id: ImageId | null) {
   const account = useStudioAccount();
   return useQuery({
     queryKey: ['thumbnail-studio', account, 'gallery-image', id],

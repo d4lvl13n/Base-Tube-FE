@@ -290,7 +290,7 @@ it("sends one atomic request even if Create unmounts before the response", async
 
  it("consumes a link idea ahead of both saved drafts and preserves edits after reload", async () => {
   saveStudioDraft("old-visitor", draft);
-  saveStudioCreateDraft("clerk:entry-owner", { brief: { ...emptyStudioBrief(), videoTitle: "Old account idea", creatorHook: "Old hook" }, count: 3, quality: "standard" });
+  saveStudioCreateDraft("clerk:entry-owner", { brief: { ...emptyStudioBrief(), videoTitle: "Old account idea", creatorHook: "Old hook" }, count: 3 });
   const view = open("/ai-thumbnails/generate?prompt=Floor%20is%20lava&site_ref=hero&video=abcdefghijk");
   expect(screen.getByLabelText(/Video title or idea/)).toHaveValue("Floor is lava");
   expect(screen.getByLabelText("Hook")).toHaveValue("");
@@ -362,15 +362,31 @@ it("respects the selected profile then keeps an explicit language through edits 
   expect(api.createGeneration.mock.calls[0][0].briefInput).toMatchObject({ overrides: { language: "de" }, profile: { id: "channel" } });
 });
 
+it("starts nothing on an incomplete YouTube link, and says why", async () => {
+  open();
+  const title = screen.getByLabelText(/Video title or idea/);
+  fireEvent.change(title, { target: { value: "https://www.youtube.com/watch?v=" } });
+  expect(await screen.findByText(/This YouTube link is incomplete/)).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: /^Create 2 thumbnails/ })).toBeDisabled();
+  fireEvent.change(title, { target: { value: "How to make bread" } });
+  expect(screen.queryByText(/This YouTube link is incomplete/)).toBeNull();
+  expect(await screen.findByRole("button", { name: "Create 2 thumbnails 30 credits" })).toBeEnabled();
+});
+
+it("leads to the free composition in one click, and says it is free", () => {
+  open();
+  expect(screen.getByRole("link", { name: "Compose with your own images Free" })).toHaveAttribute("href", "/ai-thumbnails/projects/compose");
+});
+
 it("retains the selected concept direction across reload and sends it in the first brief", async () => {
   const view = open();
   fireEvent.change(screen.getByLabelText(/Video title or idea/), { target: { value: "Bread" } });
-  fireEvent.click(screen.getByRole("button", { name: "Number and quality" }));
+  fireEvent.click(screen.getByRole("button", { name: "Number of thumbnails and ideas" }));
   expect(await screen.findByRole("radio", { name: "Different ideas" })).toBeChecked();
   fireEvent.click(screen.getByRole("radio", { name: "Same idea, variations" }));
   view.unmount();
   open();
-  fireEvent.click(screen.getByRole("button", { name: "Number and quality" }));
+  fireEvent.click(screen.getByRole("button", { name: "Number of thumbnails and ideas" }));
   expect(await screen.findByRole("radio", { name: "Same idea, variations" })).toBeChecked();
   fireEvent.keyDown(document.activeElement!, { key: "Escape" });
   fireEvent.click(await screen.findByRole("button", { name: "Create 2 thumbnails 30 credits" }));
@@ -390,7 +406,7 @@ it("takes only the downloaded style into an empty brief and protects an existing
   expect(await screen.findByRole("img", { name: "Downloaded thumbnail" })).toBeInTheDocument();
   expect(screen.getByLabelText(/Video title or idea/)).toHaveValue("");
   page.unmount();
-  saveStudioCreateDraft(account, { brief: { ...emptyStudioBrief(), videoTitle: "Keep me" }, count: 2, quality: "high" });
+  saveStudioCreateDraft(account, { brief: { ...emptyStudioBrief(), videoTitle: "Keep me" }, count: 2 });
   open("/ai-thumbnails/generate", state);
   expect(screen.getByLabelText(/Video title or idea/)).toHaveValue("Keep me");
   expect(screen.queryByRole("img", { name: "Downloaded thumbnail" })).toBeNull();
@@ -497,7 +513,7 @@ describe("the default channel style", () => {
   });
 
   it("of another day is used as it is today", async () => {
-    saveStudioCreateDraft(account, { brief: { ...emptyStudioBrief(), profile: { id: "channel", version: 2 } }, count: 2, quality: "high" });
+    saveStudioCreateDraft(account, { brief: { ...emptyStudioBrief(), profile: { id: "channel", version: 2 } }, count: 2 });
     api.profiles.mockResolvedValue({ items: [channel({ isDefault: false })], nextCursor: null });
     open();
     expect(await create()).toMatchObject({ profile: { id: "channel", version: 4 } });

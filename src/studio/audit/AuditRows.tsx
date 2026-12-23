@@ -18,7 +18,7 @@ export interface AuditRowsProps {
   onOpen: () => void;
 }
 
-/** Past audits, newest first: the picture says which one it is. */
+/** Past audits, newest first: the picture and the title of the video say which one it is. */
 export function AuditRows({ audits, addressOf, opened, onOpen }: AuditRowsProps) {
   return (
     <ul aria-label={audit.history.list} className="-mx-3">
@@ -31,7 +31,7 @@ export function AuditRows({ audits, addressOf, opened, onOpen }: AuditRowsProps)
                 current={opened === String(row.item.id)}
                 className="gap-4 py-2"
                 leading={row.item.thumbnailUrl ? <Thumb src={row.item.thumbnailUrl} alt="" className={slot} /> : <Slot><Image aria-hidden="true" className="size-5" /></Slot>}
-                title={<Name name={row.category || audit.history.thumbnail} date={row.date} />}
+                title={<Name name={row.item.title || row.category || audit.history.thumbnail} date={row.date} />}
                 trailing={<Score value={row.item.overallScore} />}
               />
             : <LinkRow
