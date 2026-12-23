@@ -150,7 +150,7 @@ export const usePassDiscover = (params: DiscoverPassesParams = {}, options: { en
   const { enabled = true } = options;
   
   return useInfiniteQuery<DiscoverPassesResponse, Error>({
-    queryKey: ['passes-discover', otherParams],
+    queryKey: ['passes-discover', otherParams, limit],
     queryFn: ({ pageParam = 0 }) => {
       return passApi.discoverPasses({
         ...otherParams,

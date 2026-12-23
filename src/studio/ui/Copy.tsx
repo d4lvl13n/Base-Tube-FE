@@ -6,7 +6,7 @@ import { Field, Input } from './Field';
 import { IconButton } from './IconButton';
 
 /** Copies a text and says so on the button. `failed` when the browser refuses. */
-export function useCopy(text: string) {
+export function useCopy(text: string, onCopied?: () => void) {
   const [state, setState] = useState<'idle' | 'copied' | 'failed'>('idle');
   const timer = useRef<number>();
   useEffect(() => () => window.clearTimeout(timer.current), []);
@@ -15,6 +15,7 @@ export function useCopy(text: string) {
     try {
       await navigator.clipboard.writeText(text);
       setState('copied');
+      onCopied?.();
       timer.current = window.setTimeout(() => setState('idle'), 2000);
     } catch {
       setState('failed');
@@ -30,12 +31,14 @@ export interface CopyFieldProps {
   mono?: boolean;
   hideLabel?: boolean;
   info?: React.ReactNode;
+  /** The copy worked. */
+  onCopied?: () => void;
   className?: string;
 }
 
 /** A text to take elsewhere: a link, a key. If the browser refuses to copy, the text is selected. */
-export function CopyField({ label, value, mono = false, hideLabel, info, className }: CopyFieldProps) {
-  const { state, copy } = useCopy(value);
+export function CopyField({ label, value, mono = false, hideLabel, info, onCopied, className }: CopyFieldProps) {
+  const { state, copy } = useCopy(value, onCopied);
   const field = useRef<HTMLInputElement>(null);
   useEffect(() => { if (state === 'failed') field.current?.select(); }, [state]);
   return (

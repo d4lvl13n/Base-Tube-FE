@@ -1,11 +1,13 @@
 # Base.Tube design system
 
-How every screen of the Studio (`/ai-thumbnails/*`), of the Creator Hub (`/creator-hub/*`) and of
-a person's profile (`/profile/*`) looks, reads and behaves. The rest of base.tube (home, watch
-pages, landing page) is not covered yet.
+How every screen of the Studio (`/ai-thumbnails/*`), of the Creator Hub (`/creator-hub/*`), of a
+person's profile (`/profile/*`) and of the public site (home, Discover, videos, channels, search,
+subscriptions, leaderboard, sign-in) looks, reads and behaves. The pass pages (`/p/*`,
+`/watch/*`, `/content-passes`), the help and legal pages and the landing pages are not covered yet.
 
-The Creator Hub lives in `src/studio/hub`, the profile in `src/studio/profile`. When another page of base.tube moves to this design,
-move it whole and delete the old one: never restyle half a page.
+The Creator Hub lives in `src/studio/hub`, the profile in `src/studio/profile`, the public site in
+`src/studio/site`. When another page of base.tube moves to this design, move it whole and delete the
+old one: never restyle half a page.
 
 A creator opens the Studio between two edits, on a laptop or a phone, to get a thumbnail
 they are proud of. The room is dark and neutral so that the thumbnail is the only thing
@@ -15,6 +17,9 @@ The Creator Hub is where the same creator runs a channel: what happened, what to
 same room, with figures and lists in place of images.
 
 The profile is for everyone: who I am, what I bought, what I watched, what I earned.
+
+The public site is for watching. The same dark, but the pictures of the videos fill the window:
+see "The public site" below.
 
 `npm run lint:studio` checks what a script can check. CI runs it as a test.
 
@@ -78,14 +83,14 @@ In the Creator Hub and the profile:
 - A control sits next to what it changes.
 - The main content is above the fold at 1440×800. Check 768 and 375 wide too: nothing scrolls sideways.
 - One dominant element per view. On most of our screens it is an image.
-- `Page` sets the width. Inside it, text uses the width it has: no extra `max-w`.
+- In the Studio, the Creator Hub and the profile, `Page` sets the width. Inside it, text uses the width it has: no extra `max-w`.
 - Siblings have the same size and line up exactly.
 - Nothing moves: space is reserved for loading, hover and selection. Weight never changes on selection.
 
 ## Behavior
 
 - A whole row or card is clickable, and shows it before hover (a chevron, an image frame).
-- Summary first. A long list stops after a screenful with "Show more".
+- Summary first. A long list stops after a screenful with "Show more". Only a wall of pictures on the public site goes on by itself.
 - One skeleton, shaped like the final layout. Never two in a row, never an empty state while loading.
 - One filled button per view: `primary` (orange) when it makes or buys something, `solid` when it does not. Everything else is `secondary` or `ghost`.
 - Never a dialog over a dialog. Use a step inside the dialog, or an inline panel.
@@ -93,6 +98,37 @@ In the Creator Hub and the profile:
 - `Escape` closes the top layer only. Focus returns to what opened it.
 - Work that costs credits keeps the rules of `docs/THUMBNAIL_STUDIO_FRONTEND.md` §8: one click on a button that shows its price.
 - Motion: 150–250 ms, `ease-st-out`, `transform` and `opacity` only. Nothing opened by a key moves. Only a new thumbnail makes an entrance.
+
+## The public site
+
+It must not look like YouTube, nor like any other video site: no side menu, no grid of small cards
+under a header, no row of round category buttons. Each page keeps one idea of its own.
+
+| Page | Its idea |
+| --- | --- |
+| Home | one video fills the window; the others are a mosaic that rises over it |
+| Video | the player fills the window; the others rise over it; the actions sit on the wheel |
+| Discover, channels, subscriptions | a wall of pictures from edge to edge, large and small |
+| One channel | its picture fills the top; its videos rise over it |
+| Search | the words are the title of the page, corrected in place |
+| Leaderboard | a podium, then the others |
+| Sign-in, sign-up | the form, beside the video the person was about to watch |
+| Welcome | one question: the window cut in two |
+
+- The menu floats at the top (`Dock`); a phone has its bars (`PhoneBars`). Places where people make
+  something keep the side menu.
+- What changes a page (tabs, order, filters) floats at the bottom: `Tabs floating`, `FloatingBar`,
+  `floatingItem`. It stands aside for the video that goes on in the corner (`useBarPlace`).
+- A page that opens on a picture: a stage that stays in place, and a `RisingSheet` over it (`useRise`, `StageDim`).
+- A wall: `VideoWall`, `PassWall`, `ChannelWall`. Lines are always whole. A tile without a picture is
+  never a large one. `WallEnd` brings the next ones; after a failure it waits for a press.
+- Words over a picture stand on `st-shade` (`st-shade-tile` on a small one), never on a colored band.
+- `text-stage` (36 to 64) is for the one title of a stage.
+- A count of zero is not written: nobody needs "0 views".
+- A channel or a person without a picture shows the first letter of the name (`Avatar`), never a grey figure.
+- The wheel of the video page is orange although it buys nothing: it is the sign of Base.Tube.
+- Signing in brings the person back to the page they were on (`join/returnTo.ts`).
+- Loading a video's details is not a view. Playing it is.
 
 ## Charts
 
@@ -115,7 +151,7 @@ Import from `src/studio/ui`. If one is missing, add it there; never style around
 | Priced action | `StudioPaidAction` inside `StudioCreditsScope` |
 | Field | `Field` around `Input`, `Textarea`, `Select`; `SearchInput`; `ImageField` for an upload |
 | Choice | `Segmented` (2–5 short options), `Select` (more), `Switch` (applies at once), `Checkbox` |
-| Views | `Tabs` + `TabPanel` (one page), `LinkTabs` (pages of a section) |
+| Views | `Tabs` + `TabPanel` (one page; `floating` on the public site), `LinkTabs` (pages of a section) |
 | Before what cannot be undone | `ConfirmDialog` |
 | A link or a key to take | `CopyField` |
 | Layers | `Dialog` (a decision), `Sheet` (details beside the page), `Popover`, `Menu`, `Tooltip`, `InfoTip` |
@@ -124,11 +160,12 @@ Import from `src/studio/ui`. If one is missing, add it there; never style around
 | Figures | `Figure`, `LineChart` (over time), `BarList` (side by side) |
 | Images | `Thumb`, `MakingTile`, `Avatar` |
 | A page about the chosen channel | `ChannelPage` (in `src/studio/hub`) |
-| Signed out | `SignInGate` |
+| A video, a pass, a channel on the public site | `VideoCard`, `PassTile`, `VideoWall`, `ChannelWall` (in `src/studio/site`) |
+| Signed out | `SignInGate`; `ProtectedRoute` for a page that needs an account |
 
 Colors are `st-*` classes; their values are written once, in `src/studio/tokens.css`.
 Text sizes: `text-ui-xs` 12, `text-ui-sm` 13, `text-ui` 14 (default), `text-title` 16,
-`text-heading` 20, `text-display` 26, `text-hero` 36. Monospace is for literal machine text only.
+`text-heading` 20, `text-display` 26, `text-hero` 36, `text-stage` 36 to 64 (public site only). Monospace is for literal machine text only.
 
 Depth, back to front: `st-shell` (window) → `st-surface` (page) → `st-raised` (panel) →
 `st-overlay` (dialog, menu). `st-well` is the hole an image sits in.

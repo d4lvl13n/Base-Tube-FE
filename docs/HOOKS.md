@@ -48,81 +48,14 @@ export const useSearch = (
 const { data, isLoading, error } = useSearch('blockchain videos', 1, 12, 'relevance');
 ```
 
-### 2. Video Hooks (`useVideoFetch.ts`, `useVideoProgress.ts`)
+### 2. Videos and channels (`src/queries/publicContent.ts`, `useChannels.ts`, `useChannelOverview.ts`)
 
-#### `useVideoFetch`
-Fetch individual video details.
-
-```typescript
-export const useVideoFetch = (id: string) => {
-  const [video, setVideo] = useState<Video | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<Error | null>(null);
-
-  useEffect(() => {
-    // Fetch video logic
-  }, [id]);
-
-  return { video, loading, error };
-};
-```
-
-#### `useVideoProgress`
-Track video processing progress with real-time polling.
-
-```typescript
-export const useVideoProgress = (videoId: number | string) => {
-  const { data, isLoading } = useQuery({
-    queryKey: ['videoProgress', videoId],
-    queryFn: () => getVideoProgress(Number(videoId)),
-    refetchInterval: (query) => {
-      const status = query.state.data?.data?.status;
-      return status === 'processing' ? 2000 : false; // Poll every 2s when processing
-    },
-    enabled: Boolean(videoId),
-  });
-
-  return {
-    progress: data?.data || defaultProgress,
-    isProcessing: data?.data?.status === 'processing',
-    isLoading,
-  };
-};
-```
-
-### 3. Channel Hooks (`useChannelData.ts`, `useChannels.ts`)
-
-#### `useChannelData`
-Fetch channel information with subscription management.
-
-```typescript
-export const useChannelData = (identifier?: number | string | null) => {
-  const queryClient = useQueryClient();
-  
-  const query = useQuery<Channel>({
-    queryKey: ['channel', identifier],
-    queryFn: async () => {
-      if (typeof identifier === 'string') {
-        return getChannelByHandle(identifier);
-      }
-      return getChannelById(identifier as number);
-    },
-    enabled: identifier !== null && identifier !== undefined,
-  });
-
-  const updateSubscriptionStatus = (newStatus: boolean) => {
-    queryClient.setQueryData(['channel', identifier], (oldData: Channel) => ({
-      ...oldData,
-      isSubscribed: newStatus,
-      subscribers_count: newStatus 
-        ? (oldData.subscribers_count || 0) + 1 
-        : (oldData.subscribers_count || 1) - 1,
-    }));
-  };
-
-  return { channel: query.data, updateSubscriptionStatus, ...query };
-};
-```
+| Need | Use |
+| --- | --- |
+| One channel | `useQuery(channelQueryOptions(idOrHandle))` |
+| One channel and its videos, page by page | `useChannelOverview(idOrHandle, limit, sort)` |
+| Every channel, page by page | `useChannels({ sort, limit })` |
+| The channels a person follows | `useSubscribedChannels()` |
 
 ## 🔐 Authentication Hooks
 
@@ -371,36 +304,9 @@ export const useAnalyticsContext = () => {
 };
 ```
 
-### 2. User Points (`useUserPoints.ts`)
+### 2. Points (`useGrowth.ts`)
 
-#### `useUserPoints`
-Track user points and ranking with real-time updates.
-
-```typescript
-export const useUserPoints = () => {
-  const { user: clerkUser } = useUser();
-  const { user: web3User, isAuthenticated } = useAuth();
-  
-  const userId = isAuthenticated ? web3User?.id : clerkUser?.id;
-
-  return useQuery<UserPointsData>({
-    queryKey: ['userPoints', userId],
-    queryFn: () => fetchUserPoints(userId!),
-    enabled: !!userId,
-    refetchInterval: 60000, // Refresh every minute
-    select: (data) => ({
-      ...data,
-      progressToNextRank: data.rank.nextRankPoints 
-        ? Math.min(
-            ((data.totalPoints - data.rank.minPoints) /
-            (data.rank.nextRankPoints - data.rank.minPoints)) * 100,
-            100
-          )
-        : 100,
-    }),
-  });
-};
-```
+`useGrowthMe`, `useGrowthMissions`, `useGrowthLeaderboard({ limit })`: the points of a person, how to earn more, and who has the most.
 
 ## 🛠️ Utility Hooks
 
@@ -441,68 +347,6 @@ const [preferences, setPreferences] = useLocalStorage('userPrefs', {
   notifications: true,
   autoplay: false
 });
-```
-
-### 2. Window Size (`useWindowSize.ts`)
-
-#### `useWindowSize`
-Responsive design hook for window dimensions.
-
-```typescript
-export const useWindowSize = () => {
-  const [windowSize, setWindowSize] = useState({
-    width: undefined,
-    height: undefined,
-  });
-
-  useEffect(() => {
-    const handleResize = () => {
-      setWindowSize({
-        width: window.innerWidth,
-        height: window.innerHeight,
-      });
-    };
-
-    window.addEventListener('resize', handleResize);
-    handleResize(); // Set initial size
-    
-    return () => window.removeEventListener('resize', handleResize);
-  }, []);
-
-  return windowSize;
-};
-```
-
-### 3. Generic Data Fetching (`useFetchData.ts`)
-
-#### `useFetchData`
-Generic hook for any API call with consistent error handling.
-
-```typescript
-function useFetchData<T>({ apiCall }: { apiCall: () => Promise<T> }) {
-  const [data, setData] = useState<T | null>(null);
-  const [loading, setLoading] = useState<boolean>(true);
-  const [error, setError] = useState<string | null>(null);
-
-  const fetchData = async () => {
-    setLoading(true);
-    try {
-      const result = await apiCall();
-      setData(result);
-      setError(null);
-    } catch (err: any) {
-      setError('An error occurred while fetching data.');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    fetchData();
-  }, []);
-
-  return { data, loading, error, refetch: fetchData };
-}
 ```
 
 ## 🎯 Best Practices

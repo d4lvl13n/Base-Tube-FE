@@ -10,8 +10,7 @@ import {
   Shield
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import Header from '../../components/common/Header';
-import Sidebar from '../../components/common/Sidebar';
+import PlainHeader from '../../components/common/PlainHeader';
 
 const Section: React.FC<{ title: string; children: React.ReactNode }> = ({ title, children }) => (
   <div className="mb-8">
@@ -57,9 +56,8 @@ const FAQItem: React.FC<{ question: string; answer: string }> = ({ question, ans
 const MomentNFTsPage: React.FC = () => {
   return (
     <div className="min-h-screen bg-[#09090B]">
-      <Header />
+      <PlainHeader />
       <div className="flex">
-        <Sidebar />
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}

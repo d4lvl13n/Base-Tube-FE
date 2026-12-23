@@ -2,7 +2,8 @@ import React, { useEffect, useRef } from 'react';
 import type { Pass, PassVideo } from '../../../../types/pass';
 import { hubCreatePass } from '../../../copy/hubCreatePass';
 import { ButtonLink, CopyField, PageHeader, Thumb } from '../../../ui';
-import { passImage, publicPassPath, publicPassUrl } from '../passHelpers';
+import { passImage, publicPassPath } from '../../../pass';
+import { publicPassUrl } from '../passHelpers';
 
 const words = hubCreatePass.published;
 

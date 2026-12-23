@@ -69,7 +69,7 @@ export const queryKeys = {
 
     // NOTE: channel analytics do NOT live here. They are a separate namespace
     // (queryKeys.analytics.channel) so that invalidating analytics does not
-    // also drop the channel detail record that useChannelData keeps on
+    // also drop the channel's own record that queries/publicContent keeps on
     // ['channel', id]. There used to be a channel.analytics() factory emitting
     // ['channel', 'analytics', id, period], which matched nothing.
   },

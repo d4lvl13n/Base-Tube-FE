@@ -80,39 +80,29 @@ base-tube-mockup/
 │   │   ├── useOnchainPass.ts  # On-chain access, claiming
 │   │   ├── usePlayToken.ts    # Secure video playback URLs with storage tier routing
 │   │   ├── useCTREngine.ts    # CTR thumbnail audit/generation
-│   │   ├── usePublicThumbnailGenerator.ts  # Public thumbnail tool
 │   │   ├── useAnalyticsData.ts # Creator analytics
 │   │   ├── useComments.ts     # Comments management
 │   │   ├── useChannels.ts     # Channel list
-│   │   ├── useChannelData.ts  # Single channel data
 │   │   ├── useChannelSubscription.ts # Subscribe/unsubscribe
 │   │   ├── useDiscoveryFeed.ts # Discovery feed
-│   │   ├── useTrendingVideos.ts # Trending videos
-│   │   ├── useVideoFetch.ts   # Video data fetching
 │   │   ├── useVideoProcessing.ts # Upload processing status
-│   │   ├── useVideoProgress.ts # Playback progress
 │   │   ├── useViewTracking.ts # View count tracking
 │   │   ├── useLikes.ts        # Like/dislike
 │   │   ├── useSearch.ts       # Search functionality
-│   │   ├── useLeaderboard.ts  # Leaderboard data
-│   │   ├── useUserPoints.ts   # User points
+│   │   ├── useGrowth.ts       # Points, missions, leaderboard
 │   │   ├── useWallet.ts       # Wallet state
 │   │   ├── useLinkWallet.ts   # Wallet linking
 │   │   ├── useProfileData.ts  # Profile, watch history, invite link
 │   │   ├── usePendingPurchases.ts # Passes paid by card, to claim
 │   │   ├── useYouTubeAuth.ts  # YouTube OAuth
-│   │   ├── useChannelAI.ts    # AI channel features
 │   │   ├── useAIthumbnail.ts  # AI thumbnail generation
-│   │   ├── useGeneratedName.ts # Random name generation
 │   │   ├── useLocalStorage.ts # localStorage wrapper
-│   │   ├── useWindowSize.ts   # Window dimensions
 │   │   ├── usePreventScroll.ts # Scroll lock for modals
 │   │   └── useErrorHandling.ts # Centralized error handling
 │   │
 │   ├── contexts/              # React Context providers
 │   │   ├── AuthContext.tsx    # Web3 auth state (wraps useWeb3Auth)
 │   │   ├── ConfigContext.tsx  # App config from API (cached 1hr)
-│   │   ├── VideoContext.tsx   # Video player state (comments panel)
 │   │   ├── ChannelSelectionContext.tsx # Creator hub channel selection
 │   │   ├── DescriptionDockContext.tsx  # Video description dock
 │   │   ├── PlaybackContext.tsx # Global playback state
@@ -176,22 +166,7 @@ base-tube-mockup/
 │   │   │   └── ModalScreen/   # Full-screen modal
 │   │   │
 │   │   └── pages/             # Page components (route targets)
-│   │       ├── HomePage.tsx   # / route
-│   │       ├── SingleVideo.tsx # /video/:id
-│   │       ├── ChannelDetailPage.tsx # /channel/:identifier
-│   │       ├── ChannelPage/   # /channel
-│   │       ├── DiscoveryPage/ # /discover
-│   │       ├── SearchPage/    # /search
-│   │       ├── SignInPage.tsx # /sign-in
-│   │       ├── SignUpPage.tsx # /sign-up
-│   │       ├── SignInWeb3/    # /sign-in-web3
-│   │       ├── OnboardingModal.tsx # /onboarding
-│   │       ├── OnboardingWeb3.tsx # /onboarding/web3
-│   │       ├── ProtectedRoute.tsx # Auth wrapper component
-│   │       ├── EmbedVideo.tsx # /embed/:videoId
-│   │       ├── NFTMarketplace.tsx # /nft-marketplace
-│   │       ├── SubscribedChannelPage/ # /subscribed
-│   │       ├── Leaderboard/   # /leaderboard
+│   │       ├── ProtectedRoute.tsx # Pages that need an account: sends to /sign-in, then back
 │   │       │
 │   │       ├── CTREngine/     # AI Thumbnails (/ai-thumbnails/*)
 │   │       │   ├── index.tsx  # Route exports
@@ -216,6 +191,18 @@ base-tube-mockup/
 │   │   ├── copy/              # Every word on screen, one file per area
 │   │   ├── tokens.css         # Colors and sizes
 │   │   ├── shell/             # Frame of the AI thumbnail Studio
+│   │   ├── player/            # The one video player, the video in the corner, /embed/:videoId
+│   │   ├── site/              # The public site
+│   │   │   ├── SiteFrame.tsx  # Floating menu (Dock), phone bars
+│   │   │   ├── home/          # /
+│   │   │   ├── watch/         # /video/:id
+│   │   │   ├── discover/      # /discover
+│   │   │   ├── channels/      # /channel, /channel/:identifier
+│   │   │   ├── search/        # /search
+│   │   │   ├── subscriptions/ # /subscribed
+│   │   │   ├── leaderboard/   # /leaderboard
+│   │   │   ├── join/          # /sign-in, /sign-up, /onboarding, /onboarding/web3
+│   │   │   └── wall/          # Walls of pictures
 │   │   ├── profile/           # A person's own pages
 │   │   │   ├── ProfileFrame.tsx # Menu, account
 │   │   │   ├── account/       # /profile
@@ -226,6 +213,7 @@ base-tube-mockup/
 │   │   │   ├── invite/        # /profile/invite
 │   │   │   └── SecurityPage.tsx # /profile/settings (Clerk: email, password, devices)
 │   │   └── hub/               # Creator Hub
+│   │       ├── entry.ts       # All a public page may import from the Hub (its addresses, "passes are open")
 │   │       ├── HubFrame.tsx   # Menu, channel switcher, account
 │   │       ├── dashboard/     # /creator-hub
 │   │       ├── videos/        # /creator-hub/videos
@@ -535,13 +523,18 @@ base-tube-mockup/
 | Route | Component | Auth Required |
 |-------|-----------|---------------|
 | `/` | HomePage | No |
-| `/discover` | DiscoveryPage | No |
-| `/video/:id` | SingleVideo | No |
-| `/channel/:identifier` | ChannelDetailPage | No |
+| `/discover` | DiscoverPage | No |
+| `/video/:id` | WatchPage | No |
+| `/channel` | ChannelsPage | No |
+| `/channel/:identifier` | ChannelPage | No |
+| `/leaderboard` | LeaderboardPage | No |
+| `/subscribed` | SubscriptionsPage | **Yes** |
 | `/search` | SearchPage | No |
 | `/sign-in` | SignInPage | No |
 | `/sign-up` | SignUpPage | No |
-| `/sign-in-web3` | SignInWeb3 | No |
+| `/sign-in-web3` | goes to `/sign-in` | No |
+| `/onboarding` | WelcomePage | **Yes** |
+| `/onboarding/web3` | UsernamePage | **Yes** |
 | `/ai-thumbnails` | ThumbnailLanding | No |
 | `/ai-thumbnails/audit` | CTRAuditPage | No |
 | `/ai-thumbnails/generate` | CTRGeneratePage | **Yes** (for generation) |
@@ -554,7 +547,7 @@ base-tube-mockup/
 | `/pay/success` | CheckoutSuccessPage | No |
 | `/watch/:passId` | WatchPassPage | **Yes** |
 | `/monitoring` | SystemHealth | **Yes** |
-| `/embed/:videoId` | EmbedVideo | No |
+| `/embed/:videoId` | EmbedPage | No |
 
 ---
 

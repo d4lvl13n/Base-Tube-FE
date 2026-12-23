@@ -36,7 +36,6 @@ export const hubVideos = {
     menu: (title: string) => `More for ${title}`,
     views: hub.latest.views,
     likes: (value: number) => `${count(value)} ${value === 1 ? 'like' : 'likes'}`,
-    length: (value: string) => `Length ${value}`,
     draft: 'Draft',
     processing: hub.latest.processing,
     failed: hub.latest.failedVideo,

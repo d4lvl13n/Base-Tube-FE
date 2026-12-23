@@ -1,227 +1,77 @@
-import { useCallback, useMemo } from 'react';
-import { useUser } from '@clerk/clerk-react';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMemo } from 'react';
+import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import * as commentsApi from '../api/comment';
-import type { Comment, CommentsResponse, ApiResponse } from '../types/comment';
-import { useAuth } from '../contexts/AuthContext';
-import { AuthMethod } from '../types/auth';
+import type { Comment } from '../types/comment';
 
-// Add this helper function at the top of the file, before useComments
-const findCommentById = (comments: Comment[], id: number): Comment | null => {
-  for (const comment of comments) {
-    if (comment.id === id) return comment;
-    if (comment.replies) {
-      const found = findCommentById(comment.replies, id);
-      if (found) return found;
-    }
-  }
-  return null;
-};
+const PAGE = 30;
+export type CommentOrder = 'latest' | 'top';
 
-interface UseCommentsProps {
-  videoId: string;
-  initialLimit?: number;
-  sortBy?: 'latest' | 'top';
+export interface CommentReply {
+  comment: Comment;
+  /** Who it answers, when that is not the first comment of the thread. */
+  to?: string;
+}
+/** A comment and everything answered under it, the oldest answer first. */
+export interface CommentThread {
+  comment: Comment;
+  replies: CommentReply[];
 }
 
-export const useComments = ({ videoId, initialLimit = 30, sortBy = 'latest' }: UseCommentsProps) => {
-  const { user: clerkUser } = useUser();
-  const { user: web3User, isAuthenticated: isWeb3Auth } = useAuth();
-  const authMethod = localStorage.getItem('auth_method');
-  
-  // Use the correct user based on auth method
-  const user = authMethod === AuthMethod.WEB3 ? web3User : clerkUser;
-  const isAuthenticated = authMethod === AuthMethod.WEB3 ? isWeb3Auth : !!clerkUser;
+/**
+ * The server sends comments and answers in one flat list, page by page. An answer can arrive before
+ * the comment it belongs to: it waits, and stands alone only once everything is read (`complete`)
+ * and its comment is not there: it was deleted.
+ */
+export function threadsOf(list: readonly Comment[], complete: boolean): CommentThread[] {
+  const byId = new Map(list.map((comment) => [comment.id, comment]));
+  const threads = new Map<number, CommentThread>();
+  const firstOf = (comment: Comment): Comment | null => {
+    let at = comment;
+    for (let steps = 0; at.parent_id && steps < list.length; steps += 1) {
+      const parent = byId.get(at.parent_id);
+      if (!parent) return complete ? at : null;
+      at = parent;
+    }
+    return at;
+  };
+  const answers: Array<[Comment, Comment]> = [];
+  byId.forEach((comment) => {
+    const first = firstOf(comment);
+    if (!first) return;
+    if (first === comment) threads.set(comment.id, { comment, replies: [] });
+    else answers.push([first, comment]);
+  });
+  for (const [first, comment] of answers) {
+    const parent = comment.parent_id === first.id ? undefined : byId.get(comment.parent_id!);
+    threads.get(first.id)?.replies.push({ comment, to: parent?.commenter?.username });
+  }
+  threads.forEach(({ replies }) => replies.sort((a, b) => new Date(a.comment.createdAt).getTime() - new Date(b.comment.createdAt).getTime()));
+  return Array.from(threads.values());
+}
 
-  const queryClient = useQueryClient();
-  
-  // Use React Query for caching and state management
-  const queryKey = useMemo(() => ['comments', videoId, sortBy], [videoId, sortBy]);
-
-  const {
-    data,
-    isLoading,
-    error
-  } = useQuery<CommentsResponse>({
-    queryKey,
-    queryFn: async () => {
-      const response = await commentsApi.getVideoComments(videoId, 1, initialLimit, sortBy);
-      return {
-        ...response,
-        comments: structureComments(response.comments)
-      };
-    },
-    staleTime: 1000 * 60, // Cache for 1 minute
+/** The comments of a video, and what a person can do with them. The server decides who may. */
+export function useComments(videoId: string, order: CommentOrder = 'latest') {
+  const client = useQueryClient();
+  const query = useInfiniteQuery({
+    queryKey: ['comments', videoId, order],
+    queryFn: ({ pageParam }) => commentsApi.getVideoComments(videoId, pageParam, PAGE, order),
+    initialPageParam: 1,
+    getNextPageParam: ({ currentPage, totalPages }) => (currentPage < totalPages ? currentPage + 1 : undefined),
+    enabled: Boolean(videoId),
+    staleTime: 60_000,
     refetchOnWindowFocus: false,
-    enabled: !!videoId // Only fetch when videoId is available
   });
+  const { data, hasNextPage } = query;
+  const threads = useMemo(() => threadsOf(data?.pages.flatMap((page) => page.comments ?? []) ?? [], !hasNextPage), [data, hasNextPage]);
 
-  // Update permission checks
-  const canModifyComment = useCallback((comment: Comment) => {
-    if (!user) return false;
-    const userId = authMethod === AuthMethod.WEB3 
-      ? user.id 
-      : clerkUser?.id;
-    return userId === comment.commenter?.id;
-  }, [user, authMethod, clerkUser]);
+  // Both orders change.
+  const onSuccess = () => client.invalidateQueries({ queryKey: ['comments', videoId] });
+  const add = useMutation({ mutationFn: ({ content, parentId }: { content: string; parentId?: number }) => commentsApi.addComment(Number(videoId), content, parentId), onSuccess });
+  const edit = useMutation({ mutationFn: ({ id, content }: { id: number; content: string }) => commentsApi.editComment(id, content), onSuccess });
+  const remove = useMutation({ mutationFn: (id: number) => commentsApi.deleteComment(id), onSuccess });
+  const pin = useMutation({ mutationFn: async ({ id, pinned }: { id: number; pinned: boolean }) => { await (pinned ? commentsApi.pinComment(id) : commentsApi.unpinComment(id)); }, onSuccess });
 
-  const canPinComment = useCallback((comment: Comment) => 
-    user?.id === comment.video_id.toString(), [user]);
+  return { ...query, threads, total: data?.pages[0]?.totalComments ?? 0, add, edit, remove, pin };
+}
 
-  // Mutations
-  const addCommentMutation = useMutation<ApiResponse<Comment>, Error, { content: string; parentId?: number }>({
-    mutationFn: async ({ content, parentId }) => {
-      if (!isAuthenticated) {
-        throw new Error('Must be logged in to comment');
-      }
-
-      try {
-        const response = await commentsApi.addComment(
-          Number(videoId), 
-          content, 
-          parentId
-        );
-        return response;
-      } catch (error) {
-        // Let the interceptor handle 401s
-        throw error;
-      }
-    },
-    onError: (error) => {
-      // Handle other errors as needed
-      console.error('Failed to add comment:', error);
-    },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey })
-  });
-
-  const editCommentMutation = useMutation({
-    mutationFn: ({ commentId, content }: { commentId: number; content: string }) => 
-      commentsApi.editComment(commentId, content),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey })
-  });
-
-  const deleteCommentMutation = useMutation({
-    mutationFn: (commentId: number) => commentsApi.deleteComment(commentId),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey })
-  });
-
-  const pinCommentMutation = useMutation({
-    mutationFn: (commentId: number) => commentsApi.pinComment(commentId),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey })
-  });
-
-  const unpinCommentMutation = useMutation({
-    mutationFn: (commentId: number) => commentsApi.unpinComment(commentId),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey })
-  });
-
-  // Action handlers
-  const addComment = (content: string, parentId?: number): Promise<ApiResponse<Comment>> => 
-    addCommentMutation.mutateAsync({ content, parentId });
-
-  const editComment = async (commentId: number, content: string) => {
-    const comment = findCommentById(data?.comments || [], commentId);
-    if (!comment || !canModifyComment(comment)) {
-      throw new Error('Permission denied');
-    }
-    return editCommentMutation.mutateAsync({ commentId, content });
-  };
-
-  const deleteComment = async (commentId: number) => {
-    const comment = findCommentById(data?.comments || [], commentId);
-    if (!comment || !canModifyComment(comment)) {
-      throw new Error('Permission denied');
-    }
-    return deleteCommentMutation.mutateAsync(commentId);
-  };
-
-  const pinComment = async (commentId: number) => {
-    const comment = findCommentById(data?.comments || [], commentId);
-    if (!comment || !canPinComment(comment)) {
-      throw new Error('Permission denied');
-    }
-    return pinCommentMutation.mutateAsync(commentId);
-  };
-
-  const unpinComment = async (commentId: number) => {
-    const comment = findCommentById(data?.comments || [], commentId);
-    if (!comment || !canPinComment(comment)) {
-      throw new Error('Permission denied');
-    }
-    return unpinCommentMutation.mutateAsync(commentId);
-  };
-
-  // Load more handler
-  const loadMore = useCallback(async () => {
-    if (data?.currentPage && data.currentPage < (data?.totalPages || 0)) {
-      const nextPage = data.currentPage + 1;
-      const newComments = await commentsApi.getVideoComments(
-        videoId, 
-        nextPage, 
-        initialLimit, 
-        sortBy
-      );
-      queryClient.setQueryData<CommentsResponse>(queryKey, old => ({
-        ...old!,
-        comments: [...(old?.comments || []), ...newComments.comments],
-        currentPage: nextPage
-      }));
-    }
-  }, [
-    data?.currentPage, 
-    data?.totalPages, 
-    videoId, 
-    initialLimit, 
-    sortBy,
-    queryClient,
-    queryKey
-  ]);
-
-  return {
-    comments: data?.comments || [],
-    loading: isLoading,
-    error,
-    hasMore: data ? data.currentPage < data.totalPages : false,
-    totalComments: data?.totalComments || 0,
-    loadMore,
-    addComment,
-    editComment,
-    deleteComment,
-    pinComment,
-    unpinComment,
-    canModifyComment,
-    canPinComment,
-    isDeletingComment: deleteCommentMutation.isPending,
-    isEditingComment: editCommentMutation.isPending,
-    isAddingComment: addCommentMutation.isPending,
-    isUnpinningComment: unpinCommentMutation.isPending,
-    sortBy
-  };
-};
-
-// Helper function to structure comments with proper nesting
-const structureComments = (comments: Comment[]): Comment[] => {
-  const commentMap = new Map<number, Comment>();
-  const rootComments: Comment[] = [];
-
-  // First pass: create a map of all comments
-  comments.forEach(comment => {
-    commentMap.set(comment.id, { ...comment, replies: [] });
-  });
-
-  // Second pass: build the tree structure
-  comments.forEach(comment => {
-    const structuredComment = commentMap.get(comment.id)!;
-    if (comment.parent_id) {
-      const parent = commentMap.get(comment.parent_id);
-      if (parent) {
-        parent.replies = parent.replies || [];
-        parent.replies.push(structuredComment);
-      }
-    } else {
-      rootComments.push(structuredComment);
-    }
-  });
-
-  return rootComments;
-};
+export type Comments = ReturnType<typeof useComments>;

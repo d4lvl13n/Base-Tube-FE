@@ -3,6 +3,7 @@ import type { Video } from '../../../types/video';
 import { hub } from '../../copy/hub';
 import { timeAgo } from '../../time';
 import { Badge, ButtonLink, LinkRow, LoadError, Panel, Skeleton, Thumb } from '../../ui';
+import { coverOf } from '../../video';
 import type { useLatestVideos } from './useLatestVideos';
 
 const words = hub.latest;
@@ -14,8 +15,6 @@ function VideoState({ video }: { video: Video }) {
   if (video.status === 'pending' || video.status === 'processing') return <Badge>{words.processing}</Badge>;
   return video.is_public ? null : <Badge>{words.private}</Badge>;
 }
-
-const cover = ({ thumbnail_url: url, thumbnail_urls: sizes }: Video) => url || sizes?.medium || sizes?.large || sizes?.small || sizes?.original;
 
 /** The newest videos: a row opens the video in the Videos page. */
 export function LatestVideos({ latest }: { latest: ReturnType<typeof useLatestVideos> }) {
@@ -39,7 +38,7 @@ export function LatestVideos({ latest }: { latest: ReturnType<typeof useLatestVi
             <li key={video.id}>
               <LinkRow
                 to={`/creator-hub/videos?highlight=${video.id}`}
-                leading={<Thumb src={cover(video)} alt="" className="w-24 shrink-0" />}
+                leading={<Thumb src={coverOf(video)} alt="" className="w-24 shrink-0" />}
                 title={video.title || words.untitled}
                 detail={<><span>{words.views(video.views_count ?? 0)}</span><span>{timeAgo(video.createdAt)}</span></>}
                 trailing={<VideoState video={video} />}

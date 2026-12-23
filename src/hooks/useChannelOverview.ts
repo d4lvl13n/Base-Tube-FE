@@ -6,11 +6,14 @@ import type { Channel, ChannelOverview, ChannelVideosResponse } from '../types/c
 
 export type ChannelVideoSort = NonNullable<ChannelVideoQuery['sort']>;
 
+/** The same everywhere, so that what was loaded ahead is what the page asks for. */
+const CHANNEL_PAGE = 24;
+
 interface OverviewPage extends Omit<ChannelOverview, 'channel'> { channel?: Channel; }
 interface PageRequest { page: number; channelId?: number; limit: number; }
 const boundedLimit = (value: number) => Number.isFinite(value) ? Math.min(24, Math.max(1, Math.trunc(value))) : 12;
 
-export function channelOverviewOptions(identifier: string | number, requestedLimit = 12, sort: ChannelVideoSort = 'newest') {
+export function channelOverviewOptions(identifier: string | number, requestedLimit = CHANNEL_PAGE, sort: ChannelVideoSort = 'newest') {
   const limit = boundedLimit(requestedLimit);
   return infiniteQueryOptions({
     queryKey: ['channel-overview', String(identifier), limit, sort],
@@ -34,11 +37,12 @@ export function channelOverviewOptions(identifier: string | number, requestedLim
     staleTime: 60_000,
     gcTime: 5 * 60_000,
     refetchOnWindowFocus: false,
-    retry: 1,
+    // A channel that does not exist will not exist a second later.
+    retry: (failures, error) => failures < 1 && (error as { response?: { status?: number } }).response?.status !== 404,
   });
 }
 
-export function useChannelOverview(identifier?: string, limit = 12, sort: ChannelVideoSort = 'newest') {
+export function useChannelOverview(identifier?: string, limit = CHANNEL_PAGE, sort: ChannelVideoSort = 'newest') {
   const query = useInfiniteQuery({ ...channelOverviewOptions(identifier ?? '', limit, sort), enabled: Boolean(identifier) });
   const channel = query.data?.pages[0]?.channel;
   const videos = useMemo(() => query.data?.pages.flatMap(page => page.videos) ?? [], [query.data]);

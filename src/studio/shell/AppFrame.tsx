@@ -19,6 +19,8 @@ export interface AppFrameProps {
   tabBar: React.ReactNode;
   /** The page takes the whole window: its own bars replace the phone's. */
   bare?: boolean;
+  /** The page takes the whole window on every screen but a phone's, and its menu floats over it. */
+  stage?: boolean;
   /** What floats over the page: notices, help, search. */
   over?: React.ReactNode;
   children: React.ReactNode;
@@ -27,14 +29,16 @@ export interface AppFrameProps {
 const PHONE_TOP = 'calc(var(--st-topbar) + env(safe-area-inset-top))';
 const PHONE_BARS = 'calc(var(--st-tabbar) + env(safe-area-inset-bottom))';
 
-/** The frame the Studio and the Creator Hub share: a menu on the window's own grey, the page on its surface. */
-export function AppFrame({ menu, topBar, tabBar, bare = false, over, children }: AppFrameProps) {
+/** The frame every part of Base.Tube shares: a menu on the window's own grey, the page on its surface. */
+export function AppFrame({ menu, topBar, tabBar, bare = false, stage = false, over, children }: AppFrameProps) {
   const viewport = useViewport();
   const [collapsed, setCollapsed] = useState(readCollapsed);
   const main = useRef<HTMLElement>(null);
   const phone = viewport === 'phone';
   const wide = viewport === 'wide';
+  const foldable = wide && !stage;
   const rail = viewport === 'compact' || (wide && collapsed);
+  const margins = !phone && !stage;
   const bars = phone && !bare;
   usePlaceInPage(main);
   useKeyboardCare();
@@ -44,7 +48,7 @@ export function AppFrame({ menu, topBar, tabBar, bare = false, over, children }:
     return !was;
   });
   useEffect(() => {
-    if (!wide) return;
+    if (!foldable) return;
     const onKey = (event: KeyboardEvent) => {
       if (event.key.toLowerCase() !== 'b' || !(event.metaKey || event.ctrlKey) || event.shiftKey || event.altKey || isTyping(event)) return;
       event.preventDefault();
@@ -52,7 +56,7 @@ export function AppFrame({ menu, topBar, tabBar, bare = false, over, children }:
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [wide]);
+  }, [foldable]);
 
   // What floats at the bottom of the window from outside the frame (the upload queue) stays above the phone's tabs.
   useEffect(() => {
@@ -64,9 +68,9 @@ export function AppFrame({ menu, topBar, tabBar, bare = false, over, children }:
   const measures = {
     '--st-menu': rail ? 'var(--st-rail)' : 'var(--st-sidebar)',
     // The page's surface inside the window: for what is as tall as the page, or fixed to its edges.
-    '--st-page-top': !phone ? '0.5rem' : bare ? '0px' : PHONE_TOP,
-    '--st-page-side': phone ? '0px' : '0.5rem',
-    '--st-page-bottom': !phone ? '0.5rem' : bare ? '0px' : PHONE_BARS,
+    '--st-page-top': margins ? '0.5rem' : bars ? PHONE_TOP : '0px',
+    '--st-page-side': margins ? '0.5rem' : '0px',
+    '--st-page-bottom': margins ? '0.5rem' : bars ? PHONE_BARS : '0px',
     '--st-page-height': 'calc(100dvh - var(--st-page-top) - var(--st-page-bottom))',
     // Where a bar that stays in view stops: under the phone's bar, or at the top of the page.
     '--st-page-sticky': bars ? PHONE_TOP : '0px',
@@ -76,7 +80,7 @@ export function AppFrame({ menu, topBar, tabBar, bare = false, over, children }:
     <TooltipProvider>
       <div className="studio min-h-dvh bg-st-shell" style={measures}>
         <a href="#studio-main" className="sr-only z-st-toast rounded-lg bg-st-fg px-4 py-2 text-ui font-medium text-st-shell focus:not-sr-only focus:fixed focus:left-3 focus:top-3">{shell.skipToContent}</a>
-        {phone ? bars && topBar : menu({ rail, onToggle: wide ? toggle : undefined })}
+        {phone ? bars && topBar : menu({ rail, onToggle: foldable ? toggle : undefined })}
         <main
           ref={main}
           id="studio-main"
@@ -86,7 +90,7 @@ export function AppFrame({ menu, topBar, tabBar, bare = false, over, children }:
             phone
               ? cn('bg-st-surface', bare ? 'min-h-dvh' : 'min-h-[calc(100dvh-var(--st-topbar))] pb-[calc(var(--st-tabbar)+env(safe-area-inset-bottom))]')
               // Above the menu: a window opened by the page covers both.
-              : 'fixed inset-y-2 left-[var(--st-menu)] right-2 z-st-bar overflow-y-auto rounded-xl bg-st-surface',
+              : cn('fixed z-st-bar overflow-y-auto bg-st-surface', stage ? 'inset-0' : 'inset-y-2 left-[var(--st-menu)] right-2 rounded-xl'),
           )}
         >
           {children}
@@ -107,21 +111,29 @@ function usePlaceInPage(main: React.RefObject<HTMLElement>) {
   const { pathname, key } = useLocation();
   const type = useNavigationType();
   const places = useRef(new Map<string, number>());
-  const previous = useRef(pathname);
+  const here = useRef({ pathname, key });
   useEffect(() => {
     const node = main.current;
     if (!node) return;
-    const remember = () => places.current.set(key, node.scrollTop);
+    // The browser says that a page moved a little later: by then `here` is the page it moved to, so
+    // the shorter page that replaces a long one never writes over the place that was left.
+    const remember = () => places.current.set(here.current.key, node.scrollTop);
     node.addEventListener('scroll', remember, { passive: true });
     return () => node.removeEventListener('scroll', remember);
-  }, [key, main]);
+  }, [main]);
   useLayoutEffect(() => {
     const node = main.current;
-    if (!node || previous.current === pathname) return;
-    previous.current = pathname;
+    const samePage = here.current.pathname === pathname;
+    here.current = { pathname, key };
+    if (!node) return;
+    // A tab or a filter writes the address again: the page stays where it is.
+    if (samePage) { places.current.set(key, node.scrollTop); return; }
     if (!node.contains(document.activeElement)) node.focus({ preventScroll: true });
-    const place = type === 'POP' ? places.current.get(key) ?? 0 : 0;
+    const back = type === 'POP';
+    const place = back ? places.current.get(key) ?? 0 : 0;
     node.scrollTop = place;
+    // A phone scrolls the window, which the browser puts back by itself.
+    if (!back) window.scrollTo(0, 0);
     if (!place) return;
     // Its content may still be loading: try again until the place exists.
     let frames = 40;

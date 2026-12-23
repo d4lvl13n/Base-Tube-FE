@@ -1,12 +1,11 @@
 import React, { lazy, Suspense } from 'react';
 import { Routes, Route, Navigate, Outlet, useLocation } from 'react-router-dom';
-import { SignedOut, RedirectToSignIn } from '@clerk/clerk-react';
 import { ToastContainer } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
-import Header from './components/common/Header';
+import PlainHeader from './components/common/PlainHeader';
 import ProtectedRoute from './components/pages/ProtectedRoute';
 import PageLoading from './studio/shell/PageLoading';
-import AuthPageRoute from './components/pages/AuthPageRoute';
+import JoinGate from './studio/site/join/JoinGate';
 import ErrorBoundary from './components/common/ErrorBoundary';
 import AccountBlockedNotice from './components/common/AccountBlockedNotice';
 import Loader from './components/common/Loader';
@@ -16,12 +15,10 @@ import StudioFunnelBridge from './components/common/StudioFunnelBridge';
 import SubscriptionCheckoutReturn from './components/common/SubscriptionCheckoutReturn';
 import { ReactQueryDevtools } from '@tanstack/react-query-devtools';
 import { WalletFeature } from './contexts/wallet/WalletFeature';
-import { loadVideoPage, loadChannelPage } from './routes/publicRouteLoaders';
-import { VideoProvider } from './contexts/VideoContext';
+import { loadChannelPage, loadHomePage, loadSiteFrame, loadVideoPage } from './routes/publicRouteLoaders';
 import { ConfigProvider } from './contexts/ConfigContext';
 import './styles/prosemirror.css';
-import MiniPlayer from './components/common/Video/MiniPlayer/MiniPlayer';
-import DescriptionDock from './components/common/Video/DescriptionDock/DescriptionDock';
+import MiniPlayerPlace from './studio/player/MiniPlayerPlace';
 import { TermsPage, PrivacyPage, RefundPage } from './pages/legal/LegalStubs';
 import { PassTermsOfSalePage, CreatorPassTermsPage } from './pages/legal/PassLegalPages';
 import LandingMoved from './components/pages/ThumbnailLanding/LandingMoved';
@@ -43,16 +40,18 @@ const AIThumbnailsSignUpPage = lazy(() => import('./components/pages/CTREngine/a
 const AIThumbnailsAuthContinue = lazy(() => import('./components/pages/CTREngine/auth/AIThumbnailsAuthContinue'));
 
 // Route pages load only when visited, keeping account screens small on slow connections.
-const V2HomePage = lazy(() => import('./components/pages/V2HomePage'));
-const SingleVideo = lazy(loadVideoPage);
-const DiscoveryPage = lazy(() => import('./components/pages/DiscoveryPage/index'));
-const SearchPage = lazy(() => import('./components/pages/SearchPage'));
-const SubscribedChannelPage = lazy(() => import('./components/pages/SubscribedChannelPage/index'));
-const NFTMarketplace = lazy(() => import('./components/pages/NFTMarketplace'));
-const SignInPage = lazy(() => import('./components/pages/SignInPage'));
-const SignUpPage = lazy(() => import('./components/pages/SignUpPage'));
-const ChannelPage = lazy(() => import('./components/pages/ChannelPage'));
-const ChannelDetailPage = lazy(loadChannelPage);
+const SiteFrame = lazy(loadSiteFrame);
+const HomePage = lazy(loadHomePage);
+const WatchPage = lazy(loadVideoPage);
+const DiscoverPage = lazy(() => import('./studio/site/discover/DiscoverPage'));
+const SearchPage = lazy(() => import('./studio/site/search/SearchPage'));
+const SubscriptionsPage = lazy(() => import('./studio/site/subscriptions/SubscriptionsPage'));
+const SiteNotFound = lazy(() => import('./studio/site/NotFound'));
+const LeaderboardPage = lazy(() => import('./studio/site/leaderboard/LeaderboardPage'));
+const ChannelsPage = lazy(() => import('./studio/site/channels/ChannelsPage'));
+const SignInPage = lazy(() => import('./studio/site/join/SignInPage'));
+const SignUpPage = lazy(() => import('./studio/site/join/SignUpPage'));
+const ChannelPage = lazy(loadChannelPage);
 const HubCreateChannelPage = lazy(() => import('./studio/hub/channels/CreateChannelPage'));
 const ProfileFrame = lazy(() => import('./studio/profile/ProfileFrame'));
 const ProfilePage = lazy(() => import('./studio/profile/account/ProfilePage'));
@@ -67,13 +66,11 @@ const HubAnalyticsPage = lazy(() => import('./studio/hub/analytics/AnalyticsPage
 const HubVideosPage = lazy(() => import('./studio/hub/videos/VideosPage'));
 const HubChannelSettingsPage = lazy(() => import('./studio/hub/channels/ChannelSettingsPage'));
 const HubChannelsPage = lazy(() => import('./studio/hub/channels/ChannelsPage'));
-const OnboardingModal = lazy(() => import('./components/pages/OnboardingModal'));
-const SignInWeb3 = lazy(() => import('./components/pages/SignInWeb3'));
-const OnboardingWeb3 = lazy(() => import('./components/pages/OnboardingWeb3'));
+const WelcomePage = lazy(() => import('./studio/site/join/WelcomePage'));
+const UsernamePage = lazy(() => import('./studio/site/join/UsernamePage'));
 const HubSimulatorPage = lazy(() => import('./studio/hub/monetization/SimulatorPage'));
 const HubMonetizationPage = lazy(() => import('./studio/hub/monetization/MonetizationPage'));
-const Leaderboard = lazy(() => import('./components/pages/Leaderboard/Index'));
-const EmbedVideo = lazy(() => import('./components/pages/EmbedVideo'));
+const EmbedPage = lazy(() => import('./studio/player/EmbedPage'));
 const FAQPage = lazy(() => import('./pages/FAQ/index'));
 const MomentNFTsPage = lazy(() => import('./pages/FAQ/MomentNFTs'));
 const MomentNFTMintPage = lazy(() => import('./pages/MomentNFTMint'));
@@ -105,15 +102,15 @@ const AIThumbnailsBillingSuccessPage = lazy(() => import('./components/pages/CTR
 
 // Add a simpler layout for monitoring
 const MonitoringLayout: React.FC<{ children: React.ReactNode }> = ({ children }) => (
-  <div className="min-h-screen bg-[#09090B]">
-    <Header className="sticky top-0 z-50" />
+  <div className="min-h-screen bg-[#09090B] pt-16">
+    <PlainHeader />
     {children}
   </div>
 );
 
-const AuthRouteAliasRedirect: React.FC<{ to: string }> = ({ to }) => {
+const AuthRouteAliasRedirect: React.FC<{ to: string; state?: unknown }> = ({ to, state }) => {
   const location = useLocation();
-  return <Navigate to={`${to}${location.search}`} replace />;
+  return <Navigate to={`${to}${location.search}`} state={state} replace />;
 };
 
 /** The Studio's frame loads before its pages: its own dark surface stands in, with nothing on it to flicker. */
@@ -135,7 +132,6 @@ function App() {
   return (
     <ErrorBoundary>
         <ConfigProvider>
-          <VideoProvider>
               <UploadQueueProvider>
               <div className="min-h-screen bg-black">
                 <ReferralAttributionBridge />
@@ -146,7 +142,6 @@ function App() {
                 <SubscriptionCheckoutReturn>
                 <Routes>
                   {/* Public routes that don't need channel context */}
-                  <Route path="/" element={<V2HomePage />} />
                   {/* Legal (Phase C placeholders — replace with counsel-reviewed content).
                       Paths match the existing footer links (/privacy, /terms). */}
                   <Route path="/terms" element={<TermsPage />} />
@@ -154,14 +149,21 @@ function App() {
                   <Route path="/refund" element={<RefundPage />} />
                   <Route path="/terms/content-passes" element={<PassTermsOfSalePage />} />
                   <Route path="/terms/creator-passes" element={<CreatorPassTermsPage />} />
-                  <Route path="/v2" element={<V2HomePage />} />
+                  <Route path="/v2" element={<Navigate to="/" replace />} />
                   <Route path="/signup" element={<AuthRouteAliasRedirect to="/sign-up" />} />
                   <Route path="/signin" element={<AuthRouteAliasRedirect to="/sign-in" />} />
-                  <Route path="/discover" element={<DiscoveryPage />} />
-                  <Route path="/search" element={<SearchPage />} />
-                  <Route path="/video/:id" element={<SingleVideo />} />
-                  <Route path="/nft-marketplace" element={<NFTMarketplace />} />
-                  <Route path="/leaderboard" element={<Leaderboard />} />
+                  {/* The public pages: one frame, open to everyone but the subscriptions. */}
+                  <Route element={studioPage(<SiteFrame />)}>
+                    <Route path="/" element={<HomePage />} />
+                    <Route path="/discover" element={<DiscoverPage />} />
+                    <Route path="/search" element={<SearchPage />} />
+                    <Route path="/video/:id" element={<WatchPage />} />
+                    <Route path="/channel" element={<ChannelsPage />} />
+                    <Route path="/channel/:identifier" element={<ChannelPage />} />
+                    <Route path="/leaderboard" element={<LeaderboardPage />} />
+                    <Route path="/subscribed" element={<ProtectedRoute fallback={<PageLoading />}><SubscriptionsPage /></ProtectedRoute>} />
+                  </Route>
+                  <Route path="/nft-marketplace" element={<Navigate to="/discover?tab=passes" replace />} />
 
                   {/* AI Thumbnail Landing Page */}
                   <Route path="/ai-thumbnails" element={<LandingMoved />} />
@@ -199,10 +201,6 @@ function App() {
                   {/* Content Pass Landing Page */}
                   <Route path="/content-passes" element={<LandingPage />} />
 
-                  {/* Channel-related routes */}
-                  <Route path="/channel/:identifier" element={<ChannelDetailPage />} />
-                  <Route path="/channel" element={<ChannelPage />} />
-                  
                   {/* Move monitoring routes here, before creator hub routes */}
                   {isInternalMonitoringEnabled && (
                     <>
@@ -271,58 +269,30 @@ function App() {
                   <Route path="/creator-hub/analytics/growth" element={<Navigate to="/creator-hub/analytics?tab=growth" replace />} />
                   <Route path="/creator-hub/nft-simulator" element={<Navigate to="/creator-hub/revenue-simulator" replace />} />
 
-                  {/* Protected routes */}
-                  <Route
-                    path="/subscribed"
-                    element={
-                      <ProtectedRoute>
-                        <SubscribedChannelPage />
-                      </ProtectedRoute>
-                    }
-                  />
-
                   {/* Auth routes */}
                   <Route
                     path="/sign-in/*"
-                    element={
-                      <AuthPageRoute>
-                        <SignInPage />
-                      </AuthPageRoute>
-                    }
+                    element={studioPage(<JoinGate><SignInPage /></JoinGate>)}
                   />
                   <Route
                     path="/sign-up/*"
-                    element={
-                      <AuthPageRoute>
-                        <SignUpPage />
-                      </AuthPageRoute>
-                    }
+                    element={studioPage(<JoinGate><SignUpPage /></JoinGate>)}
                   />
-                  <Route
-                    path="/sign-in-web3"
-                    element={<WalletFeature><SignInWeb3 /></WalletFeature>}
-                  />
+                  {/* The wallet is on the sign-in page: old links open it there. */}
+                  <Route path="/sign-in-web3" element={<AuthRouteAliasRedirect to="/sign-in" state={{ wallet: true }} />} />
                   <Route
                     path="/onboarding"
-                    element={
-                      <ProtectedRoute>
-                        <OnboardingModal />
-                      </ProtectedRoute>
-                    }
+                    element={studioPage(<ProtectedRoute fallback={null}><WelcomePage /></ProtectedRoute>)}
                   />
                   <Route
                     path="/onboarding/web3"
-                    element={
-                      <ProtectedRoute>
-                        <OnboardingWeb3 />
-                      </ProtectedRoute>
-                    }
+                    element={studioPage(<ProtectedRoute fallback={null}><UsernamePage /></ProtectedRoute>)}
                   />
 
                   {/* Public embed route - must be outside auth wrapper */}
                   <Route 
                     path="/embed/:videoId" 
-                    element={<EmbedVideo />} 
+                    element={<EmbedPage />}
                   />
 
                   {/* Add the new MomentNFTMint route before the FAQ routes */}
@@ -368,26 +338,19 @@ function App() {
                     element={<YouTubeReturnPage />}
                   />
 
-                  {/* Catch-all redirect to sign-in */}
-                  <Route
-                    path="*"
-                    element={
-                      <SignedOut>
-                        <RedirectToSignIn />
-                      </SignedOut>
-                    }
-                  />
+                  {/* Any other address: said in the public frame, with its menu to go on from. */}
+                  <Route element={studioPage(<SiteFrame />)}>
+                    <Route path="*" element={<SiteNotFound />} />
+                  </Route>
                 </Routes>
                 </SubscriptionCheckoutReturn>
                 </Suspense>
-                <DescriptionDock />
-                <MiniPlayer />
+                <MiniPlayerPlace />
                 <ToastContainer />
                 <AccountBlockedNotice />
                 <ReactQueryDevtools initialIsOpen={false} />
               </div>
               </UploadQueueProvider>
-          </VideoProvider>
         </ConfigProvider>
     </ErrorBoundary>
   );

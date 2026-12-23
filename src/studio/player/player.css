@@ -1,0 +1,178 @@
+/*
+ * The video player's controls in Base.Tube's look. The player itself is video.js: only its
+ * dress is here. Colours come from ../tokens.css.
+ */
+.st-player,
+.st-player [data-vjs-player] { position: absolute; inset: 0; }
+
+.st-player .video-js {
+  width: 100%;
+  height: 100%;
+  background: rgb(var(--st-well));
+  font-family: var(--st-font);
+  font-size: 10px;
+  color: rgb(var(--st-fg));
+}
+.st-player .vjs-poster img { object-fit: contain; }
+/* What went wrong is said by the page, with a way to try again. */
+.st-player .vjs-error-display { display: none; }
+
+/* ---- Start ---- */
+.st-player .video-js .vjs-big-play-button {
+  top: 50%;
+  left: 50%;
+  width: 4rem;
+  height: 4rem;
+  margin: 0;
+  border: 0;
+  border-radius: 9999px;
+  background: rgb(0 0 0 / 0.7);
+  color: rgb(var(--st-fg));
+  transform: translate(-50%, -50%);
+  transition: transform 150ms var(--st-ease-out), background-color 150ms;
+}
+.st-player .video-js:hover .vjs-big-play-button,
+.st-player .video-js .vjs-big-play-button:focus { background: rgb(0 0 0 / 0.85); }
+.st-player .video-js .vjs-big-play-button:active { transform: translate(-50%, -50%) scale(0.95); }
+.st-player .vjs-big-play-button .vjs-icon-placeholder::before { position: static; display: block; font-size: 2.5rem; line-height: 4rem; }
+/* Also at rest in the middle of a video, not only before it starts. */
+.st-player .vjs-paused.vjs-has-started:not(.vjs-seeking, .vjs-scrubbing, .vjs-error) .vjs-big-play-button { display: block; }
+
+/* ---- Waiting ---- */
+.st-player .video-js .vjs-loading-spinner {
+  width: 2.5rem;
+  height: 2.5rem;
+  border: 3px solid rgb(255 255 255 / 0.25);
+  border-top-color: rgb(var(--st-fg));
+  opacity: 1;
+}
+.st-player .vjs-loading-spinner::before,
+.st-player .vjs-loading-spinner::after { display: none; }
+.st-player .vjs-seeking .vjs-loading-spinner,
+.st-player .vjs-waiting .vjs-loading-spinner { animation: st-player-turn 900ms linear infinite; }
+@keyframes st-player-turn { to { transform: translate(-50%, -50%) rotate(360deg); } }
+
+/* ---- The bar ---- */
+.st-player .video-js .vjs-control-bar {
+  align-items: center;
+  gap: 0.25rem;
+  height: 5rem;
+  padding: 1.5rem 0.5rem 0;
+  /* design-check: allow white controls stay readable over any video */
+  background: linear-gradient(to top, rgb(0 0 0 / 0.8), transparent);
+  transition: opacity 200ms ease;
+}
+.st-player .vjs-control-bar .vjs-control {
+  display: grid;
+  flex: none;
+  width: 2.5rem;
+  height: 2.5rem;
+  place-items: center;
+  border-radius: 0.5rem;
+  transition: background-color 150ms;
+}
+.st-player .vjs-control-bar button.vjs-control:hover { background: rgb(255 255 255 / 0.14); }
+.st-player .vjs-control:focus,
+.st-player .vjs-control:focus::before { text-shadow: none; }
+.st-player .vjs-control:focus-visible,
+.st-player .vjs-slider:focus-visible { outline: 2px solid rgb(var(--st-focus)); outline-offset: 1px; box-shadow: none; }
+.st-player .vjs-control-bar .vjs-icon-placeholder::before { position: static; display: block; font-size: 1.5rem; line-height: 1; }
+
+/* The time: "1:05 / 12:30", then everything else goes to the right. */
+.st-player .vjs-control-bar .vjs-time-control {
+  display: block;
+  width: auto;
+  min-width: 0;
+  height: auto;
+  padding: 0;
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 2.5rem;
+}
+.st-player .vjs-control-bar .vjs-current-time { margin-left: 0.5rem; }
+.st-player .vjs-control-bar .vjs-time-divider { color: rgb(255 255 255 / 0.6); }
+.st-player .vjs-control-bar .vjs-duration { margin-right: auto; color: rgb(255 255 255 / 0.75); }
+
+/* The progress runs along the top of the bar; it thickens without moving anything. */
+.st-player .video-js .vjs-progress-control {
+  position: absolute;
+  inset: 0.5rem 0.75rem auto;
+  display: flex;
+  width: auto;
+  height: 1rem;
+  align-items: center;
+}
+.st-player .video-js .vjs-progress-control:hover { background: none; }
+.st-player .video-js .vjs-progress-holder { height: 4px; margin: 0; border-radius: 9999px; background: rgb(255 255 255 / 0.25); font-size: 10px; }
+.st-player .vjs-progress-control:hover .vjs-progress-holder { height: 6px; font-size: 10px; }
+.st-player .vjs-load-progress { border-radius: inherit; background: rgb(255 255 255 / 0.3); }
+.st-player .vjs-load-progress div { background: none; }
+.st-player .vjs-play-progress { border-radius: inherit; background: rgb(var(--st-fg)); }
+.st-player .vjs-play-progress::before { top: 50%; right: -0.375rem; width: 0.75rem; height: 0.75rem; border-radius: 9999px; background: rgb(var(--st-fg)); content: ''; opacity: 0; transform: translateY(-50%); transition: opacity 150ms; }
+.st-player .vjs-progress-control:hover .vjs-play-progress::before,
+.st-player .vjs-progress-holder:focus-visible .vjs-play-progress::before { opacity: 1; }
+.st-player .video-js .vjs-time-tooltip { padding: 0.25rem 0.5rem; border-radius: 0.375rem; background: rgb(var(--st-overlay)); font-family: var(--st-font); font-size: 0.75rem; font-variant-numeric: tabular-nums; color: rgb(var(--st-fg)); }
+.st-player .vjs-play-progress .vjs-time-tooltip { display: none; }
+.st-player .vjs-mouse-display { background: none; }
+
+/* The volume stays open beside its button: opening it on hover would push the time away. */
+.st-player .video-js .vjs-volume-panel,
+.st-player .video-js .vjs-volume-panel:hover { display: flex; width: 7.5rem; transition: none; }
+.st-player .video-js .vjs-volume-panel .vjs-volume-control,
+.st-player .video-js .vjs-volume-panel:hover .vjs-volume-control { visibility: visible; width: 4.5rem; height: 2.5rem; margin: 0; opacity: 1; transition: none; }
+.st-player .vjs-volume-panel .vjs-volume-bar { width: 4rem; height: 4px; margin: 1.125rem 0.25rem; border-radius: 9999px; background: rgb(255 255 255 / 0.25); }
+.st-player .vjs-volume-panel .vjs-volume-level { height: 4px; border-radius: inherit; background: rgb(var(--st-fg)); }
+.st-player .vjs-volume-level::before { font-size: 0.75rem; }
+@media (pointer: coarse) { .st-player .vjs-volume-panel { display: none !important; } }
+
+/* The speed. */
+.st-player .vjs-playback-rate .vjs-playback-rate-value { position: static; width: 100%; font-size: 0.8125rem; font-weight: 500; line-height: 2.5rem; }
+.st-player .vjs-playback-rate .vjs-menu-button { position: absolute; inset: 0; }
+.st-player .video-js .vjs-playback-rate .vjs-menu { left: 50%; width: 5rem; margin: 0 0 0.5rem -2.5rem; }
+.st-player .vjs-menu-button-popup .vjs-menu .vjs-menu-content { bottom: 2.5rem; max-height: 16rem; padding: 0.25rem; border-radius: 0.75rem; background: rgb(var(--st-overlay)); box-shadow: var(--st-shadow-float); }
+.st-player .vjs-menu li { padding: 0.375rem 0.5rem; border-radius: 0.5rem; font-size: 0.8125rem; line-height: 1.25rem; text-transform: none; }
+.st-player .vjs-menu li.vjs-menu-item:hover,
+.st-player .vjs-menu li.vjs-menu-item:focus { background: var(--st-fill-hover); text-shadow: none; }
+.st-player .vjs-menu li.vjs-selected,
+.st-player .vjs-menu li.vjs-selected:hover { background: rgb(var(--st-fg)); color: rgb(var(--st-shell)); }
+
+/* ---- On its stage (the page of a video) ---- */
+
+/* Behind the title and the controls, over any picture: it comes and goes with them. */
+.st-stage .video-js::after {
+  position: absolute;
+  inset: auto 0 0;
+  height: 60%;
+  /* design-check: allow white words stay readable over any video */
+  background: linear-gradient(to top, rgb(0 0 0 / 0.8), rgb(0 0 0 / 0.4) 40%, transparent);
+  content: '';
+  pointer-events: none;
+  transition: opacity 200ms ease;
+}
+.st-stage .video-js.vjs-playing.vjs-user-inactive::after,
+.st-stage .st-docked .video-js::after { opacity: 0; }
+.st-stage .video-js .vjs-big-play-button { z-index: 1; }
+.st-stage .video-js .vjs-control-bar { z-index: 1; padding-inline: 1rem; background: none; }
+.st-stage .video-js .vjs-progress-control { inset-inline: 1.25rem; }
+/* The small player keeps the picture only: its buttons are drawn over it. */
+.st-docked .vjs-control-bar,
+.st-docked .vjs-big-play-button { display: none !important; }
+
+/* The wheel: each action leaves the round button for its place on the arc. */
+@keyframes st-fan {
+  from { opacity: 0; translate: 0 0; scale: 0.5; }
+}
+.st-fan {
+  translate: var(--x) var(--y);
+  animation: st-fan 240ms var(--st-ease-out) backwards;
+  animation-delay: calc(var(--i, 0) * 24ms);
+}
+@media (prefers-reduced-motion: reduce) {
+  .st-fan { animation: st-fade-in 150ms ease backwards; }
+}
+
+/* A small player: the round button must not cover the picture, nor the bar take half of it. */
+.st-player .video-js:is(.vjs-layout-small, .vjs-layout-x-small, .vjs-layout-tiny) .vjs-big-play-button { width: 3rem; height: 3rem; }
+.st-player .video-js:is(.vjs-layout-small, .vjs-layout-x-small, .vjs-layout-tiny) .vjs-big-play-button .vjs-icon-placeholder::before { font-size: 2rem; line-height: 3rem; }
+.st-player .video-js:is(.vjs-layout-small, .vjs-layout-x-small, .vjs-layout-tiny) .vjs-control-bar { height: 4rem; padding-inline: 0.25rem; }
+.st-player .video-js:is(.vjs-layout-small, .vjs-layout-x-small, .vjs-layout-tiny) .vjs-progress-control { inset: 0.25rem 0.75rem auto; }

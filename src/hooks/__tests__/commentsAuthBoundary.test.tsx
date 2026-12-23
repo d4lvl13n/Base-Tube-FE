@@ -1,9 +1,10 @@
 import React from 'react';
 import { render, screen } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { MemoryRouter } from 'react-router-dom';
 import { AuthProvider } from '../../contexts/AuthContext';
-import { useComments } from '../useComments';
-import CommentInput from '../../components/common/Video/Comments/CommentInput';
+import { watch } from '../../studio/copy/watch';
+import { CommentSection } from '../../studio/site/watch/comments/CommentSection';
 
 let mockClerkUser: { id: string; username: string; imageUrl: string } | null = null;
 jest.mock('@clerk/clerk-react', () => ({
@@ -12,35 +13,26 @@ jest.mock('@clerk/clerk-react', () => ({
 }));
 // A public video has no wallet provider. Consumers must use the shared session.
 jest.mock('../useWeb3Auth', () => ({ useWeb3Auth: () => { throw new Error('Unexpected standalone wallet session'); } }));
-jest.mock('../../api/comment', () => ({ getVideoComments: jest.fn().mockResolvedValue({ comments: [], currentPage: 1, totalPages: 1, totalComments: 0 }) }));
-jest.mock('@emoji-mart/react', () => () => null);
+jest.mock('../../api/comment', () => ({ getVideoComments: () => Promise.resolve({ comments: [], currentPage: 1, totalPages: 1, totalComments: 0 }) }));
+jest.mock('../../api/profile', () => ({ getMyProfile: () => Promise.resolve({ username: 'Creator', profile_image_url: null }) }));
 
-function Comments() {
-  const comments = useComments({ videoId: '42' });
-  return <><output>{comments.loading ? 'Loading comments' : 'Comments ready'}</output><CommentInput onAddComment={comments.addComment} isAddingComment={false} /></>;
-}
 function page() {
-  return render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } })}><AuthProvider><Comments /></AuthProvider></QueryClientProvider>);
+  return render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } })}><AuthProvider><MemoryRouter><CommentSection videoId="42" owner={false} /></MemoryRouter></AuthProvider></QueryClientProvider>);
 }
 beforeEach(() => {
   localStorage.clear();
   mockClerkUser = null;
-  (window.matchMedia as jest.Mock).mockImplementation(query => ({
-    matches: false, media: query, addListener: jest.fn(), removeListener: jest.fn(),
-    addEventListener: jest.fn(), removeEventListener: jest.fn(), dispatchEvent: jest.fn(),
-  }));
 });
 
-it('loads public comments without mounting a standalone wallet session', async () => {
+it('offers a visitor to sign in, without mounting a standalone wallet session', async () => {
   page();
-  await screen.findByText('Comments ready');
-  expect(screen.getByText('Please sign in to comment')).toBeInTheDocument();
+  expect(await screen.findByRole('button', { name: watch.comments.signIn })).toBeInTheDocument();
+  expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
 });
 
-it('uses the Clerk identity for the comment editor without wallet providers', async () => {
+it('lets a person signed in by email write, without wallet providers', async () => {
   mockClerkUser = { id: 'clerk-A', username: 'Creator', imageUrl: '/avatar.png' };
   page();
-  await screen.findByText('Comments ready');
-  expect(screen.getByPlaceholderText('Add a comment...')).toBeInTheDocument();
-  expect(screen.getByAltText('Creator')).toHaveAttribute('src', '/avatar.png');
+  expect(await screen.findByRole('textbox', { name: watch.comments.add })).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: watch.comments.signIn })).not.toBeInTheDocument();
 });

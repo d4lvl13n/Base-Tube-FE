@@ -5,7 +5,8 @@ import { hubPasses } from '../../copy/hubPasses';
 import { IconButton, Menu, MenuItem, MenuLink } from '../../ui';
 import type { SaleState } from '../business/businessFormat';
 import type { SaleSubject } from '../business/passActions';
-import { isPublished, publicPassPath, publicPassUrl } from './passHelpers';
+import { publicPassPath } from '../../pass';
+import { isPublished, publicPassUrl } from './passHelpers';
 import { useSaleActionFlow } from './SaleControls';
 import { useCopyLink } from './useCopyLink';
 

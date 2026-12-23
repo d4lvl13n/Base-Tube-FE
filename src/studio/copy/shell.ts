@@ -43,6 +43,7 @@ export const shell = {
     profile: 'Your profile',
     creatorHub: 'Creator Hub',
     passes: 'My passes',
+    history: 'Watch history',
     help: 'Help and tips',
     pricing: 'Plans and credits',
     home: 'Base.Tube home',

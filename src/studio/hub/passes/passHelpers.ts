@@ -1,6 +1,7 @@
 import type { Pass } from '../../../types/pass';
 import { isTieredPass, priceRangeText } from '../../../utils/passPricing';
 import { hubPasses } from '../../copy/hubPasses';
+import { publicPassPath } from '../../pass';
 import { formatMinor } from '../business/businessFormat';
 
 /** Passes sold, with the ones in a checkout: the server counts both. */
@@ -17,12 +18,7 @@ export const draftHref = (pass: Pass): string => `/creator-hub/create-content-pa
 /** Where a pass opens: its page, or the page that finishes its draft. */
 export const passHref = (pass: Pass): string => (isPublished(pass) ? `/creator-hub/passes/${pass.id}` : draftHref(pass));
 
-export const publicPassPath = (pass: Pass): string => `/p/${pass.slug || pass.id}`;
-
 export const publicPassUrl = (pass: Pass): string => `${window.location.origin}${publicPassPath(pass)}`;
-
-/** The picture of its first video stands for a pass. */
-export const passImage = (pass: Pass): string => pass.videos?.[0]?.thumbnail_url || '/assets/Content-pass.webp';
 
 /**
  * A pass's price: from the business figures when they are here (they carry the currency's own

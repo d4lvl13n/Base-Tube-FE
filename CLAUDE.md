@@ -30,7 +30,7 @@ npm test -- --testPathPattern="auth" # Run tests matching pattern
 npm test -- path/to/file.test.ts     # Run single test file
 ```
 
-## Studio Design (read before touching any Studio, Creator Hub or profile screen)
+## Studio Design (read before touching any Studio, Creator Hub, profile or public screen)
 
 The AI thumbnail Studio (`/ai-thumbnails/*`), the Creator Hub (`/creator-hub/*`) and the profile
 (`/profile/*`) have one design system: `DESIGN.md`. It is mandatory for any change a user can see
@@ -44,9 +44,12 @@ there: layout, text, color, motion, a new component.
 4. Look at the result in the running app, at 1440, 768 and 375 px wide.
 5. To change a rule, ask the product owner first, then change `DESIGN.md` and the code together.
 
-Every Creator Hub page is in `src/studio/hub`, every profile page in `src/studio/profile`.
+Every Creator Hub page is in `src/studio/hub`, every profile page in `src/studio/profile`, every
+public page (home, Discover, video, channels, search, subscriptions, leaderboard, sign-in) in
+`src/studio/site`. The public site has its own section in `DESIGN.md`: it must feel original, not
+like YouTube.
 
-The rest of base.tube (home, watch pages, landing page) does not follow `DESIGN.md` yet.
+The pass pages, the help and legal pages and the landing pages do not follow `DESIGN.md` yet.
 
 ## Architecture Overview
 
@@ -115,9 +118,10 @@ QueryClientProvider
   - `standard`/`premium`/`cdn`/`decentralised` → signed-url endpoint
 
 ### Routing Structure
-- Public routes: Home, Discover, Video player, Search
+- Public routes: Home, Discover, Video player, Channels, Search, Leaderboard
 - Protected routes: Profile, Subscriptions, Creator Hub (all sub-routes)
-- Special layouts: `HubFrame` (Creator Hub), `ProfileFrame` (profile), `StudioFrame` (AI thumbnails), `MonitoringLayout`
+- Sign-in: one page for email and wallet, `/sign-in` (`/sign-in-web3` leads there). `src/studio/site/join/returnTo.ts` brings the person back to the page they were on
+- Special layouts: `SiteFrame` (public pages), `HubFrame` (Creator Hub), `ProfileFrame` (profile), `StudioFrame` (AI thumbnails), `MonitoringLayout`
 
 ### Testing Setup
 - Jest with React Testing Library
@@ -134,7 +138,7 @@ All types in `src/types/`:
 - `pass.ts`, `onchainPass.ts` - NFT/pass types
 
 ### Styling
-- Studio screens (`/ai-thumbnails/*`), Creator Hub pages (`src/studio/hub`) and profile pages (`src/studio/profile`): `DESIGN.md` only, see "Studio Design" above. The lines below are for the rest of the site.
+- Studio screens (`/ai-thumbnails/*`), Creator Hub pages (`src/studio/hub`), profile pages (`src/studio/profile`) and public pages (`src/studio/site`): `DESIGN.md` only, see "Studio Design" above. The lines below are for the rest of the site.
 - Tailwind with custom `base-orange` color (#fa7517)
 - Custom shimmer animation for loading states
 - Dark theme

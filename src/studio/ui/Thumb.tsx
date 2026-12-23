@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import { ImageOff } from 'lucide-react';
 import { cn } from '../../lib/utils';
+import { common } from '../copy/common';
+import { formatDuration } from '../video';
 import { Spinner } from './Spinner';
 import { thumbnailMediaUrl } from '../../utils/thumbnailMediaUrl';
 
@@ -17,6 +19,8 @@ export interface ThumbProps {
   eager?: boolean;
   className?: string;
   children?: React.ReactNode;
+  /** Stands for an image that is missing or could not load, in place of the icon. */
+  fallback?: React.ReactNode;
   onError?: () => void;
 }
 
@@ -24,7 +28,7 @@ export interface ThumbProps {
 const sameImage = (a: string, b: string) => a.split('?')[0] === b.split('?')[0];
 
 /** A thumbnail in its frame: the place is held while it loads, and a failure is said. */
-export function Thumb({ src, alt, shape = 'landscape', fit = 'cover', fresh = false, eager = false, className, children, onError }: ThumbProps) {
+export function Thumb({ src, alt, shape = 'landscape', fit = 'cover', fresh = false, eager = false, className, children, fallback, onError }: ThumbProps) {
   // What is known belongs to an address: an image already in the browser's cache can load before any effect runs.
   const [known, setKnown] = useState<{ src: string; ok: boolean } | null>(null);
   const state = !known || !src ? 'loading' : known.ok ? (sameImage(known.src, src) ? 'ready' : 'loading') : known.src === src ? 'failed' : 'loading';
@@ -50,11 +54,23 @@ export function Thumb({ src, alt, shape = 'landscape', fit = 'cover', fresh = fa
       {src && state === 'loading' && !fresh && <span aria-hidden="true" className="st-skeleton absolute inset-0" />}
       {(state === 'failed' || !src) && (
         <span {...(alt ? { role: 'img', 'aria-label': alt } : { 'aria-hidden': true })} className="absolute inset-0 grid place-items-center text-st-fg-3">
-          <ImageOff aria-hidden="true" className="size-5" />
+          {fallback ?? <ImageOff aria-hidden="true" className="size-5" />}
         </span>
       )}
       <span aria-hidden="true" className="pointer-events-none absolute inset-0 rounded-[inherit] shadow-[inset_0_0_0_1px_rgb(255_255_255/0.08)]" />
       {children}
+    </span>
+  );
+}
+
+/** How long a video is, on its thumbnail. */
+export function DurationChip({ seconds }: { seconds: number }) {
+  if (!(seconds > 0)) return null;
+  const length = formatDuration(seconds);
+  return (
+    <span className="absolute bottom-1 right-1 rounded bg-black/75 px-1 text-ui-xs tabular-nums text-st-fg">
+      <span className="sr-only">{common.lasts(length)}</span>
+      <span aria-hidden="true">{length}</span>
     </span>
   );
 }

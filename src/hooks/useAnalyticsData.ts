@@ -46,7 +46,7 @@ const ANALYTICS_QUERY_DEFAULTS = {
  * ['channelVideoPerformance', ...] key and was therefore missed entirely (it
  * has a 5 minute staleTime, so it served pre-mutation rows the longest). The
  * namespace also keeps this helper off the non-analytics ['channel', id]
- * channel-detail query owned by useChannelData, which it used to blow away as
+ * channel-detail query of queries/publicContent, which it used to blow away as
  * collateral.
  */
 export const invalidateChannelAnalytics = async (

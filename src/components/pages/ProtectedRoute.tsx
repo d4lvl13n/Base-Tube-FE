@@ -1,4 +1,3 @@
-// src/components/ProtectedRoute.tsx
 import React from 'react';
 import { useAuth } from '../../contexts/AuthContext';
 import { useUser } from '@clerk/clerk-react';
@@ -23,15 +22,8 @@ const ProtectedRoute: React.FC<{ children: React.ReactNode; /** Shown until the 
   const isAuthorized = authMethod === AuthMethod.WEB3 ? isAuthenticated : isSignedIn;
 
   if (!isAuthorized) {
-    // Add debug logging
-    console.log('Not authorized:', {
-      authMethod,
-      isAuthenticated,
-      isSignedIn,
-      currentPath: location.pathname
-    });
-    
-    return <Navigate to={authMethod === AuthMethod.WEB3 ? "/sign-in-web3" : "/sign-in"} state={{ from: location }} replace />;
+    // The sign-in brings the person back here, and shows the wallet first to who used one.
+    return <Navigate to="/sign-in" state={{ from: location, wallet: authMethod === AuthMethod.WEB3 }} replace />;
   }
 
   return <>{children}</>;

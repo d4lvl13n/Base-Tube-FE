@@ -2,7 +2,7 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import type { Pass } from '../../../types/pass';
 import { profile } from '../../copy/profile';
-import { passImage, publicPassPath } from '../../hub/passes/passHelpers';
+import { passImage, publicPassPath } from '../../pass';
 import { shortDay } from '../../time';
 import { ButtonLink, Thumb } from '../../ui';
 

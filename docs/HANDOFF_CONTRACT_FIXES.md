@@ -112,7 +112,7 @@ Verified unused by any component, all pointing at routes that don't exist on the
 - `WatchTimeData`: consumers read `totalWatchHours` (correct); fix the type that says `totalWatchTime`.
 
 ### 2.7 Sold-count display **[BE-paired — decision needed]**
-- FE computes `totalSold = minted_count + reserved_count` in 5 places (`CreatorPassCard.tsx:19`, `PassDetailView.tsx:87`, `PassesOverview.tsx:22`, `PassDetailsPage.tsx:186,494`, `V2HomePage.tsx:323`) but BE strips `reserved_count` → dashboards under-report pending Stripe sales.
+- FE computes `totalSold = minted_count + reserved_count` in several places (all replaced since: no screen reads `reserved_count` any more) but BE strips `reserved_count` → dashboards under-report pending Stripe sales.
 - **Decide with BE:** either BE exposes an aggregate `sold_count` (recommended; keeps `reserved_count` internal) or creator-only endpoints return `reserved_count`. Then update the 5 call sites.
 
 ### 2.8 Misc small ones

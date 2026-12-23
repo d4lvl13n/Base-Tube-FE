@@ -1,10 +1,11 @@
 import React, { memo, useState } from 'react';
 import type { ProcessingVideo } from '../../../hooks/useVideoProcessing';
 import { hubVideos } from '../../copy/hubVideos';
-import { Button, ButtonLink, Checkbox, Switch, Thumb, cn } from '../../ui';
+import { Button, ButtonLink, Checkbox, cn, DurationChip, Switch, Thumb } from '../../ui';
+import { coverOf } from '../../video';
 import type { HubVideo } from './types';
 import { titleOf, type VideoActions } from './useVideoActions';
-import { coverOf, formatDuration, isPlayable } from './videoFormat';
+import { isPlayable } from './videoFormat';
 import { draftOf, isDraft } from './videoLinks';
 import { VideoMenu } from './VideoMenu';
 import { VideoStatus } from './VideoStatus';
@@ -33,12 +34,7 @@ export const VideoRow = memo(function VideoRow({ video, progress, selected, phon
     <li className={cn('relative flex items-center gap-3 rounded-xl py-2 pl-2 pr-1 transition-colors duration-150 hover:bg-st-fill sm:px-3', selected && 'bg-st-fill')}>
       <Checkbox label={<span className="sr-only">{words.select(title)}</span>} checked={selected} onChange={(on) => onSelect(video.id, on)} className="z-10 -my-2 -ml-2 items-center self-stretch pl-2 sm:-ml-3 sm:pl-3" />
       <Thumb src={coverOf(video)} alt="" className="w-24 shrink-0 sm:w-32">
-        {video.duration > 0 && (
-          <span className="absolute bottom-1 right-1 rounded bg-black/75 px-1 text-ui-xs tabular-nums text-st-fg">
-            <span className="sr-only">{words.length(formatDuration(video.duration))}</span>
-            <span aria-hidden="true">{formatDuration(video.duration)}</span>
-          </span>
-        )}
+        <DurationChip seconds={video.duration} />
       </Thumb>
       <div className="min-w-0 flex-1">
         <button

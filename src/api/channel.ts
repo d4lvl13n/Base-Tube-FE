@@ -114,11 +114,7 @@ export const getChannels = async (options: GetChannelsOptions = {}): Promise<Get
     }
 
     const url = `/api/v1/channels?${queryParams.toString()}`;
-    console.log('Fetching channels:', url); // Debug log
-
     const response = await api.get<GetChannelsResponse>(url);
-    console.log('Channels response:', response.data); // Debug log
-    
     return {
       success: true,
       channels: response.data.channels?.map(channel => ({

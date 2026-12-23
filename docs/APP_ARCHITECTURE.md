@@ -26,20 +26,17 @@ Base.Tube is built as a single-page application (SPA) using React Router v6 for 
 Routes accessible without authentication:
 
 ```typescript
-// Core public routes
+// One frame (src/studio/site/SiteFrame.tsx) for the public pages: the floating menu stays
 <Route path="/" element={<HomePage />} />
-<Route path="/discover" element={<DiscoveryPage />} />
+<Route path="/discover" element={<DiscoverPage />} /> {/* /nft-marketplace leads to its passes */}
 <Route path="/search" element={<SearchPage />} />
-<Route path="/video/:id" element={<SingleVideo />} />
-<Route path="/nft-marketplace" element={<NFTMarketplace />} />
-<Route path="/leaderboard" element={<Leaderboard />} />
+<Route path="/video/:id" element={<WatchPage />} />
+<Route path="/channel" element={<ChannelsPage />} />
+<Route path="/channel/:identifier" element={<ChannelPage />} />
+<Route path="/leaderboard" element={<LeaderboardPage />} />
 
 // Content Pass Landing
 <Route path="/content-passes" element={<LandingPage />} />
-
-// Channel pages
-<Route path="/channel/:identifier" element={<ChannelDetailPage />} />
-<Route path="/channel" element={<ChannelPage />} />
 
 // Pass-related public routes
 <Route path="/p/:slug" element={<PassDetailsPage />} />
@@ -47,7 +44,7 @@ Routes accessible without authentication:
 <Route path="/watch/:passId" element={<WatchPassPage />} />
 
 // Public embed (outside auth wrapper)
-<Route path="/embed/:videoId" element={<EmbedVideo />} />
+<Route path="/embed/:videoId" element={<EmbedPage />} />
 
 // FAQ and info pages
 <Route path="/faq" element={<FAQPage />} />
@@ -58,32 +55,15 @@ Routes accessible without authentication:
 Routes for sign-in and registration:
 
 ```typescript
-// Traditional authentication
-<Route path="/sign-in/*" element={
-  <SignedOut>
-    <SignInPage />
-  </SignedOut>
-} />
-<Route path="/sign-up/*" element={
-  <SignedOut>
-    <SignUpPage />
-  </SignedOut>
-} />
+// Email and wallet on one page. JoinGate sends a person signed in to the page they asked for
+<Route path="/sign-in/*" element={<JoinGate><SignInPage /></JoinGate>} />
+<Route path="/sign-up/*" element={<JoinGate><SignUpPage /></JoinGate>} />
+<Route path="/sign-in-web3" element={/* goes to /sign-in, wallet open */} />
 
-// Web3 authentication
-<Route path="/sign-in-web3" element={<SignInWeb3 />} />
-
-// Onboarding flows
-<Route path="/onboarding" element={
-  <ProtectedRoute>
-    <OnboardingModal />
-  </ProtectedRoute>
-} />
-<Route path="/onboarding/web3" element={
-  <ProtectedRoute>
-    <OnboardingWeb3 />
-  </ProtectedRoute>
-} />
+// A new account: back to the page it came from, or one question
+<Route path="/onboarding" element={<ProtectedRoute><WelcomePage /></ProtectedRoute>} />
+// A new wallet account chooses its username first
+<Route path="/onboarding/web3" element={<ProtectedRoute><UsernamePage /></ProtectedRoute>} />
 ```
 
 ### Protected Routes
@@ -103,7 +83,7 @@ Routes requiring authentication:
 // User content management
 <Route path="/subscribed" element={
   <ProtectedRoute>
-    <SubscribedChannelPage />
+    <SubscriptionsPage />
   </ProtectedRoute>
 } />
 
@@ -247,19 +227,8 @@ Creator-specific state (within Creator Hub):
 ## 🛡️ Protected Routes
 
 ### 1. ProtectedRoute Component
-Basic authentication protection:
-
-```typescript
-const ProtectedRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const { isAuthenticated } = useAuth();
-  
-  if (!isAuthenticated) {
-    return <RedirectToSignIn />;
-  }
-  
-  return <>{children}</>;
-};
-```
+For a page that needs an account, by email or by wallet. A visitor goes to `/sign-in`, which keeps
+the page they asked for (`src/studio/site/join/returnTo.ts`) and opens it after the sign-in.
 
 ## 📁 Code Organization
 

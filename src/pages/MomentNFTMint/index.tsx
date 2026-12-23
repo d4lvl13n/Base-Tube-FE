@@ -1,7 +1,6 @@
 import React, { useState, useRef } from 'react';
 import { AnimatePresence, motion, useScroll, useSpring } from 'framer-motion';
-import Header from '../../components/common/Header';
-import Sidebar from '../../components/common/Sidebar';
+import PlainHeader from '../../components/common/PlainHeader';
 import { useGrowthMe } from '../../hooks/useGrowth';
 import {
   TimelineNode,
@@ -109,9 +108,8 @@ const MomentNFTMintPage: React.FC = () => {
 
   return (
     <div className="min-h-screen bg-[#09090B]">
-      <Header />
+      <PlainHeader />
       <div className="flex">
-        <Sidebar />
         <div className="flex-1 flex flex-col">
           {/* Hero Section */}
           <div className="min-h-screen flex items-center justify-center relative">

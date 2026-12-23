@@ -162,7 +162,7 @@ export const isValidHandle = (handle: string): boolean => {
 };
 
 // Add options interface to match backend
-export type ChannelSortOption = 'subscribers_count' | 'updatedAt' | 'createdAt';
+export type ChannelSortOption = 'subscribers_count' | 'last_video_at' | 'updatedAt' | 'createdAt';
 
 export interface GetChannelsOptions {
   page?: number;

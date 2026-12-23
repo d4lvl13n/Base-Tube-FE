@@ -3,7 +3,7 @@ import type { Pass } from '../../../../types/pass';
 import { supplyCapOf } from '../../../../utils/passTerms';
 import { hubCreatePass } from '../../../copy/hubCreatePass';
 import { Button, Notice, Thumb, Working } from '../../../ui';
-import { passImage } from '../passHelpers';
+import { passImage } from '../../../pass';
 import { PassPromise } from './PassPromise';
 import { PayoutFields, payoutProblems, payoutRequest, useLinkedWallet, type Payout } from './PayoutFields';
 import { ProblemNotice } from './ProblemNotice';

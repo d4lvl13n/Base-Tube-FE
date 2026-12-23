@@ -56,9 +56,9 @@
   display: none;
 }
 
-/* iOS zooms into a field whose text is under 16px. */
+/* iOS zooms into a field whose text is under 16px. `data-large`: a field that is already larger. */
 @media (pointer: coarse) {
-  .studio :where(input:not([type='checkbox'], [type='radio'], [type='color'], [type='file'], [type='range']), textarea, select) {
+  .studio :where(input:not([type='checkbox'], [type='radio'], [type='color'], [type='file'], [type='range'], [data-large]), textarea, select) {
     font-size: 1rem;
   }
 }
@@ -167,6 +167,18 @@
   scrollbar-width: none;
 }
 .st-scroll-x::-webkit-scrollbar { display: none; }
+
+/* Behind words that stand on a picture. */
+.st-shade {
+  /* design-check: allow white words stay readable over any picture */
+  background: linear-gradient(to top, rgb(0 0 0 / 0.82), rgb(0 0 0 / 0.42) 45%, transparent);
+}
+
+/* The same on a small picture, which often has words of its own at the bottom. */
+.st-shade-tile {
+  /* design-check: allow white words stay readable over any picture */
+  background: linear-gradient(to top, rgb(0 0 0 / 0.92), rgb(0 0 0 / 0.72) 45%, transparent);
+}
 
 /* What a key opens or closes does so at once (inputMode.ts). */
 :root[data-keys] :is(.st-pop, .st-scrim, .st-dialog, .st-panel)[data-state] { animation: none; }

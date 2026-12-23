@@ -1,13 +1,14 @@
 import React from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useClerk, useUser } from '@clerk/clerk-react';
-import { ChevronsUpDown, Clapperboard, CreditCard, House, ImagePlus, LifeBuoy, LogIn, LogOut, Mail, Ticket, UserRound, Wallet } from 'lucide-react';
+import { ChevronsUpDown, Clapperboard, CreditCard, History, House, ImagePlus, LifeBuoy, LogIn, LogOut, Ticket, UserRound } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { useMyProfile } from '../../hooks/useProfileData';
 import { AuthMethod } from '../../types/auth';
 import AIThumbnailsSignInOptions from '../../components/pages/CTREngine/components/AIThumbnailsSignInOptions';
 import { shell } from '../copy/shell';
-import { Avatar, Button, buttonClass, IconButton, Menu, MenuItem, MenuLink, MenuSeparator, Popover, Skeleton } from '../ui';
+import { signInFrom } from '../site/join/returnTo';
+import { Avatar, Button, buttonClass, ButtonLink, IconButton, Menu, MenuItem, MenuLink, MenuSeparator, Popover, Skeleton, Tooltip } from '../ui';
 import { useSession } from './useSession';
 
 export interface AccountMenuProps {
@@ -15,7 +16,7 @@ export interface AccountMenuProps {
   shape: 'row' | 'icon';
   side?: 'top' | 'right' | 'bottom';
   /** The part of Base.Tube it stands in: it links to the others. */
-  area?: 'studio' | 'hub' | 'profile';
+  area?: 'studio' | 'hub' | 'profile' | 'site';
   /** Missing where there is no help sheet. */
   onHelp?: () => void;
 }
@@ -26,23 +27,25 @@ export function AccountMenu(props: AccountMenuProps) {
   const session = useSession();
   if (session === 'loading') return <Skeleton className={shape === 'row' ? 'h-9 w-full' : 'size-9 rounded-full'} />;
   if (session === 'member') return <MemberMenu {...props} />;
+  if (area !== 'studio') return <SignInLink shape={shape} side={side} />;
   const trigger = shape === 'row'
     ? <Button variant="ghost" block className="justify-start px-2.5"><LogIn aria-hidden="true" />{shell.signIn}</Button>
     : side === 'right'
       ? <IconButton label={shell.signIn} side="right"><LogIn aria-hidden="true" /></IconButton>
       : <Button variant="secondary" size="sm">{shell.signIn}</Button>;
-  const align = shape === 'row' ? 'start' : 'end';
-  if (area !== 'studio') return (
-    <Menu label={shell.signIn} side={side} align={align} trigger={trigger}>
-      <MenuLink to="/sign-in" icon={<Mail aria-hidden="true" />}>{shell.signInWith.email}</MenuLink>
-      <MenuLink to="/sign-in-web3" icon={<Wallet aria-hidden="true" />}>{shell.signInWith.wallet}</MenuLink>
-    </Menu>
-  );
   return (
-    <Popover label={shell.signIn} side={side} align={align} className="w-72 p-1.5" trigger={trigger}>
+    <Popover label={shell.signIn} side={side} align={shape === 'row' ? 'start' : 'end'} className="w-72 p-1.5" trigger={trigger}>
       <AIThumbnailsSignInOptions />
     </Popover>
   );
+}
+
+/** One page holds every way in, and brings the person back here. */
+function SignInLink({ shape, side }: Pick<AccountMenuProps, 'shape' | 'side'>) {
+  const to = signInFrom(useLocation());
+  if (shape === 'row') return <ButtonLink to={to} variant="ghost" block className="justify-start px-2.5"><LogIn aria-hidden="true" />{shell.signIn}</ButtonLink>;
+  if (side !== 'right') return <ButtonLink to={to} size="sm">{shell.signIn}</ButtonLink>;
+  return <Tooltip label={shell.signIn} side="right"><Link to={to} aria-label={shell.signIn} className={buttonClass({ variant: 'ghost' }, 'w-9 px-0 coarse:w-11 coarse:px-0')}><LogIn aria-hidden="true" /></Link></Tooltip>;
 }
 
 function MemberMenu({ shape, side = 'top', area = 'studio', onHelp }: AccountMenuProps) {
@@ -78,7 +81,13 @@ function MemberMenu({ shape, side = 'top', area = 'studio', onHelp }: AccountMen
         </button>
       )}
     >
-      {area === 'profile' ? (
+      {area === 'site' ? (
+        <>
+          <MenuLink to="/profile" icon={<UserRound aria-hidden="true" />}>{shell.menu.profile}</MenuLink>
+          <MenuLink to="/profile/passes" icon={<Ticket aria-hidden="true" />}>{shell.menu.passes}</MenuLink>
+          <MenuLink to="/profile/history" icon={<History aria-hidden="true" />}>{shell.menu.history}</MenuLink>
+        </>
+      ) : area === 'profile' ? (
         <>
           <MenuLink to="/creator-hub" icon={<Clapperboard aria-hidden="true" />}>{shell.menu.creatorHub}</MenuLink>
           <MenuLink to="/ai-thumbnails/generate" icon={<ImagePlus aria-hidden="true" />}>{shell.menu.studio}</MenuLink>

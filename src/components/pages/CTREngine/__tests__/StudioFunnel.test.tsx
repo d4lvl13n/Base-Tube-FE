@@ -24,7 +24,7 @@ jest.mock('../../../../hooks/useStudioAccount', () => ({
   useStudioAccountState: () => ({ account: mockAccount, resolved: true, email: null }),
 }));
 // Clerk's sign-up and sign-in, in place in the gate or on the AI Thumbnails pages. Done, Clerk goes to `forceRedirectUrl`.
-jest.mock('../../../common/VerifiedEmailSignUp', () => jest.requireMock('@clerk/clerk-react').SignUp);
+jest.mock('../../../../studio/auth/VerifiedEmailSignUp', () => jest.requireMock('@clerk/clerk-react').SignUp);
 jest.mock('@clerk/clerk-react', () => {
   const { useNavigate: useRouterNavigate } = jest.requireActual('react-router-dom');
   const screen = (kind: string) => function ClerkScreen(props: any) {
@@ -61,7 +61,7 @@ function Where() {
   const location = useLocation();
   return <output data-testid="where">{location.pathname}</output>;
 }
-/** base.tube's onboarding, for sign-ups from outside AI Thumbnails (OnboardingModal): once done, it goes on. */
+/** base.tube's onboarding, for sign-ups from outside AI Thumbnails (WelcomePage): once done, it goes on. */
 function Onboarding() {
   const navigate = useNavigate();
   return <button type="button" onClick={() => navigate('/')}>Finish onboarding</button>;

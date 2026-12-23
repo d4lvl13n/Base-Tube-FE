@@ -7,7 +7,8 @@ import { Button, Skeleton, Table, Thumb, type TableColumn } from '../../ui';
 import { Amounts } from '../business/Amounts';
 import type { SaleState } from '../business/businessFormat';
 import { SaleBadge } from '../business/shared';
-import { isPublished, passHref, passImage, passPriceText, soldCount, soldText } from './passHelpers';
+import { passImage } from '../../pass';
+import { isPublished, passHref, passPriceText, soldCount, soldText } from './passHelpers';
 import { PassMenu } from './PassMenu';
 import { passState } from './passState';
 

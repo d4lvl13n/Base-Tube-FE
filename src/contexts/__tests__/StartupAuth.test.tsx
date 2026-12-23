@@ -1,6 +1,6 @@
 import React from 'react';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { AuthProvider, useAuth, type AuthContextType } from '../AuthContext';
 import { AuthCacheBoundary, AuthQueryProvider } from '../AuthQueryContext';
 import ProtectedRoute from '../../components/pages/ProtectedRoute';
@@ -28,10 +28,11 @@ function Page() {
   React.useEffect(() => { mounts += 1; }, []);
   return <><input aria-label="Draft" defaultValue="My draft" /><button onClick={auth.enableWallet}>Wallet</button></>;
 }
+const SignIn = () => <p>{(useLocation().state as { wallet?: boolean } | null)?.wallet ? 'Wallet sign-in' : 'Email sign-in'}</p>;
 function App({ privatePage = false }: { privatePage?: boolean }) {
   return <MemoryRouter initialEntries={['/']}><AuthQueryProvider><AuthProvider><AuthCacheBoundary>
     <Routes><Route path="/" element={privatePage ? <ProtectedRoute><Page /></ProtectedRoute> : <Page />} />
-      <Route path="/sign-in-web3" element={<p>Wallet sign-in</p>} /><Route path="/sign-in" element={<p>Email sign-in</p>} /></Routes>
+      <Route path="/sign-in" element={<SignIn />} /></Routes>
   </AuthCacheBoundary></AuthProvider></AuthQueryProvider></MemoryRouter>;
 }
 function walletState(): AuthContextType {

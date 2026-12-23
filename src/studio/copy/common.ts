@@ -22,6 +22,7 @@ export const common = {
   chooseOption: 'Choose an option',
   copy: 'Copy',
   copied: 'Copied',
+  lasts: (length: string) => `Length ${length}`,
   /** "Link" becomes "Copy link"; "API key" keeps its capitals. */
   copyThis: (thing: string) => `Copy ${/^[A-Z][a-z]/.test(thing) ? thing[0].toLowerCase() + thing.slice(1) : thing}`,
   copyFailed: 'Your browser blocked the copy. The text is selected: copy it with your keyboard.',

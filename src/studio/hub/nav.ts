@@ -1,13 +1,9 @@
 import { BarChart3, Briefcase, Clapperboard, DollarSign, Images, KeyRound, LayoutDashboard, Share2, Ticket, Tv, Users, Wallet } from 'lucide-react';
 import { hub } from '../copy/hub';
 import { activeNavPath, type NavItem } from '../shell/nav';
+import { ADD_VIDEOS, CREATE_CHANNEL, HUB_HOME, PASSES_OPEN } from './entry';
 
-/** Passes are not open everywhere yet: where they are closed, nothing about them is drawn. */
-export const PASSES_OPEN = process.env.REACT_APP_SHOW_PASSES === 'true';
-
-export const HUB_HOME = '/creator-hub';
-export const ADD_VIDEOS = '/creator-hub/uploads';
-export const CREATE_CHANNEL = '/create-channel';
+export { ADD_VIDEOS, CREATE_CHANNEL, HUB_HOME, PASSES_OPEN };
 
 const dashboard: NavItem = { path: HUB_HOME, label: hub.nav.dashboard, icon: LayoutDashboard, owns: [] };
 const videos: NavItem = {

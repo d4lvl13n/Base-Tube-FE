@@ -181,7 +181,7 @@ export const useCryptoDirectBuy = (passId?: string | null): CryptoDirectBuyResul
   const { switchChainAsync } = useSwitchChain();
   const wagmiConfig = useConfig();
   const client = useQueryClient();
-  // Using walletClient.sendTransaction to align with SignInWeb3 working path
+  // Using walletClient.sendTransaction like the wallet sign-in
   const { data: walletClient } = useWalletClient();
 
   // Phase state is exposed alongside the react-query mutation so the UI can

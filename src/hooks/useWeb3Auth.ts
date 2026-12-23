@@ -8,15 +8,15 @@ import { createWalletAuthPayload } from '../utils/walletAuth';
 import { STUDIO_SIGN_IN_PATH } from '../utils/studioAuth';
 
 /**
- * A wallet sign-in on the AI Thumbnails sign-in page is finished by that page
+ * A wallet sign-in on a sign-in page is finished by that page: AI Thumbnails'
  * (`/ai-thumbnails/auth/continue`: back to AI Thumbnails, a new account without
- * the onboarding screens). Anywhere else the routing after a wallet sign-in is
- * unchanged.
+ * the onboarding) and base.tube's (back to the page the person came from).
+ * Anywhere else it is routed here.
  */
-function onStudioWalletSignIn(): boolean {
+function onSignInPage(): boolean {
   if (typeof window === 'undefined') return false;
   const { pathname } = window.location;
-  return pathname === STUDIO_SIGN_IN_PATH || pathname.startsWith(`${STUDIO_SIGN_IN_PATH}/`);
+  return [STUDIO_SIGN_IN_PATH, '/sign-in'].some((page) => pathname === page || pathname.startsWith(`${page}/`));
 }
 
 interface AuthState {
@@ -186,7 +186,7 @@ export function useWeb3Auth({ isClerkAuthenticated = false, isClerkPending = fal
         const auth = await web3AuthApi.login(walletAddress, signature);
         handleAuthSuccess(auth);
 
-        if (!isOnSuccessPage && !onStudioWalletSignIn()) {
+        if (!isOnSuccessPage && !onSignInPage()) {
           navigate(
             auth.user.onboarding_status === 'PENDING' ? '/onboarding/web3' : '/',
             { replace: true }
@@ -211,7 +211,7 @@ export function useWeb3Auth({ isClerkAuthenticated = false, isClerkPending = fal
           const authData = await web3AuthApi.signup(walletAddress, signature);
           handleAuthSuccess(authData);
           const isOnSuccessPage = typeof window !== 'undefined' && window.location.pathname.startsWith('/pay/success');
-          if (!isOnSuccessPage && !onStudioWalletSignIn()) {
+          if (!isOnSuccessPage && !onSignInPage()) {
             navigate('/onboarding/web3', { replace: true });
           }
           return authData;

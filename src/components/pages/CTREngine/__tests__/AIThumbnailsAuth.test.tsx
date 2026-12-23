@@ -4,10 +4,9 @@ import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AIThumbnailsSignInPage, AIThumbnailsSignUpPage } from '../auth/AIThumbnailsAuthPage';
 import AIThumbnailsAuthContinue from '../auth/AIThumbnailsAuthContinue';
-import SignInPage from '../../SignInPage';
-import SignUpPage from '../../SignUpPage';
-import OnboardingModal from '../../OnboardingModal';
-import SignInWeb3 from '../../SignInWeb3';
+import SignInPage from '../../../../studio/site/join/SignInPage';
+import SignUpPage from '../../../../studio/site/join/SignUpPage';
+import WelcomePage from '../../../../studio/site/join/WelcomePage';
 import { onboardingApi } from '../../../../api/onboarding';
 import { subscriptionsApi } from '../../../../api/subscriptions';
 import { getWelcomeOffer } from '../../../../api/toolFunnel';
@@ -20,7 +19,7 @@ import { startPlanSignUp } from '../components/billing/billingActions';
 
 let mockClerk: { isLoaded: boolean; isSignedIn: boolean; user: any };
 // Clerk's components show the props they were given: where they go once done, and their links.
-jest.mock('../../../common/VerifiedEmailSignUp', () => jest.requireMock('@clerk/clerk-react').SignUp);
+jest.mock('../../../../studio/auth/VerifiedEmailSignUp', () => jest.requireMock('@clerk/clerk-react').SignUp);
 jest.mock('@clerk/clerk-react', () => ({
   useUser: () => mockClerk,
   SignIn: (props: any) => <section aria-label="Clerk sign-in" data-routing={props.routing} data-path={props.path ?? ''} data-done={props.forceRedirectUrl ?? ''} data-new-account={props.signUpForceRedirectUrl ?? ''} data-switch={props.signUpUrl ?? ''} />,
@@ -34,9 +33,8 @@ jest.mock('../../../../api/subscriptions', () => ({
   ...jest.requireActual('../../../../api/subscriptions'),
   subscriptionsApi: { getPlans: jest.fn(), getMe: jest.fn(), createCheckout: jest.fn() },
 }));
-jest.mock('../../../../hooks/useProfileData', () => ({ useApplyReferralCode: () => ({ isPending: false, mutate: jest.fn() }) }));
-jest.mock('../../OnboardingModal/OnboardingModalUI', () => ({ OnboardingModalUI: () => <p>base.tube onboarding screens</p> }));
-jest.mock('../../SignInWeb3/Styles', () => ({ SignInWeb3UI: () => <p>base.tube wallet sign-in</p> }));
+jest.mock('../../../../hooks/useProfileData', () => ({ useApplyReferralCode: () => ({ mutateAsync: jest.fn() }) }));
+jest.mock('../../../../hooks/useHomeData', () => ({ useFeaturedVideos: () => ({ data: [] }) }));
 
 const CONTINUE = '/ai-thumbnails/auth/continue';
 const DAY = 24 * 60 * 60 * 1000;
@@ -370,14 +368,14 @@ describe('base.tube\'s general pages are unchanged (as on main)', () => {
     expect(clerk).toHaveAttribute('data-new-account', '');
     expect(clerk).toHaveAttribute('data-switch', '/sign-up');
   });
-  it('/onboarding shows its screens', () => {
+  it('/onboarding shows its question', () => {
     clerkAccount(Date.now());
-    render(<MemoryRouter initialEntries={[`/onboarding${oldReturn}`]}><Routes><Route path="/onboarding" element={<OnboardingModal />} /><Route path="*" element={<Where />} /></Routes></MemoryRouter>);
-    expect(screen.getByText('base.tube onboarding screens')).toBeInTheDocument();
+    render(<MemoryRouter initialEntries={[`/onboarding${oldReturn}`]}><Routes><Route path="/onboarding" element={<WelcomePage />} /><Route path="*" element={<Where />} /></Routes></MemoryRouter>);
+    expect(screen.getByRole('heading', { name: 'What do you want to do first?' })).toBeInTheDocument();
   });
-  it('/sign-in-web3 still sends a PENDING wallet account to /onboarding/web3', () => {
+  it('/sign-in still sends a PENDING wallet account to /onboarding/web3', () => {
     walletAccount('PENDING');
-    render(<MemoryRouter initialEntries={[`/sign-in-web3${oldReturn}`]}><Routes><Route path="/sign-in-web3" element={<SignInWeb3 />} /><Route path="*" element={<Where />} /></Routes></MemoryRouter>);
+    render(<MemoryRouter initialEntries={[`/sign-in${oldReturn}`]}><Routes><Route path="/sign-in" element={<SignInPage />} /><Route path="*" element={<Where />} /></Routes></MemoryRouter>);
     expect(where().textContent).toBe('/onboarding/web3');
     expect(onboardingApi.completeOnboarding).not.toHaveBeenCalled();
   });

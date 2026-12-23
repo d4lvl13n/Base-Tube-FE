@@ -1,8 +1,8 @@
 import React from 'react';
 import { SignIn } from '@clerk/clerk-react';
-import SignUp from '../../../common/VerifiedEmailSignUp';
 import { clerkLook } from '../../../../studio/auth/clerkLook';
 import { FormSkeleton } from '../../../../studio/auth/FormSkeleton';
+import SignUp from '../../../../studio/auth/VerifiedEmailSignUp';
 import { STUDIO_AUTH_CONTINUE_PATH, STUDIO_SIGN_IN_PATH, STUDIO_SIGN_UP_PATH } from '../../../../utils/studioAuth';
 import '../../../../studio/auth/auth.css';
 
@@ -26,7 +26,7 @@ export const AIThumbnailsSignIn = React.memo(function AIThumbnailsSignIn({ routi
     appearance: clerkLook({ withSocialButtons, withSwitch: routing !== 'path' }),
   };
   return (
-    <div className={routing === 'path' ? 'st-auth st-auth-page' : 'st-auth'}>
+    <div className="st-auth">
       {routing === 'path' ? <SignIn routing="path" path={STUDIO_SIGN_IN_PATH} {...common} /> : <SignIn routing="virtual" {...common} />}
     </div>
   );
@@ -41,9 +41,9 @@ export function AIThumbnailsSignUp({ routing, withSocialButtons = true }: AIThum
     appearance: clerkLook({ withSocialButtons, withSwitch: routing !== 'path' }),
   };
   return (
-    <div className={routing === 'path' ? 'st-auth st-auth-page' : 'st-auth'}>
+    <div className="st-auth">
       {routing === 'path'
-        ? <SignUp social={withSocialButtons} routing="path" path={STUDIO_SIGN_UP_PATH} {...common} />
+        ? <SignUp social={withSocialButtons} withSwitch={false} routing="path" path={STUDIO_SIGN_UP_PATH} {...common} />
         : <SignUp social={withSocialButtons} routing="virtual" {...common} />}
     </div>
   );

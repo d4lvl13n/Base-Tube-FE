@@ -50,6 +50,8 @@ module.exports = {
         heading: ['1.25rem', { lineHeight: '1.75rem', letterSpacing: '-0.017em' }],
         display: ['1.625rem', { lineHeight: '2rem', letterSpacing: '-0.022em' }],
         hero: ['2.25rem', { lineHeight: '2.625rem', letterSpacing: '-0.03em' }],
+        // One title alone over a picture as large as the window.
+        stage: ['clamp(2.25rem, 1rem + 3.2vw, 4rem)', { lineHeight: '1.04', letterSpacing: '-0.04em' }],
       },
       boxShadow: {
         'st-raised': 'var(--st-shadow-raised)',

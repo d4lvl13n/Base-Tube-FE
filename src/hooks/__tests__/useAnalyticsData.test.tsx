@@ -4,7 +4,7 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import { statistics } from '../../studio/hub/analytics/queries';
 import { invalidationHelpers, queryKeys } from '../../utils/queryKeys';
 import { audienceReliableSince, invalidateChannelAnalytics, useAudienceAvailability, useChannelInsights } from '../useAnalyticsData';
-import { useChannelData } from '../useChannelData';
+import { channelQueryOptions } from '../../queries/publicContent';
 
 const mockApi = {
   getGrowthMetrics: jest.fn(),
@@ -60,7 +60,7 @@ it('asks again only for what depends on the period when the period changes', asy
 describe('after a video is published, edited or deleted', () => {
   const open = async () => {
     const { queryClient, wrapper } = setup();
-    const { result } = renderHook(() => ({ ...useStatistics(), channel: useChannelData(1) }), { wrapper });
+    const { result } = renderHook(() => ({ ...useStatistics(), channel: useQuery(channelQueryOptions(1)) }), { wrapper });
     await waitFor(() => expect(calls()).toEqual({ getGrowthMetrics: 1, getSocialMetrics: 1, getChannelDemographics: 0, getChannelInsights: 1, getChannelVideosPerformance: 1 }));
     await waitFor(() => expect(result.current.growth.isSuccess && result.current.videos.isSuccess && !result.current.insights.isLoading).toBe(true));
     await waitFor(() => expect(mockGetChannelById).toHaveBeenCalledTimes(1));
