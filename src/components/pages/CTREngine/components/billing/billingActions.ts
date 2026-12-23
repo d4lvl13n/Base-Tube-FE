@@ -13,6 +13,7 @@ import {
 } from '../../../../../utils/studioDraft';
 import { readStudioAuthOrigin, startStudioAuth } from '../../../../../utils/studioAuth';
 import { plainApiError } from '../../../../../utils/plainApiError';
+import { billing } from '../../../../../studio/copy/billing';
 import { ga4ClientId, trackEvent } from '../../../../../utils/analytics';
 import { rememberSubscriptionCheckout } from '../../../../../utils/subscriptionCheckoutReturn';
 
@@ -111,9 +112,9 @@ export async function resumePlanIntent(intent: PlanIntent): Promise<PlanIntentOu
     if (intent.trial) return { kind: 'no-trial' };
     const interval = intent.interval;
     if (await goToPlanCheckout(intent.planId, interval, { returnPath: intent.returnPath })) return { kind: 'checkout' };
-    return { kind: 'failed', message: 'Checkout is not available right now. Please try again in a moment.' };
+    return { kind: 'failed', message: billing.checkoutUnavailable };
   } catch (failure) {
     if (billingErrorDetails(failure).code === 'SUBSCRIPTION_EXISTS') return { kind: 'has-plan' };
-    return { kind: 'failed', message: plainApiError(failure, 'Checkout did not open. Please try again.').message };
+    return { kind: 'failed', message: plainApiError(failure, billing.checkoutFailed).message };
   }
 }

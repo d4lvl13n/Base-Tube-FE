@@ -71,6 +71,8 @@ export default function ConnectWalletButton({
         translateY: -1
       }}
       whileTap={{ scale: 0.95 }}
+      // Pressing is the button's: without this, the frame around it is one more stop for the Tab key.
+      tabIndex={-1}
       className="relative"
     >
       <WalletWrapper

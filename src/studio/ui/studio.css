@@ -1,0 +1,188 @@
+/*
+ * What Tailwind classes cannot say: the ground rules of a Studio surface and the
+ * few movements. Colours come from ../tokens.css.
+ *
+ * `.studio` is the root of every Studio surface: the frame, and each overlay that
+ * is drawn at the end of the page (dialogs, menus, toasts). Its rules weigh nothing, so the
+ * classes of the same element win: a tooltip is dark on light.
+ */
+:where(.studio) {
+  color-scheme: dark;
+  font-family: var(--st-font);
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  color: rgb(var(--st-fg));
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+  overflow-wrap: break-word;
+  scrollbar-width: thin;
+  scrollbar-color: rgb(255 255 255 / 0.14) transparent;
+}
+
+.studio :where(h1, h2, h3, h4) {
+  text-wrap-style: balance;
+}
+
+.studio :where(p) {
+  text-wrap-style: pretty;
+}
+
+.studio ::selection {
+  background: rgb(var(--st-accent) / 0.35);
+  color: rgb(var(--st-fg));
+}
+
+.studio :where(input, textarea, [contenteditable]) {
+  caret-color: rgb(var(--st-accent));
+}
+
+.studio :where(input, textarea)::placeholder {
+  color: rgb(var(--st-fg-3));
+  opacity: 1;
+}
+
+/* One focus ring everywhere. Fields draw their own on their frame. */
+.studio :where(a, button, summary, [role='button'], [role='tab'], [role='radio'], [role='switch'], [tabindex]):focus-visible {
+  outline: 2px solid rgb(var(--st-focus) / 0.85);
+  outline-offset: 2px;
+}
+
+.studio :where([tabindex='-1']):focus-visible {
+  outline: none;
+}
+
+.studio :where(input[type='search'])::-webkit-search-cancel-button {
+  display: none;
+}
+
+/* iOS zooms into a field whose text is under 16px. */
+@media (pointer: coarse) {
+  .studio :where(input:not([type='checkbox'], [type='radio'], [type='color'], [type='file'], [type='range']), textarea, select) {
+    font-size: 1rem;
+  }
+}
+
+/* ---- Overlays: open from their trigger, leave faster than they came. ---- */
+@keyframes st-pop-in {
+  from { opacity: 0; transform: scale(0.97) translateY(var(--st-from, 0)); }
+}
+@keyframes st-pop-out {
+  to { opacity: 0; transform: scale(0.98); }
+}
+@keyframes st-fade-in {
+  from { opacity: 0; }
+}
+@keyframes st-fade-out {
+  to { opacity: 0; }
+}
+@keyframes st-panel-in {
+  from { transform: translateX(100%); }
+}
+@keyframes st-panel-out {
+  to { transform: translateX(100%); }
+}
+@keyframes st-rise {
+  from { opacity: 0; transform: translateY(10px); }
+}
+
+.st-pop[data-state='open'],
+.st-pop[data-state='delayed-open'] {
+  animation: st-pop-in 160ms var(--st-ease-out);
+}
+.st-pop[data-side='bottom'] { --st-from: -4px; }
+.st-pop[data-side='top'] { --st-from: 4px; }
+.st-pop[data-state='instant-open'] { animation: none; }
+.st-pop[data-state='closed'] {
+  animation: st-pop-out 100ms ease forwards;
+}
+
+.st-scrim[data-state='open'] { animation: st-fade-in 200ms ease; }
+.st-scrim[data-state='closed'] { animation: st-fade-out 150ms ease forwards; }
+
+.st-dialog[data-state='open'] { animation: st-pop-in 220ms var(--st-ease-out); }
+.st-dialog[data-state='closed'] { animation: st-pop-out 140ms ease forwards; }
+
+.st-panel[data-state='open'] { animation: st-panel-in 360ms var(--st-ease-drawer); }
+.st-panel[data-state='closed'] { animation: st-panel-out 240ms var(--st-ease-drawer) forwards; }
+
+/* A phone shows a dialog as a sheet from the bottom, under the thumb. */
+@keyframes st-sheet-in {
+  from { transform: translateY(100%); }
+}
+@keyframes st-sheet-out {
+  to { transform: translateY(100%); }
+}
+@media (max-width: 639px) {
+  .st-dialog[data-state='open'],
+  .st-panel[data-state='open'] { animation: st-sheet-in 360ms var(--st-ease-drawer); }
+  .st-dialog[data-state='closed'],
+  .st-panel[data-state='closed'] { animation: st-sheet-out 220ms var(--st-ease-drawer) forwards; }
+}
+
+/* A page or a group arriving. Children wait their turn with --i. */
+.st-rise {
+  animation: st-rise 380ms var(--st-ease-out) backwards;
+  animation-delay: calc(var(--i, 0) * 45ms);
+}
+
+/* ---- Waiting ---- */
+@keyframes st-breathe {
+  50% { opacity: 0.55; }
+}
+.st-skeleton {
+  background: var(--st-fill);
+}
+.st-skeleton:not(:has(*)) {
+  animation: st-breathe 1.8s ease-in-out infinite;
+}
+
+/* A new image coming into focus. */
+@keyframes st-develop {
+  from { opacity: 0; filter: blur(18px) saturate(0.6); transform: scale(1.03); }
+}
+.st-develop {
+  animation: st-develop 900ms var(--st-ease-out) backwards;
+}
+
+/* A panel that opens in the page, without measuring it. */
+.st-unfold {
+  display: grid;
+  grid-template-rows: 1fr;
+  transition: grid-template-rows 240ms var(--st-ease-out), opacity 180ms ease;
+}
+.st-unfold[data-open='false'] {
+  grid-template-rows: 0fr;
+  opacity: 0;
+}
+.st-unfold > * {
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* Rows that scroll sideways fade at the end that holds more. */
+.st-scroll-x {
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+.st-scroll-x::-webkit-scrollbar { display: none; }
+
+/* What a key opens or closes does so at once (inputMode.ts). */
+:root[data-keys] :is(.st-pop, .st-scrim, .st-dialog, .st-panel)[data-state] { animation: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .st-pop[data-state],
+  .st-dialog[data-state='open'],
+  .st-panel[data-state='open'],
+  .st-rise,
+  .st-develop {
+    animation: st-fade-in 160ms ease;
+    animation-delay: 0ms;
+  }
+  .st-dialog[data-state='closed'],
+  .st-panel[data-state='closed'],
+  .st-pop[data-state='closed'] { animation: st-fade-out 100ms ease forwards; }
+  .st-skeleton { animation: none; }
+  .st-unfold { transition: opacity 120ms ease; }
+}

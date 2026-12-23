@@ -1,10 +1,10 @@
 import React, { createContext, useCallback, useContext, useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { CheckCircle, Coins } from "lucide-react";
 import { BuyCreditsModal } from "../BuyCreditsModal";
-import { studioButton, studioSecondary, StudioSpinner } from "./StudioControls";
+import { common } from "../../../../../studio/copy/common";
+import { paid } from "../../../../../studio/copy/paid";
+import { busyProps, Button, buttonClass, cn, Notice, Price, Spinner } from "../../../../../studio/ui";
 import { StudioErrorDetail } from "./StudioErrorDetail";
-import { studioCreditsLabel } from "../../../../../utils/studioPricing";
 import type { StudioActionState } from "../../../../../hooks/useStudioOperation";
 import {
   clearPendingPaidAction,
@@ -23,29 +23,17 @@ type Shortfall = "short" | "refused" | null;
 type ShortfallReport = (id: string, shortfall: Shortfall, action?: PendingPaidAction) => void;
 const ShortfallContext = createContext<ShortfallReport | null>(null);
 
-/** "Not enough credits — you have Y", with a real button that opens the credit packs. */
-function CreditsNotice({ availableCredits, onBuy, className = "" }: {
-  availableCredits?: number;
-  onBuy: () => void;
-  className?: string;
-}) {
+/** "Not enough credits", with the button that opens the credit packs. */
+function CreditsNotice({ onBuy, className }: { onBuy: () => void; className?: string }) {
   return (
-    <div role="alert" className={`flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-500/25 bg-amber-500/[.06] px-3 py-2 text-sm text-amber-100 ${className}`}>
-      <span className="inline-flex items-center gap-2">
-        <Coins className="h-4 w-4 shrink-0 text-amber-300" aria-hidden="true" />
-        {availableCredits === undefined ? "Not enough credits" : `Not enough credits — you have ${availableCredits}`}
-      </span>
-      <button type="button" className={`${studioButton} px-3 py-1.5`} onClick={onBuy}>
-        Buy credits
-      </button>
-    </div>
+    <Notice role="alert" className={className} title={paid.notEnough} action={<Button size="sm" onClick={onBuy}>{paid.getCredits}</Button>} />
   );
 }
 
 /**
  * One tool area (a Studio step, the create bar, a batch). Its priced buttons
  * stay disabled with their price when the balance does not cover them, and the
- * area shows a single "Not enough credits — you have Y · Buy credits" notice
+ * area shows a single "Not enough credits" notice
  * instead of one under every button.
  */
 export function StudioCreditsScope({ availableCredits, children, noticeClassName }: {
@@ -78,8 +66,6 @@ export function StudioCreditsScope({ availableCredits, children, noticeClassName
     <ShortfallContext.Provider value={report}>
       {reasons.length > 0 && (
         <CreditsNotice
-          // The count only when the balance itself is what stops a button.
-          availableCredits={reasons.includes("short") ? availableCredits : undefined}
           onBuy={() => setBuying(true)}
           className={noticeClassName}
         />
@@ -112,9 +98,13 @@ function usePendingPaidAction(actionId: string) {
   return { pending: pending && pending.id === actionId ? pending : null, consume };
 }
 
+/** The button alone, or in one piece with its options. */
+const ButtonGroup = ({ after, children }: { after?: React.ReactNode; children: React.ReactNode }) =>
+  after ? <div className="flex min-w-0 max-sm:w-full">{children}{after}</div> : <>{children}</>;
+
 /**
- * One click on a button that shows its price ("Generate 2 concepts · 30
- * credits", "Apply text · free"): the click quotes and starts the work. The
+ * One click on a button that shows its price ("Create 2 thumbnails", 30
+ * credits): the click quotes and starts the work. The
  * current shared balance decides before the click; a shortfall is told once by
  * the surrounding StudioCreditsScope (or here, outside any scope). A refusal,
  * or the rare changed price with its single confirmation, shows right below.
@@ -125,7 +115,7 @@ export function StudioPaidAction({
   onRun,
   disabled = false,
   working = false,
-  workingLabel = "Starting…",
+  workingLabel = paid.starting,
   running = null,
   availableCredits,
   unavailable = null,
@@ -137,11 +127,12 @@ export function StudioPaidAction({
   buttonClassName,
   className = "space-y-2",
   icon,
+  after,
   children,
   actionKey,
 }: {
   label: string;
-  /** The price on the button; 0 reads "free"; null shows no price. */
+  /** The price on the button; 0 (free) and null (unknown) show none. */
   credits: number | null;
   onRun: () => void;
   /** Nothing to send yet, or the page is busy. */
@@ -170,6 +161,8 @@ export function StudioPaidAction({
   /** The wrapper; `contents` lets the button and notices join a parent flex row. */
   className?: string;
   icon?: React.ReactNode;
+  /** Joined to the button's right side: its options. */
+  after?: React.ReactNode;
   /** What the work changes and keeps, shown above the button. */
   children?: React.ReactNode;
   /**
@@ -210,6 +203,7 @@ export function StudioPaidAction({
     shown.current = true;
     button.current?.scrollIntoView?.({ behavior: "smooth", block: "center" });
   }, [arrived]);
+  const busy = working || Boolean(running);
   const click = () => {
     if (pending) consume();
     if (type !== "submit") onRun();
@@ -220,34 +214,23 @@ export function StudioPaidAction({
   return (
     <div className={className}>
       {children}
-      {arrived && (
-        <p role="status" className="basis-full flex items-center gap-2 text-sm text-emerald-200">
-          <CheckCircle className="h-4 w-4 shrink-0 text-emerald-400" aria-hidden="true" />
-          Your credits arrived —
-        </p>
-      )}
+      {arrived && <p role="status" className="basis-full text-ui-sm text-st-success-fg">{paid.arrived}</p>}
+      <ButtonGroup after={after}>
       <button
         ref={button}
         type={type}
-        className={`${buttonClassName || (secondary ? studioSecondary : studioButton)}${arrived ? " ring-2 ring-emerald-400/70 ring-offset-2 ring-offset-[#09090B]" : ""}`}
-        disabled={disabled || working || Boolean(running) || short || Boolean(unavailable)}
-        aria-busy={working || Boolean(running) || undefined}
-        // A button that is working stays fully visible: greyed out reads as broken.
-        style={working || running ? { opacity: 1, cursor: "progress" } : undefined}
-        onClick={click}
+        className={cn(buttonClass({ variant: secondary ? "secondary" : "primary" }), buttonClassName, arrived && "outline outline-2 outline-offset-2 outline-st-success")}
+        disabled={!busy && (disabled || short || Boolean(unavailable))}
+        {...busyProps(busy, click)}
       >
-        {working || running ? <StudioSpinner className="mr-2 h-4 w-4" /> : icon}
-        {working
-          ? workingLabel
-          : running
-            ? running
-            : credits === null
-            ? label
-            : `${label} · ${studioCreditsLabel(credits)}`}
+        {busy ? <Spinner /> : icon}
+        {working ? workingLabel : running || label}
+        {!busy && <Price credits={credits} />}
       </button>
+      </ButtonGroup>
       {shortfall && !scope && (
         <>
-          <CreditsNotice availableCredits={short ? availableCredits : undefined} onBuy={() => setBuyingCredits(true)} className="basis-full" />
+          <CreditsNotice onBuy={() => setBuyingCredits(true)} className="basis-full" />
           {/* Outside any form or fieldset around the button (the create form, the editor). */}
           {createPortal(
             <BuyCreditsModal
@@ -261,30 +244,27 @@ export function StudioPaidAction({
         </>
       )}
       {unavailable && (
-        <p role="status" className="basis-full text-xs text-amber-200">
+        <p role="status" className="basis-full text-ui-sm text-st-warning-fg">
           {unavailable}
         </p>
       )}
       {problem && problem.kind !== "credits" && !(unavailable && problem.kind === "unavailable") && (
-        <p role="alert" className="basis-full text-xs text-red-200">
+        <p role="alert" className="basis-full text-ui-sm text-st-danger-fg">
           {problem.message}
           <StudioErrorDetail error={problem} />
         </p>
       )}
       {priceChange && onConfirm && !working && (
-        <p role="status" className="basis-full flex flex-wrap items-center gap-2 text-sm text-amber-200">
-          {credits === null
-            ? `This costs ${studioCreditsLabel(priceChange.credits)} —`
-            : `The price is now ${studioCreditsLabel(priceChange.credits)} —`}
-          <button
-            type="button"
-            className={studioSecondary}
+        <div role="status" className="flex basis-full flex-wrap items-center gap-x-3 gap-y-2 text-ui-sm text-st-fg">
+          {credits === null ? paid.priceIs(common.credits(priceChange.credits)) : paid.priceChanged(common.credits(priceChange.credits))}
+          <Button
+            size="sm"
             disabled={disabled || Boolean(unavailable) || (availableCredits !== undefined && availableCredits < priceChange.credits)}
             onClick={onConfirm}
           >
             {confirmLabel || label}
-          </button>
-        </p>
+          </Button>
+        </div>
       )}
     </div>
   );

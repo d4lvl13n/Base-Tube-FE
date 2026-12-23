@@ -37,12 +37,12 @@ it('reads only this tab’s accepted generation, reports actual results and retu
   followGeneration('clerk:bob', 'private', 'private');
   followGeneration(account, projectId, operationId);
   open();
-  expect(await screen.findByText('Saving images · 1 of 2 ready')).toBeVisible();
+  expect(await screen.findByText('1 of 2 thumbnails ready')).toBeVisible();
   expect(screen.getByRole('link')).toHaveAttribute('href', path);
   expect(api.operation).toHaveBeenCalledTimes(1);
   api.operation.mockResolvedValue(done);
   await act(async () => { await client.invalidateQueries({ queryKey: studioOperationKey(operationId, account) }); });
-  fireEvent.click(await screen.findByRole('link', { name: 'View results' }));
+  fireEvent.click(await screen.findByRole('link', { name: /Your thumbnails are ready/ }));
   await waitFor(() => expect(pendingGenerations(account)).toEqual([]));
   expect(pendingGenerations('clerk:bob')).toHaveLength(1);
   expect(api.operation).toHaveBeenCalledTimes(2);

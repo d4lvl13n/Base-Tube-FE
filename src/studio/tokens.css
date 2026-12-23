@@ -1,0 +1,71 @@
+/*
+ * Base.Tube Studio design tokens: the only place a Studio colour is written.
+ *
+ * Surfaces are pure neutral greys on purpose. A creator judges the colours of a
+ * thumbnail here, so the room around it must not tint them. Orange belongs to the
+ * one main action of a screen and to nothing else.
+ *
+ * Colours are RGB channels so Tailwind can add opacity: bg-st-accent/10.
+ */
+:root {
+  /* Surfaces, from the back of the room to the front. */
+  --st-shell: 10 10 10;
+  --st-surface: 17 17 17;
+  --st-raised: 24 24 24;
+  --st-overlay: 30 30 30;
+  --st-well: 12 12 12;
+
+  /* Ink. Every step passes 4.5:1 on every surface above. */
+  --st-fg: 237 237 237;
+  --st-fg-2: 168 168 168;
+  --st-fg-3: 142 142 142;
+
+  /* Fills and lines are white at low opacity: they work on any surface. */
+  --st-line: rgb(255 255 255 / 0.08);
+  --st-line-strong: rgb(255 255 255 / 0.15);
+  --st-fill: rgb(255 255 255 / 0.05);
+  --st-fill-hover: rgb(255 255 255 / 0.08);
+  --st-fill-active: rgb(255 255 255 / 0.11);
+
+  /* The main action. Dark ink on orange: 6.9:1 (white would be 2.8:1). */
+  --st-accent: 250 117 23;
+  --st-accent-hover: 255 138 51;
+  --st-accent-ink: 23 12 4;
+  --st-accent-fg: 255 159 92;
+
+  --st-danger: 239 91 91;
+  --st-danger-fg: 255 143 143;
+  --st-warning: 234 179 60;
+  --st-warning-fg: 245 200 105;
+  --st-success: 62 184 111;
+  --st-success-fg: 110 214 150;
+
+  --st-focus: 237 237 237;
+
+  /* Depth: a hairline of light on top, then a soft drop. */
+  --st-shadow-raised: inset 0 1px 0 rgb(255 255 255 / 0.04), 0 1px 2px rgb(0 0 0 / 0.3);
+  --st-shadow-composer: inset 0 1px 0 rgb(255 255 255 / 0.05), 0 1px 3px rgb(0 0 0 / 0.25), 0 12px 32px -12px rgb(0 0 0 / 0.5);
+  --st-shadow-composer-focus: 0 0 0 1px rgb(255 255 255 / 0.36), inset 0 1px 0 rgb(255 255 255 / 0.05), 0 20px 48px -16px rgb(0 0 0 / 0.7);
+  --st-shadow-float: 0 0 0 1px rgb(255 255 255 / 0.08), 0 16px 48px -8px rgb(0 0 0 / 0.6), 0 6px 12px -4px rgb(0 0 0 / 0.35);
+
+  --st-ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --st-ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --st-ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+
+  --st-font: "Geist Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+
+  --st-sidebar: 15.5rem;
+  --st-rail: 3.5rem;
+  --st-topbar: 3.25rem;
+  --st-tabbar: 3.5rem;
+}
+
+/* Asked for in the system settings: outlines anyone can see. */
+@media (prefers-contrast: more) {
+  :root {
+    --st-line: rgb(255 255 255 / 0.3);
+    --st-line-strong: rgb(255 255 255 / 0.55);
+    --st-fg-2: 200 200 200;
+    --st-fg-3: 184 184 184;
+  }
+}

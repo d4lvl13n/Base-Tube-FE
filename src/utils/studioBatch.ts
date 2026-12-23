@@ -1,3 +1,4 @@
+import { errors } from "../studio/copy/errors";
 import type { StudioProject, StudioQuoteInput } from "../types/thumbnailStudio";
 export function buildStudioBatchQuote(
   projects: StudioProject[],
@@ -5,7 +6,7 @@ export function buildStudioBatchQuote(
   quality: "standard" | "high",
 ): StudioQuoteInput {
   if (!projects.length || projects.length > 3)
-    throw new Error("Choose between one and three projects.");
+    throw new Error(errors.batch.howMany);
   if (
     projects.length > 1 &&
     (!projects[0].youtubeChannelId ||
@@ -13,16 +14,14 @@ export function buildStudioBatchQuote(
         (project) => project.youtubeChannelId !== projects[0].youtubeChannelId,
       ))
   )
-    throw new Error(
-      "Choose videos from the same verified YouTube channel. Add their YouTube links in each project first.",
-    );
+    throw new Error(errors.batch.oneChannel);
   // A hidden (archived) project is included: starting its work restores it.
   if (projects.some((project) => !project.currentRevision.brief.videoTitle.trim()))
-    throw new Error("Each project needs a video title before creation.");
+    throw new Error(errors.batch.needsTitle);
   const items = projects.flatMap((project) => {
     const count = counts[project.id] || 2;
     if (![1, 2].includes(count))
-      throw new Error("Choose one or two concepts per video.");
+      throw new Error(errors.batch.perVideo);
     return Array.from({ length: count }, (_, index) => ({
       projectId: project.id,
       revisionId: project.currentRevisionId,
@@ -30,6 +29,6 @@ export function buildStudioBatchQuote(
       input: { conceptIndex: index, conceptCount: count, quality },
     }));
   });
-  if (items.length > 6) throw new Error("A batch can create up to six images.");
+  if (items.length > 6) throw new Error(errors.batch.limit);
   return { items };
 }

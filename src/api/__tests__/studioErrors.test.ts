@@ -25,11 +25,11 @@ describe('rate-limit answers', () => {
   });
 
   it.each([
-    [null, 'Too many requests — try again in a moment.'],
-    [1, 'Too many requests — try again in 1 second.'],
-    [42, 'Too many requests — try again in 42 seconds.'],
-    [60, 'Too many requests — try again in 1 minute.'],
-    [540, 'Too many requests — try again in 9 minutes.'],
+    [null, 'Too many requests. Try again in a moment.'],
+    [1, 'Too many requests. Try again in 1 second.'],
+    [42, 'Too many requests. Try again in 42 seconds.'],
+    [60, 'Too many requests. Try again in 1 minute.'],
+    [540, 'Too many requests. Try again in 9 minutes.'],
   ])('words a wait of %p seconds', (seconds, message) => {
     expect(studioRateLimitMessage(seconds)).toBe(message);
   });
@@ -38,13 +38,13 @@ describe('rate-limit answers', () => {
     const blob = new Blob(['{}'], { type: 'application/json' });
     const error = studioRateLimitError({ response: { status: 429, headers: { 'retry-after': '120' }, data: blob } });
     expect(error).toBeInstanceOf(StudioRequestError);
-    expect(error).toMatchObject({ code: 'RATE_LIMIT_EXCEEDED', message: 'Too many requests — try again in 2 minutes.', details: { retryAfterSeconds: 120 } });
+    expect(error).toMatchObject({ code: 'RATE_LIMIT_EXCEEDED', message: 'Too many requests. Try again in 2 minutes.', details: { retryAfterSeconds: 120 } });
     expect(studioRateLimitError({ response: { status: 422 } })).toBeNull();
     expect(studioRateLimitError(new Error('Network Error'))).toBeNull();
   });
 
   it('never words a refused download as a generic failure', () => {
-    expect(studioDownloadErrorMessage({ response: { status: 429, headers: {}, data: {} } })).toBe('Too many requests — try again in a moment.');
+    expect(studioDownloadErrorMessage({ response: { status: 429, headers: {}, data: {} } })).toBe('Too many requests. Try again in a moment.');
   });
 });
 

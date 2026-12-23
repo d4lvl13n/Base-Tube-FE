@@ -1,9 +1,8 @@
-import { PlanChoices } from "../billing/PlanChoices";
 import React from "react";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { BuyCreditsModal, packYield } from "../BuyCreditsModal";
+import { BuyCreditsModal } from "../BuyCreditsModal";
 import { creditsApi } from "../../../../../api/credits";
 import { subscriptionsApi } from "../../../../../api/subscriptions";
 import { creditsReturnDestination, readPendingPaidAction } from "../../../../../utils/studioDraft";
@@ -65,7 +64,7 @@ const onCreator = {
   upgradeTo: "pro",
 };
 const preview = { planId: "pro", interval: "month", amountDueCents: 1240, currency: "usd", prorationDate: 111, creditsAddedNow: 840 };
-const generate = { id: "generate:3:high", label: "Generate 3 concepts", credits: 45 };
+const generate = { id: "generate:3:high", label: "Create 3 thumbnails", credits: 45 };
 
 let client: QueryClient;
 beforeEach(() => {
@@ -98,33 +97,33 @@ const open = (props: Partial<React.ComponentProps<typeof BuyCreditsModal>> = {})
   return onClose;
 };
 
-it("opens above the page in a portal with full pack names, what each buys and one checkout button with the price", async () => {
+it("opens above the page in a portal with what each pack makes and one button that says what it buys", async () => {
   open();
   const dialog = await screen.findByRole("dialog", { name: "Get more credits" });
   // Rendered on document.body, never inside the (transformed) page that opened it.
   expect(within(screen.getByTestId("page")).queryByRole("dialog")).not.toBeInTheDocument();
   expect(dialog).toHaveTextContent("You have 42 credits");
-  const pro = await within(dialog).findByRole("radio", { name: /Pro/ });
-  expect(pro).toHaveTextContent("Pro");
-  expect(pro).toHaveTextContent("Best value");
-  expect(pro).toHaveTextContent("Up to 13 thumbnails or 11 AI edits or 100 thumbnail reviews");
-  expect(pro).toHaveTextContent("$0.075 / credit");
   // The best value pack starts selected, so the usual purchase is one click.
-  expect(pro).toHaveAttribute("aria-checked", "true");
-  expect(screen.getByRole("button", { name: "Continue to secure checkout · $14.99" })).toBeEnabled();
-  fireEvent.click(within(dialog).getByRole("radio", { name: /Starter/ }));
-  expect(screen.getByRole("button", { name: "Continue to secure checkout · $9.99" })).toBeInTheDocument();
+  expect(await within(dialog).findByRole("radio", { name: /200 credits.*Best value.*Up to 13 thumbnails.*\$14\.99/ })).toBeChecked();
+  expect(within(dialog).getByRole("button", { name: "Buy 200 credits for $14.99" })).toBeEnabled();
+  fireEvent.click(within(dialog).getByRole("radio", { name: /100 credits.*Up to 6 thumbnails/ }));
+  expect(within(dialog).getByRole("button", { name: "Buy 100 credits for $9.99" })).toBeInTheDocument();
+  expect(within(dialog).getAllByRole("button", { name: /^(Buy|Start|Upgrade)/ })).toHaveLength(1);
   expect(dialog).toHaveTextContent("Secure payment by Stripe. You'll come back to this page.");
 });
 
 it("starts Stripe Checkout for the selected pack and returns to the same page", async () => {
   api.createCheckout.mockResolvedValue({ sessionId: "cs_1", url: "https://checkout.stripe.test/cs_1", pack: packs[1] });
   open();
-  fireEvent.click(await screen.findByRole("button", { name: /Continue to secure checkout · \$14\.99/ }));
+  fireEvent.click(await screen.findByRole("button", { name: "Buy 200 credits for $14.99" }));
   await waitFor(() => expect(api.createCheckout).toHaveBeenCalledWith("pro", "/ai-thumbnails/settings/credits", undefined));
   await waitFor(() => expect(window.location.href).toBe("https://checkout.stripe.test/cs_1"));
   expect(creditsReturnDestination()).toBe("/ai-thumbnails/settings/credits");
-  expect(screen.getByRole("button", { name: /Opening secure checkout/ })).toBeDisabled();
+  // Stripe is opening: nothing can be bought twice and the dialog stays.
+  expect(screen.getByRole("button", { name: "Buy 200 credits for $14.99" })).toHaveAttribute("aria-disabled", "true");
+  fireEvent.click(screen.getByRole("button", { name: "Buy 200 credits for $14.99" }));
+  expect(api.createCheckout).toHaveBeenCalledTimes(1);
+  screen.getAllByRole("radio").forEach((choice) => expect(choice).toBeDisabled());
 });
 
 it("shows the server's reason when checkout does not open, never the HTTP wording", async () => {
@@ -134,24 +133,25 @@ it("shows the server's reason when checkout does not open, never the HTTP wordin
     response: { status: 503, data: { success: false, error: { code: "STRIPE_UNAVAILABLE", message: "Payments are paused for a few minutes." } } },
   });
   open();
-  fireEvent.click(await screen.findByRole("button", { name: /Continue to secure checkout · \$14\.99/ }));
+  fireEvent.click(await screen.findByRole("button", { name: "Buy 200 credits for $14.99" }));
   expect(await screen.findByRole("alert")).toHaveTextContent("Payments are paused for a few minutes.");
   expect(screen.queryByText(/status code/)).not.toBeInTheDocument();
-  expect(screen.getByRole("button", { name: /Continue to secure checkout · \$14\.99/ })).toBeEnabled();
+  expect(screen.getByRole("button", { name: "Buy 200 credits for $14.99" })).toBeEnabled();
 });
 
 it("says in plain words when the packs do not load, and loads them again", async () => {
   api.getPacks.mockRejectedValueOnce({ isAxiosError: true, message: "Request failed with status code 500", response: { status: 500, data: {} } });
   open();
   expect(await screen.findByRole("alert")).toHaveTextContent("Credit packs did not load. Please try again.");
-  fireEvent.click(screen.getByRole("button", { name: "Try again" }));
-  expect(await screen.findByRole("radio", { name: /Pro/ })).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+  expect(await screen.findByRole("radio", { name: /200 credits/ })).toBeInTheDocument();
 });
 
-it("works out what a pack buys from the live prices only", () => {
-  expect(packYield(200, mockPricing as any)).toBe("Up to 13 thumbnails or 11 AI edits or 100 thumbnail reviews");
-  expect(packYield(15, mockPricing as any)).toBe("Up to 1 thumbnail or 0 AI edits or 7 thumbnail reviews");
-  expect(packYield(200, null)).toBeNull();
+it("reads nothing before its first opening", () => {
+  open({ isOpen: false });
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  expect(api.getPacks).not.toHaveBeenCalled();
+  expect(billing.getMe).not.toHaveBeenCalled();
 });
 
 describe("not enough credits for an action", () => {
@@ -159,20 +159,18 @@ describe("not enough credits for an action", () => {
     Object.assign(window.location, { pathname: "/ai-thumbnails/projects/project-1", search: "", href: "http://localhost:3000/ai-thumbnails/projects/project-1" });
   });
 
-  it("offers the plans to an account without one, each a single click with its price, remembering the action to resume", async () => {
+  it("offers an account without a plan the smallest one beside the packs, with its price on the button, remembering the action to resume", async () => {
     billing.createCheckout.mockResolvedValue({ url: "https://checkout.stripe.test/sub_1", sessionId: "cs_sub" });
     open({ pendingAction: generate });
     const dialog = await screen.findByRole("dialog", { name: "Get more credits" });
-    expect(dialog).toHaveTextContent("Generate 3 concepts costs 45.");
-    expect(await within(dialog).findByRole("button", { name: "Start Creator · $24/month" })).toBeEnabled();
-    expect(within(dialog).getByRole("button", { name: "Start Pro · $49/month" })).toBeEnabled();
-    // Packs stay offered below the plans.
-    expect(within(dialog).getByRole("button", { name: /Continue to secure checkout · \$14\.99/ })).toBeInTheDocument();
-    // Yearly shows the server's saving, not "2 months free".
-    fireEvent.click(within(dialog).getByRole("button", { name: "Yearly · save up to 33%" }));
-    fireEvent.click(within(dialog).getByRole("button", { name: "Start Creator · $199/year" }));
+    expect(dialog).toHaveTextContent("Create 3 thumbnails costs 45 credits. You have 42.");
+    fireEvent.click(await within(dialog).findByRole("radio", { name: /540 credits every month.*Creator plan, up to 36 thumbnails.*\$24 ?\/month/ }));
+    // Packs stay offered beside the plan; there is one button.
+    expect(within(dialog).getByRole("radio", { name: /200 credits/ })).not.toBeChecked();
+    expect(within(dialog).queryByRole("button", { name: /^Buy/ })).not.toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Start Creator for $24/month" }));
     await waitFor(() =>
-      expect(billing.createCheckout).toHaveBeenCalledWith({ intent: "paid", planId: "creator", interval: "year", returnPath: "/ai-thumbnails/projects/project-1" }),
+      expect(billing.createCheckout).toHaveBeenCalledWith({ intent: "paid", planId: "creator", interval: "month", returnPath: "/ai-thumbnails/projects/project-1" }),
     );
     await waitFor(() => expect(window.location.href).toBe("https://checkout.stripe.test/sub_1"));
     expect(creditsReturnDestination()).toBe("/ai-thumbnails/projects/project-1");
@@ -187,15 +185,12 @@ describe("not enough credits for an action", () => {
     billing.createCheckout.mockResolvedValue({ url: "https://checkout.stripe.test/trial_1", sessionId: "cs_trial", trialDays: 7 });
     open({ pendingAction: generate });
     const dialog = await screen.findByRole("dialog", { name: "Get more credits" });
-    const trial = await within(dialog).findByRole("region", { name: "Try Creator free for 7 days" });
-    expect(trial).toHaveTextContent("180 credits shared across thumbnails, AI edits and audits. Then $24/month. Cancel before day 8 and you pay nothing.");
-    // First in the window: before the plans and the packs.
-    const sections = within(dialog).getAllByRole("region").map((section) => section.getAttribute("aria-labelledby"));
-    expect(sections[0]).toBe(trial.getAttribute("aria-labelledby"));
-    // Every plan starts with the trial too, its price after it.
-    expect(within(dialog).getByRole("button", { name: "Start 7-day free trial · Pro" })).toBeEnabled();
-    expect(dialog).toHaveTextContent("then $49/month");
-    fireEvent.click(within(trial).getByRole("button", { name: "Start 7-day free trial" }));
+    const trial = await within(dialog).findByRole("radio", { name: /Try Creator free for 7 days.*180 credits\. Then \$24\/month\. Cancel before day 8 and you pay nothing\./ });
+    // First in the window, before the packs, and never picked for the creator.
+    expect(within(dialog).getAllByRole("radio")[0]).toBe(trial);
+    expect(trial).not.toBeChecked();
+    fireEvent.click(trial);
+    fireEvent.click(within(dialog).getByRole("button", { name: "Start 7-day free trial" }));
     await waitFor(() =>
       expect(billing.createCheckout).toHaveBeenCalledWith({ planId: "creator", interval: "month", returnPath }),
     );
@@ -204,18 +199,18 @@ describe("not enough credits for an action", () => {
     expect(readPendingPaidAction(returnPath)).toEqual({ ...generate, availableBefore: 42 });
   });
 
-  it("offers a subscriber the next plan with its charge read at once, upgrades in one click and hands the action back to the page", async () => {
+  it("offers a subscriber the next plan with its charge read at once, upgrades on its button and hands the action back to the page", async () => {
     billing.getMe.mockResolvedValue(onCreator as any);
     billing.getUpgradePreview.mockResolvedValue(preview as any);
     billing.upgrade.mockResolvedValue({ ...onCreator, subscription: { ...onCreator.subscription, planId: "pro", planName: "Pro" }, upgradeTo: "agency" } as any);
     const onClose = open({ pendingAction: generate });
     const dialog = await screen.findByRole("dialog", { name: "Get more credits" });
-    // No plan list for a subscriber, and no "get price" step: the charge is on the button.
-    const upgrade = await within(dialog).findByRole("button", { name: "Upgrade to Pro · pay $12.40 now" });
+    // No first plan for a subscriber, and no "get price" step: what it adds and charges is there at once.
+    fireEvent.click(await within(dialog).findByRole("radio", { name: /Upgrade to Pro.*840 credits now, then 1,800 a month.*\$12\.40 now.*then \$49\/month/ }));
     expect(billing.getUpgradePreview).toHaveBeenCalledWith("pro");
-    expect(within(dialog).queryByRole("button", { name: /^Start / })).not.toBeInTheDocument();
-    expect(dialog).toHaveTextContent("Adds 840 credits now.");
-    fireEvent.click(upgrade);
+    expect(within(dialog).queryByRole("radio", { name: /every month/ })).not.toBeInTheDocument();
+    expect(billing.upgrade).not.toHaveBeenCalled();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Upgrade to Pro, pay $12.40 now" }));
     await waitFor(() => expect(billing.upgrade).toHaveBeenCalledWith({ planId: "pro", prorationDate: 111 }));
     expect(billing.upgrade).toHaveBeenCalledTimes(1);
     // The window closes; the page's own button (not run here) is offered again.
@@ -231,8 +226,9 @@ describe("not enough credits for an action", () => {
     });
     billing.upgrade.mockResolvedValueOnce({ ...onCreator, upgradeTo: "agency" } as any);
     open({ pendingAction: generate });
-    fireEvent.click(await screen.findByRole("button", { name: "Upgrade to Pro · pay $12.40 now" }));
-    const changed = await screen.findByRole("button", { name: "Upgrade to Pro · pay $13.10 now" });
+    fireEvent.click(await screen.findByRole("radio", { name: /Upgrade to Pro.*\$12\.40/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Upgrade to Pro, pay $12.40 now" }));
+    const changed = await screen.findByRole("button", { name: "Upgrade to Pro, pay $13.10 now" });
     expect(billing.upgrade).toHaveBeenCalledTimes(1);
     fireEvent.click(changed);
     await waitFor(() => expect(billing.upgrade).toHaveBeenLastCalledWith({ planId: "pro", prorationDate: 222 }));
@@ -243,7 +239,8 @@ describe("not enough credits for an action", () => {
     billing.getUpgradePreview.mockResolvedValue(preview as any);
     billing.upgrade.mockRejectedValue({ response: { status: 402, data: { success: false, error: { code: "PAYMENT_FAILED", message: "Card declined" } } } });
     const onClose = open({ pendingAction: generate });
-    fireEvent.click(await screen.findByRole("button", { name: "Upgrade to Pro · pay $12.40 now" }));
+    fireEvent.click(await screen.findByRole("radio", { name: /Upgrade to Pro.*\$12\.40/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Upgrade to Pro, pay $12.40 now" }));
     expect(await screen.findByText("Your card was declined. Update it in Manage billing.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Manage billing" })).toBeEnabled();
     expect(onClose).not.toHaveBeenCalled();
@@ -252,22 +249,66 @@ describe("not enough credits for an action", () => {
 });
 
 
-it("shows maximum thumbnail allowances and the shared-credit restriction on full monthly and yearly cards", () => {
-  render(<QueryClientProvider client={client}><MemoryRouter>
-    <PlanChoices catalog={catalog as any} signedIn={false} variant="page" context={{}} />
-  </MemoryRouter></QueryClientProvider>);
-  for (const count of [36, 120, 300]) expect(screen.getByText(`Up to ${count} AI thumbnails per month`)).toBeInTheDocument();
-  expect(screen.getByText(/Maximum when all credits are used for new thumbnails/)).toHaveTextContent('AI edits, thumbnail reviews and channel audits use the same balance and reduce the number you can generate.');
-  expect(screen.queryByText(/videos a month/)).not.toBeInTheDocument();
-  fireEvent.click(screen.getByRole('button', { name: /Yearly/ }));
-  for (const count of [36, 120, 300]) expect(screen.getByText(`Up to ${count} AI thumbnails per month`)).toBeInTheDocument();
-  expect(screen.getByText(/Billed \$199 once a year/)).toBeInTheDocument();
+it("marks a pack that would not cover the action, and links to the full comparison with the action remembered", async () => {
+  Object.assign(window.location, { pathname: "/ai-thumbnails/projects/project-1", search: "" });
+  open({ pendingAction: { id: "generate:10:high", label: "Create 10 thumbnails", credits: 150 } });
+  const dialog = await screen.findByRole("dialog", { name: "Get more credits" });
+  expect(await within(dialog).findByRole("radio", { name: /100 credits.*Not enough for this/ })).toBeEnabled();
+  expect(within(dialog).getByRole("radio", { name: /200 credits/ })).toHaveAccessibleName(expect.not.stringContaining("Not enough"));
+  const compare = within(dialog).getByRole("link", { name: "Compare plans" });
+  expect(compare).toHaveAttribute("href", "/ai-thumbnails/pricing?return=%2Fai-thumbnails%2Fprojects%2Fproject-1");
+  fireEvent.click(compare);
+  expect(readPendingPaidAction("/ai-thumbnails/projects/project-1")).toMatchObject({ id: "generate:10:high" });
 });
 
-it("shows the same thumbnail allowances and shared-credit explanation in the purchase dialog", async () => {
+it("says what a thumbnail, an edit and an audit each cost, or that they share the credits while that is unknown", async () => {
   open();
-  const dialog = await screen.findByRole('dialog', { name: 'Get more credits' });
-  for (const count of [36, 120, 300]) expect(await within(dialog).findByText(new RegExp(`Up to ${count} AI thumbnails per month`))).toBeInTheDocument();
-  expect(dialog).toHaveTextContent('Generation: 15 credits · AI edit: 18 credits · Thumbnail review: from 2 credits.');
-  expect(dialog).toHaveTextContent('AI edits, thumbnail reviews and channel audits use the same balance');
+  const dialog = await screen.findByRole("dialog", { name: "Get more credits" });
+  expect(dialog).toHaveTextContent("Edits and audits use the same credits as thumbnails.");
+  expect(await within(dialog).findByText(/^Thumbnails, edits and audits use the same credits: 15 for a thumbnail, 18 for an edit, 2 or more for an audit\./)).toHaveTextContent("Pack credits never expire.");
+});
+
+it("works again after the browser's Back button from Stripe", async () => {
+  api.createCheckout.mockResolvedValue({ sessionId: "cs_1", url: "https://checkout.stripe.test/cs_1", pack: packs[1] });
+  open();
+  fireEvent.click(await screen.findByRole("button", { name: "Buy 200 credits for $14.99" }));
+  await waitFor(() => expect(window.location.href).toBe("https://checkout.stripe.test/cs_1"));
+  // The browser shows the page it kept, as it was left.
+  act(() => { window.dispatchEvent(Object.assign(new Event("pageshow"), { persisted: true })); });
+  expect(screen.getByRole("button", { name: "Buy 200 credits for $14.99" })).toBeEnabled();
+});
+
+describe("an upgrade opened from the settings", () => {
+  const onPro = { ...onCreator, subscription: { ...onCreator.subscription, planId: "pro", planName: "Pro", amountCents: 4900 }, upgradeTo: "agency" };
+  const quotes = async (id: string) => (id === "pro" ? preview : { ...preview, planId: "agency", amountDueCents: 5000, prorationDate: 333, creditsAddedNow: 2000 }) as any;
+  beforeEach(() => {
+    billing.getMe.mockResolvedValue(onCreator as any);
+    billing.getUpgradePreview.mockImplementation(quotes as any);
+  });
+
+  it("closes once paid, and a second click never buys the next plan up", async () => {
+    billing.upgrade.mockResolvedValue(onPro as any);
+    const onClose = open();
+    fireEvent.click(await screen.findByRole("radio", { name: /Upgrade to Pro/ }));
+    const button = screen.getByRole("button", { name: /Upgrade to Pro, pay/ });
+    fireEvent.click(button);
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+    screen.queryAllByRole("button", { name: /Upgrade to .*pay/ }).forEach((next) => fireEvent.click(next));
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 50)); });
+    expect(billing.upgrade).toHaveBeenCalledTimes(1);
+  });
+
+  it("never shows one plan's changed amount on another plan", async () => {
+    billing.upgrade.mockRejectedValueOnce({
+      response: { status: 409, data: { success: false, error: { code: "PRICE_CHANGED", message: "x", details: { amountDueCents: 1310, currency: "usd", prorationDate: 222 } } } },
+    });
+    open();
+    fireEvent.click(await screen.findByRole("radio", { name: /Upgrade to Pro/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Upgrade to Pro, pay/ }));
+    await screen.findByRole("button", { name: "Upgrade to Pro, pay $13.10 now" });
+    // The account moved to Pro elsewhere: the plan offered is now Agency.
+    await act(async () => { client.setQueriesData({ predicate: (query) => (query.state.data as any)?.upgradeTo === "pro" }, onPro); });
+    expect(await screen.findByRole("radio", { name: /Upgrade to Agency.*\$50/ })).toBeInTheDocument();
+    expect(document.body).not.toHaveTextContent("$13.10");
+  });
 });

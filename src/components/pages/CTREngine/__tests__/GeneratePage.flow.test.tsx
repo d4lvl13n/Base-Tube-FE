@@ -19,7 +19,7 @@ jest.mock('../../../../api/subscriptions', () => ({ ...jest.requireActual('../..
 jest.mock('../../../../api/thumbnailStudio', () => ({ thumbnailStudioApi: { createProject: jest.fn(), quote: jest.fn(), start: jest.fn() }, studioError: jest.fn() }));
 jest.mock('../AIThumbnailsLayout', () => ({ __esModule: true, default: ({ children }: any) => <>{children}</> }));
 jest.mock('../StudioCreatePage', () => ({ __esModule: true, default: () => <p>Studio create screen</p> }));
-jest.mock('../components/ThumbnailFormatSelector', () => ({ ThumbnailFormatSelector: ({ onFormatChange }: any) => <button type="button" onClick={() => onFormatChange('short')}>Portrait</button> }));
+jest.mock('../../../../studio/create/TemplateRow', () => ({ TemplateRow: () => null }));
 
 const offer = getWelcomeOffer as jest.Mock;
 const plans = subscriptionsApi.getPlans as jest.Mock;
@@ -48,11 +48,8 @@ beforeEach(() => {
 });
 afterEach(() => client.clear());
 const page = (path = '/ai-thumbnails/generate') => <QueryClientProvider client={client}><MemoryRouter initialEntries={[path]}><StudioFunnelBridge /><GeneratePage /></MemoryRouter></QueryClientProvider>;
-const choose = (label: string, option: string) => {
-  fireEvent.click(screen.getByLabelText(label));
-  fireEvent.click(screen.getByRole('option', { name: option }));
-};
-const createAccount = () => screen.getByRole('button', { name: 'Create a free account to generate' });
+const settings = (name: string) => fireEvent.click(screen.getByRole('button', { name: new RegExp(`^${name}`) }));
+const createAccount = () => screen.getByRole('button', { name: 'Create a free account' });
 
 it('sends signed-in creators to the Studio', () => {
   ctr = { isAuthenticated: true, isAnonymous: false, usageAccess: null, isLoadingQuota: false };
@@ -63,28 +60,27 @@ it('waits for the account before choosing a screen', () => {
   ctr = { isAuthenticated: false, isAnonymous: false, usageAccess: null, isLoadingQuota: false };
   render(page());
   expect(screen.getByRole('status')).toHaveTextContent('Loading your account');
-  expect(screen.queryByRole('button', { name: 'Create a free account to generate' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Create a free account' })).not.toBeInTheDocument();
 });
 
 it('a visitor writes the brief on the same form, and the one button creates an account with the welcome credits it gets', async () => {
   render(page());
   expect(screen.getByRole('heading', { name: 'What’s your video about?' })).toBeInTheDocument();
-  expect(createAccount()).toBeDisabled();
   fireEvent.change(screen.getByLabelText('Video title or idea'), { target: { value: 'Ocean music' } });
   expect(createAccount()).toBeEnabled();
-  expect(await screen.findByText('New accounts get 50 free credits — enough for one generation, one edit and an audit.')).toBeInTheDocument();
+  expect(await screen.findByText('New accounts get 50 free credits, enough for one thumbnail, one edit and an audit.')).toBeInTheDocument();
   // No free generation, no price, no account-only pickers, and nothing that bypasses the gate.
-  expect(screen.queryByRole('button', { name: /^Generate/ })).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: /^Create \d/ })).not.toBeInTheDocument();
   expect(screen.queryByText(/free generation/i)).not.toBeInTheDocument();
-  expect(screen.queryByText(/Channel profile/)).not.toBeInTheDocument();
-  expect(screen.queryByText('Your look')).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Style' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Add' })).not.toBeInTheDocument();
   expect(screen.queryByRole('link', { name: /Sign in/ })).not.toBeInTheDocument();
 });
 
 it('says when today’s welcome credits are all given, and promises no credits while the offer is unknown', async () => {
   offer.mockResolvedValue({ credits: 50, available: false, resetsAt: '2030-01-02T00:00:00.000Z' });
   const view = render(page());
-  expect(await screen.findByText('Today’s welcome credits are all given — create your account now and get them tomorrow.')).toBeInTheDocument();
+  expect(await screen.findByText('Today’s welcome credits are all given. Create your account now and get them tomorrow.')).toBeInTheDocument();
   view.unmount();
   client.clear();
   offer.mockRejectedValue(new Error('Network Error'));
@@ -110,14 +106,17 @@ it('without the welcome gift (the default), the button and the gate lead to the 
 it('opens the account gate for "generate", keeps the brief and starts nothing', async () => {
   render(page());
   fireEvent.change(screen.getByLabelText('Video title or idea'), { target: { value: 'Ocean music' } });
-  fireEvent.click(screen.getByText('Portrait'));
-  choose('Text on the thumbnail', 'Use my exact words');
-  fireEvent.change(screen.getByLabelText('Initial headline'), { target: { value: 'CALM WAVES' } });
-  fireEvent.click(screen.getByRole('button', { name: /Before and after/ }));
-  choose('Number of concepts', '3');
+  fireEvent.click(screen.getByRole('radio', { name: 'Short' }));
+  settings('Image');
+  fireEvent.click(screen.getByRole('radio', { name: 'My words' }));
+  fireEvent.change(screen.getByLabelText('Your words'), { target: { value: 'CALM WAVES' } });
+  fireEvent.click(screen.getByRole('radio', { name: 'Before, after' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Number and quality' }));
+  fireEvent.click(await screen.findByRole('radio', { name: '3' }));
+  fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
   fireEvent.click(createAccount());
   const gate = await screen.findByRole('dialog');
-  expect(gate).toHaveTextContent('Generating needs a free account');
+  expect(gate).toHaveTextContent('Create your free account');
   expect(await within(gate).findByText('50 free credits')).toBeInTheDocument();
   expect(gate).toHaveTextContent('New accounts get 50 free credits once the email is verified.');
   expect(loadEmailGate()).toMatchObject({ phase: 'form', reason: 'generate', open: true });
@@ -130,20 +129,21 @@ it('opens the account gate for "generate", keeps the brief and starts nothing', 
   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   expect(screen.getByLabelText('Video title or idea')).toHaveValue('Ocean music');
   fireEvent.click(createAccount());
-  expect(await screen.findByRole('dialog')).toHaveTextContent('Generating needs a free account');
+  expect(await screen.findByRole('dialog')).toHaveTextContent('Create your free account');
 });
 
 it('restores the visitor’s brief after a full remount and discards it on request', () => {
   const view = render(page());
   fireEvent.change(screen.getByLabelText('Video title or idea'), { target: { value: 'Keep my idea' } });
-  choose('Text on the thumbnail', 'Use my exact words');
-  fireEvent.change(screen.getByLabelText('Initial headline'), { target: { value: 'EXACT WORDS' } });
+  settings('Image');
+  fireEvent.click(screen.getByRole('radio', { name: 'My words' }));
+  fireEvent.change(screen.getByLabelText('Your words'), { target: { value: 'EXACT WORDS' } });
   expect(loadStudioDraft()?.draft).toMatchObject({ videoTitle: 'Keep my idea', headline: 'EXACT WORDS', textMode: 'exact' });
   view.unmount();
   render(page());
   expect(screen.getByLabelText('Video title or idea')).toHaveValue('Keep my idea');
-  expect(screen.getByLabelText('Initial headline')).toHaveValue('EXACT WORDS');
-  fireEvent.click(screen.getByRole('button', { name: 'Discard draft' }));
+  expect(screen.getByLabelText('Your words')).toHaveValue('EXACT WORDS');
+  fireEvent.click(screen.getByRole('button', { name: 'Clear' }));
   expect(screen.getByLabelText('Video title or idea')).toHaveValue('');
   expect(loadStudioDraft()).toBeNull();
 });

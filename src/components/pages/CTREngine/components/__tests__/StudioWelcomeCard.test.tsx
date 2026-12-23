@@ -15,7 +15,7 @@ const signedIn = (account: string, createdAt: number | null = Date.now()) => {
   mockState = { account, resolved: true, email: null, createdAt };
 };
 const card = (path = '/ai-thumbnails/generate') => render(<MemoryRouter initialEntries={[path]}><StudioWelcomeCard /></MemoryRouter>);
-const welcome = () => screen.queryByRole('region', { name: 'Welcome to base.tube AI Thumbnails' });
+const welcome = () => screen.queryByRole('region', { name: 'Welcome to Base.Tube Studio' });
 
 beforeEach(() => {
   localStorage.clear();
@@ -29,7 +29,7 @@ it('a new account that signed up from AI Thumbnails sees it once, with the chann
   noteStudioAuthStart();
   signedIn('clerk:new');
   const first = card();
-  expect(await screen.findByRole('region', { name: 'Welcome to base.tube AI Thumbnails' })).toBeInTheDocument();
+  expect(await screen.findByRole('region', { name: 'Welcome to Base.Tube Studio' })).toBeInTheDocument();
   expect(screen.getByRole('link', { name: 'Set up your channel style' })).toHaveAttribute('href', '/ai-thumbnails/settings/style');
   expect(screen.queryByText(/credits added/)).not.toBeInTheDocument();
   first.unmount();
@@ -67,7 +67,7 @@ it.each([
   saveEmailGate({ reason: 'generate', open: false, updatedAt: Date.now(), phase: 'awaiting_sign_in', flow: 'sign-up', marketingConsent: false, signUpStartedAt: Date.now() });
   signedIn('clerk:new');
   card();
-  expect(await screen.findByRole('region', { name: 'Welcome to base.tube AI Thumbnails' })).toBeInTheDocument();
+  expect(await screen.findByRole('region', { name: 'Welcome to Base.Tube Studio' })).toBeInTheDocument();
   const confirm = jest.fn().mockResolvedValue({ ...answer, signupCredits: 50, balance: { balance: 50, reserved: 0, available: 50 }, consentRecorded: false, welcomeSent: false });
   await act(async () => { await startEmailGateConfirm('clerk:new', { confirm }); });
   expect(confirm).toHaveBeenCalledTimes(1);
@@ -94,7 +94,7 @@ it('a new wallet account from AI Thumbnails (completed quietly) sees it; another
   noteStudioWelcome('web3:7');
   signedIn('web3:7', null);
   const wallet = card();
-  expect(await screen.findByRole('region', { name: 'Welcome to base.tube AI Thumbnails' })).toBeInTheDocument();
+  expect(await screen.findByRole('region', { name: 'Welcome to Base.Tube Studio' })).toBeInTheDocument();
   wallet.unmount();
   // An existing wallet account signing in from AI Thumbnails: only the sign-in screen was noted.
   noteStudioAuthStart();

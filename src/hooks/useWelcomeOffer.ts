@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { getWelcomeOffer } from "../api/toolFunnel";
+import { offer as text } from "../studio/copy/offer";
 import type { SubscriptionTrial } from "../types/subscription";
 import type { WelcomeOffer } from "../types/toolFunnel";
 
@@ -37,18 +38,13 @@ export function useWelcomeOffer(): WelcomeOfferView {
 
 export function welcomeTerms(offer: WelcomeOfferView): string {
   if (!offer.validDays || !offer.credits || offer.givenOut) return "";
-  const usage = offer.credits === 180 ? " for about 2 videos" : "";
-  return `Use them${usage} within ${offer.validDays} days. No card or subscription required.`;
+  return text.terms(offer.validDays, offer.credits === 180);
 }
 
 /** "50 free credits". */
-export const freeCreditsText = (credits: number) => `${credits} free credits`;
+export const freeCreditsText = (credits: number) => text.freeCredits(credits);
 
-export const WELCOME_CREDITS_GIVEN_OUT = "Today’s welcome credits are all given — create your account now and get them tomorrow.";
-
-/** "try any plan free for 7 days, with thumbnails for 2 videos included". */
-const trialOfferText = (trial: SubscriptionTrial) =>
-  `try any plan free for ${trial.days} day${trial.days === 1 ? "" : "s"}, with thumbnails for ${trial.videos} video${trial.videos === 1 ? "" : "s"} included`;
+export const WELCOME_CREDITS_GIVEN_OUT = text.givenOut;
 
 /**
  * The line under the visitor's "Create a free account to generate" button: the
@@ -60,17 +56,17 @@ export function visitorWelcomeLine(offer: WelcomeOfferView, trial: SubscriptionT
     return offer.givenOut
       ? WELCOME_CREDITS_GIVEN_OUT
       : offer.validDays
-        ? `New accounts get ${offer.credits} free credits. ${welcomeTerms(offer)}`
-        : `New accounts get ${offer.credits} free credits — enough for one generation, one edit and an audit.`;
-  if (trial) return `The account is free. Then ${trialOfferText(trial)}. Cancel before day ${trial.days + 1} and you pay nothing.`;
-  return "The account is free. Generating uses credits from a plan or a pack.";
+        ? `${text.newAccounts(offer.credits)} ${welcomeTerms(offer)}`
+        : text.newAccountsUse(offer.credits);
+  if (trial) return text.freeThenTrial(trial);
+  return text.freeThenCredits;
 }
 
 /** The account gate's line under its title: the gift when it is on, else the free trial, else how creating is paid for. */
 export function gateOfferLine(offer: WelcomeOfferView, trial: SubscriptionTrial | null = null): string | null {
   if (offer.credits !== null) return null; // The gate shows the gift itself (with the amount highlighted).
-  if (trial) return `The account is free. After signing up, ${trialOfferText(trial)}.`;
-  return "The account is free. Creating and editing use credits from a plan or a pack.";
+  if (trial) return text.freeAfterTrial(trial);
+  return text.freeThenCredits;
 }
 
 /**
@@ -79,23 +75,23 @@ export function gateOfferLine(offer: WelcomeOfferView, trial: SubscriptionTrial 
  * readable day.
  */
 export function welcomeGrantWhen(grantOn: string | null | undefined): string {
-  if (!grantOn) return "tomorrow";
+  if (!grantOn) return text.tomorrow;
   const dateOnly = /^\d{4}-\d{2}-\d{2}$/.test(grantOn);
   const time = Date.parse(dateOnly ? `${grantOn}T00:00:00Z` : grantOn);
-  if (!Number.isFinite(time)) return "tomorrow";
-  return `on ${new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", ...(dateOnly ? { timeZone: "UTC" } : {}) }).format(time)}`;
+  if (!Number.isFinite(time)) return text.tomorrow;
+  return text.onDay(new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", ...(dateOnly ? { timeZone: "UTC" } : {}) }).format(time));
 }
 
 /** The gate after a confirmation that deferred the welcome credits to another day. */
 export function deferredWelcomeMessage(credits: number | null, grantOn: string | null | undefined): string {
-  return `Today’s welcome credits are all given. Your ${credits ? `${credits} credits` : "welcome credits"} will be added ${welcomeGrantWhen(grantOn)}.`;
+  return text.deferred(credits, welcomeGrantWhen(grantOn));
 }
 
 /** A visitor's audit refused because today's free audits are used up on the platform (429 ANONYMOUS_AUDIT_CAPACITY). */
 export function auditCapacityMessage(offer: WelcomeOfferView, trial: SubscriptionTrial | null = null): string {
   if (offer.credits !== null && !offer.givenOut)
-    return `Free audits are used up for today. Create a free account to get ${offer.credits} credits.`;
+    return text.auditsUsedUp.credits(offer.credits);
   if (offer.credits === null && trial)
-    return `Free audits are used up for today. Create a free account, then try any plan free for ${trial.days} days to keep auditing.`;
-  return "Free audits are used up for today. Create a free account to keep auditing with credits.";
+    return text.auditsUsedUp.trial(trial.days);
+  return text.auditsUsedUp.plain;
 }

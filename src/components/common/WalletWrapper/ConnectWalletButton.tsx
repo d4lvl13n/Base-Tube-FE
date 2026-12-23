@@ -11,7 +11,7 @@ export default function ConnectWalletButton({ className, customText }: { classNa
   const [attempt, setAttempt] = useState(0);
   const WalletButton = useMemo(() => lazy(() => import('./ConnectWalletButtonRuntime')), [attempt]);
   const buttonText = requested ? 'Loading wallet…' : customText || 'Connect Wallet';
-  const placeholder = <motion.div className="relative" whileHover={{ scale: 1.05, translateY: -1 }} whileTap={{ scale: 0.95 }}>
+  const placeholder = <motion.div className="relative" tabIndex={-1} whileHover={{ scale: 1.05, translateY: -1 }} whileTap={{ scale: 0.95 }}>
     <button type="button" aria-label={buttonText} onClick={() => { enableWallet?.(); setRequested(true); }}
       className={`${connectWalletButtonStyles} ${className || ''}`}>
       <div className="opacity-70 group-hover:opacity-100 transition-opacity md:mr-2"><Wallet className="w-5 h-5 md:w-4 md:h-4" /></div>

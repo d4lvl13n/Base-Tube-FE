@@ -1,0 +1,56 @@
+import React from 'react';
+import { Link } from 'react-router-dom';
+import { type ControlledThumbnailEditor, PreciseThumbnailEditor, type ThumbnailEditAction } from '../../components/common/PreciseThumbnailEditor';
+import type { StudioVersion } from '../../types/thumbnailStudio';
+import { project as text } from '../copy/project';
+import { buttonClass } from '../ui';
+import { editLimits, editRole } from './edits';
+import { ImageChecks } from './ImageChecks';
+import { PanelBody } from './panel';
+import { FailedWork, Paid } from './parts';
+import { useWorkspace } from './useWorkspace';
+
+/** Changing the thumbnail on screen: anything in the image, or its text. */
+export function EditTab() {
+  const { target: current, versions, work, project, checking, fixes } = useWorkspace();
+  if (!current) return <PanelBody><p className="py-10 text-center text-ui text-st-fg-2">{versions.length ? text.edit.choose : text.edit.none}</p></PanelBody>;
+  const editor: ControlledThumbnailEditor = {
+    version: { id: current.id, imageUrl: '', editing: current.editing ?? undefined, parentVersionId: current.parentVersionId },
+    onRequestEdit: (source, instruction, target, words, preserve) => work.edit(String(source.id), instruction, target, words, preserve),
+    onRequestOverlay: (source, words) => work.overlay(String(source.id), words),
+    pending: work.operation.busy || Boolean(project.saveError),
+    editCredits: work.editCredits,
+    startWith: fixes,
+    renderAction: (action) => <EditAction version={current} action={action} />,
+  };
+  return (
+    <PanelBody>
+      <FailedWork actions={['edit', 'overlay']} />
+      <ImageChecks version={current} checking={checking} />
+      <PreciseThumbnailEditor controlled={{ ...editor, panel: 'change' }} />
+      <div className="border-t border-st-line pt-5"><PreciseThumbnailEditor controlled={{ ...editor, panel: 'text' }} /></div>
+      {current.kind === 'composition' && <Link to={`/ai-thumbnails/projects/compose?version=${current.id}`} className={buttonClass({ variant: 'secondary', block: true })}>{text.edit.compose}</Link>}
+    </PanelBody>
+  );
+}
+
+/** While one change of this image is made, its button turns and the others wait. */
+function EditAction({ version, action }: { version: StudioVersion; action: ThumbnailEditAction }) {
+  const { work, data } = useWorkspace();
+  const editing = work.editing(version.id);
+  const limits = action.role !== 'change' ? '' : editLimits(data.currentRevision.brief, { kind: action.target, text: action.text, preserve: action.preserve });
+  return (
+    <Paid
+      action={work.keys.ofEditor(version.id, action)}
+      label={action.label}
+      credits={action.kind === 'overlay' ? 0 : work.editCredits}
+      secondary={action.secondary}
+      disabled={action.disabled || Boolean(editing)}
+      running={editing && editRole(editing) === action.role ? text.running.edit : null}
+      buttonClassName="w-full"
+      onRun={action.run}
+    >
+      {limits && <p className="text-ui-sm text-st-fg-2">{limits}</p>}
+    </Paid>
+  );
+}

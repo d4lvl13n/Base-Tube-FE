@@ -1,4 +1,6 @@
 import React from 'react';
+import { common } from '../../../studio/copy/common';
+import { Working } from '../../../studio/ui';
 import AIThumbnailsLayout from './AIThumbnailsLayout';
 import useCTREngine from '../../../hooks/useCTREngine';
 import { useStudioAccount } from '../../../hooks/useStudioAccount';
@@ -16,7 +18,7 @@ const GeneratePage: React.FC = () => {
   if (ctr.isAuthenticated) return <StudioCreatePage key={account} access={ctr} />;
   if (ctr.isAnonymous) return <VisitorCreatePage usageAccess={ctr.usageAccess} isLoadingQuota={ctr.isLoadingQuota} />;
   return <AIThumbnailsLayout usageAccess={ctr.usageAccess} isLoadingQuota={ctr.isLoadingQuota}>
-    <p role="status" className="text-zinc-300">Loading your account…</p>
+    <p role="status"><Working>{common.loadingAccount}</Working></p>
   </AIThumbnailsLayout>;
 };
 export default GeneratePage;

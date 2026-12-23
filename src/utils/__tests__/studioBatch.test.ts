@@ -22,7 +22,7 @@ it("rejects mixed or unverified channels before any quote", () => {
       {},
       "high",
     ),
-  ).toThrow(/same verified/);
+  ).toThrow(/same YouTube channel/);
   expect(() =>
     buildStudioBatchQuote(
       [
@@ -32,7 +32,7 @@ it("rejects mixed or unverified channels before any quote", () => {
       {},
       "high",
     ),
-  ).toThrow(/same verified/);
+  ).toThrow(/same YouTube channel/);
 });
 it("rejects oversized batches, invalid counts and empty briefs, and includes hidden projects", () => {
   expect(() =>
@@ -45,7 +45,7 @@ it("rejects oversized batches, invalid counts and empty briefs, and includes hid
   const project = studioProject();
   expect(() =>
     buildStudioBatchQuote([project], { [project.id]: 3 }, "high"),
-  ).toThrow(/one or two/);
+  ).toThrow(/one or two thumbnails/);
   // A hidden (archived) project is priced like any other: starting its work restores it.
   expect(buildStudioBatchQuote([studioProject({ archived: true })], {}, "high").items).toHaveLength(2);
   project.currentRevision.brief.videoTitle = "";

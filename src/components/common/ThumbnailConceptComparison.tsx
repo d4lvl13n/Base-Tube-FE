@@ -1,139 +1,65 @@
-import { thumbnailMediaUrl } from '../../utils/thumbnailMediaUrl';
-import React, { useEffect, useRef, useState } from 'react';
-import { ctrApi } from '../../api/ctr';
-import { AuditContext, CTRUsageAccess, ThumbnailAudit } from '../../types/ctr';
-import { updateCTRUsageFromOperation } from '../../utils/usageAccess';
+import React from 'react';
+import { Check } from 'lucide-react';
+import type { ThumbnailAudit } from '../../types/ctr';
+import { type ComparisonOptions, useComparison } from '../../studio/compose/useComparison';
+import { editor } from '../../studio/copy/editor';
+import { Button, Disclosure, InfoTip, Notice, Price, Thumb } from '../../studio/ui';
 
-export interface ComparisonConcept {
-  id: string;
-  imageUrl: string;
-  name: string;
+export type { ComparisonConcept } from '../../studio/compose/useComparison';
+
+const text = editor.comparison;
+
+/** Several thumbnails side by side, with what an AI audience says of each. */
+export function ThumbnailConceptComparison(props: ComparisonOptions) {
+  const { candidates, compare, busy, error, access, allowed, pending, total, remaining, shared } = useComparison(props);
+  const quota = access?.mode === 'quota';
+  return (
+    <section aria-label={text.title} className="my-5 rounded-2xl bg-st-raised p-4 text-ui text-st-fg sm:p-5">
+      <div className="flex min-h-9 flex-wrap items-center justify-between gap-3">
+        <h3 className="flex items-center gap-1.5 text-title font-semibold">{text.title}<InfoTip label={text.title}>{text.info}</InfoTip></h3>
+        {pending > 0 || busy ? (
+          <Button loading={busy} disabled={Boolean(access) && !allowed} onClick={() => void compare()}>
+            {busy ? text.running : !access ? text.loadAccess : <>{text.run(pending)}<Price credits={total} /></>}
+          </Button>
+        ) : (
+          <p role="status" className="flex items-center gap-1.5 text-ui-sm text-st-fg-2"><Check aria-hidden="true" className="size-4" />{text.done}</p>
+        )}
+      </div>
+      {quota && pending > 0 && <p className="mt-2 text-ui-sm text-st-fg-2">{text.allowance(pending, remaining === -1 ? text.unlimited : String(remaining))}</p>}
+      {access && !allowed && pending > 0 && !busy && <p role="status" className="mt-2 text-ui-sm text-st-warning-fg">{access.mode === 'credits' && total === undefined ? text.noPrice : text.notEnough}</p>}
+      {error && <Notice tone="danger" className="mt-3">{error}</Notice>}
+      <ul className="mt-4 grid gap-x-3 gap-y-5 sm:grid-cols-2 md:grid-cols-3">
+        {candidates.map(({ id, imageUrl, name, audit, failure }) => (
+          <li key={id} className="min-w-0">
+            <Thumb src={imageUrl} alt={name} fit="contain" />
+            <div className="mt-2 flex items-start justify-between gap-3">
+              <h4 className="min-w-0 break-words text-ui-sm font-medium">{name}</h4>
+              {audit && <span className="shrink-0 text-ui-sm font-semibold tabular-nums">{text.score(audit.overallScore.toFixed(1))}</span>}
+            </div>
+            {audit ? <Opinion audit={audit} confidence={!shared} /> : failure && <p className="mt-1 text-ui-sm text-st-danger-fg">{failure}</p>}
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
 }
 
-export function ThumbnailConceptComparison({ concepts, context, onComplete, usageAccess }: {
-  usageAccess?: CTRUsageAccess | null;
-  concepts: ComparisonConcept[];
-  context?: AuditContext;
-  onComplete?: () => void | Promise<void>;
-}) {
-  const [localAccess, setAccess] = useState<CTRUsageAccess | null>(null);
-  const access = usageAccess === undefined ? localAccess : usageAccess;
-  const [results, setResults] = useState<Record<string, ThumbnailAudit>>({});
-  const [failures, setFailures] = useState<Record<string, string>>({});
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
-  const running = useRef(false);
-  const mounted = useRef(true);
-  const contextKey = JSON.stringify([context?.title || '', context?.description || '', context?.niche || '', context?.tags || []]);
-  const candidates = concepts.slice(0, 5);
-  const keyFor = (concept: ComparisonConcept) => JSON.stringify([concept.imageUrl, contextKey]);
-  const signature = JSON.stringify(candidates.map(keyFor));
-  const latestSignature = useRef(signature);
-  latestSignature.current = signature;
-  const usesSharedAccess = usageAccess !== undefined;
-  const complete = useRef(onComplete);
-  complete.current = onComplete;
-  const pending = candidates.filter((concept, index) => !results[keyFor(concept)] && candidates.findIndex(candidate => keyFor(candidate) === keyFor(concept)) === index);
-  const rate = access?.mode === 'credits' ? access.pricing?.ctr.auditWithPersonas : undefined;
-  const total = rate === undefined ? undefined : rate * pending.length;
-  const remaining = access?.mode === 'quota' ? access.quota.audit.remaining : undefined;
-  const allowed = access?.mode === 'credits'
-    ? total !== undefined && access.creditInfo.available >= total
-    : remaining !== undefined && (remaining === -1 || remaining >= pending.length);
-
-  useEffect(() => {
-    mounted.current = true;
-    if (!usesSharedAccess) ctrApi.getQuota().then(value => { if (mounted.current) setAccess(value); }).catch(() => {
-      if (mounted.current) setError('Could not load audit access. Retry below.');
-    });
-    return () => { mounted.current = false; };
-  }, [usesSharedAccess]);
-
-  const compare = async () => {
-    if (running.current || !pending.length) return;
-    if (!access) {
-      try { if (usageAccess === undefined) setAccess(await ctrApi.getQuota()); else await complete.current?.(); setError(''); }
-      catch { setError('Could not load audit access. Please try again.'); }
-      return;
-    }
-    if (!allowed) return;
-    running.current = true;
-    setBusy(true);
-    setError('');
-    try {
-      for (const concept of pending) {
-        if (!mounted.current || latestSignature.current !== signature) break;
-        const key = keyFor(concept);
-        try {
-          const result = await ctrApi.auditThumbnail({ imageUrl: concept.imageUrl, includePersonas: true, context });
-          if (!mounted.current) break;
-          if (!result.audit || !Number.isFinite(result.audit.overallScore)) throw new Error('The audit returned no usable assessment.');
-          setResults(previous => ({ ...previous, [key]: result.audit }));
-          setFailures(previous => ({ ...previous, [key]: '' }));
-          if (usageAccess === undefined) setAccess(previous => previous ? updateCTRUsageFromOperation(previous, result, 'audit') || previous : previous);
-        } catch (failure: any) {
-          if (!mounted.current) break;
-          const message = failure.response?.data?.error?.message || failure.message || 'Assessment failed. Retry this concept.';
-          setFailures(previous => ({ ...previous, [key]: message }));
-          if ([401, 402, 429].includes(failure.response?.status)) {
-            setError(message);
-            break;
-          }
-        } finally {
-          // A paid request can settle even after the creator has left this page.
-          if (usesSharedAccess) {
-            try { await complete.current?.(); } catch { /* Keep assessments when a balance refresh fails. */ }
-          }
-        }
-      }
-    } finally {
-      running.current = false;
-      if (mounted.current) {
-        setBusy(false);
-        try {
-          if (usageAccess === undefined) {
-            const nextAccess = await ctrApi.getQuota();
-            if (mounted.current) setAccess(nextAccess);
-          }
-        } catch { /* Keep the last server-provided access state. */ }
-        try { if (!usesSharedAccess && mounted.current) await complete.current?.(); } catch { /* Assessments remain usable if the surrounding balance refresh fails. */ }
-      }
-    }
-  };
-
-  return <section className="my-5 rounded-xl border border-white/10 bg-black/25 p-4 text-white" aria-label="Concept comparison">
-    <div className="flex flex-wrap items-center justify-between gap-3">
-      <div>
-        <h3 className="font-semibold">Compare concepts with audience personas</h3>
-        <p className="mt-1 text-xs text-gray-400">AI assessments of these images, not measured CTR or real audience votes. Editing an image requires a new assessment.</p>
-      </div>
-      <button type="button" onClick={compare} disabled={busy || !pending.length || (!!access && !allowed)} className="rounded-lg bg-white px-4 py-2 text-sm font-semibold text-black disabled:opacity-40">
-        {busy ? 'Comparing…' : !access ? 'Load audit access' : pending.length ? `Compare ${pending.length} concept${pending.length === 1 ? '' : 's'}` : 'Comparison complete'}
-      </button>
+function Opinion({ audit, confidence }: { audit: ThumbnailAudit; confidence: boolean }) {
+  const lines = [[text.strength, audit.strengths?.[0]], [text.weakness, audit.weaknesses?.[0]], [text.suggestion, audit.suggestions?.[0]]].filter(([, value]) => value);
+  const votes = audit.personaVotes?.votes ?? [];
+  return (
+    <div className="mt-1 text-ui-sm">
+      {confidence && audit.confidence && <p className="text-st-fg-3">{text.confidence(audit.confidence)}</p>}
+      <dl className="mt-2 space-y-2">
+        {lines.map(([label, value]) => <div key={label}><dt className="text-st-fg-3">{label}</dt><dd className="text-st-fg-2">{value}</dd></div>)}
+      </dl>
+      <Disclosure summary={text.opinions} className="mt-1">
+        {votes.length ? (
+          <ul className="space-y-3">
+            {votes.map((vote, index) => <li key={index}><p className="font-medium text-st-fg">{vote.personaName} {vote.wouldClick ? text.clicks : text.skips}</p><p className="text-st-fg-2">{vote.reasoning}</p></li>)}
+          </ul>
+        ) : <p className="text-st-fg-2">{text.noOpinions}</p>}
+      </Disclosure>
     </div>
-    {access?.mode === 'credits' && <p className="mt-2 text-xs text-gray-400">{total === undefined ? 'Audit pricing unavailable.' : `Up to ${total} credits for the remaining assessments. ${access.creditInfo.available} available.`}</p>}
-    {access?.mode === 'quota' && <p className="mt-2 text-xs text-gray-400">Uses {pending.length} audits from your allowance. {remaining === -1 ? 'Unlimited' : remaining} remaining.</p>}
-    {access && !allowed && pending.length > 0 && <p className="mt-2 text-xs text-orange-300">Not enough audit allowance or credits for this comparison.</p>}
-    {error && <p role="alert" className="mt-2 text-sm text-red-300">{error}</p>}
-    <div className="mt-4 grid gap-3 md:grid-cols-3">
-      {candidates.map(concept => {
-        const key = keyFor(concept);
-        const audit = results[key];
-        return <article key={concept.id} className="rounded-lg border border-white/10 p-3">
-          <img loading="lazy" decoding="async" src={thumbnailMediaUrl(concept.imageUrl)} alt={concept.name} className="aspect-video w-full rounded object-contain bg-black" />
-          <h4 className="mt-2 text-sm font-semibold">{concept.name}</h4>
-          {audit ? <>
-            <p className="mt-2 text-sm">AI assessment: {audit.overallScore.toFixed(1)}/10 {!usesSharedAccess && <span className="text-xs text-gray-400">({audit.confidence} confidence)</span>}</p>
-            {audit.strengths?.[0] && <p className="mt-2 text-xs text-emerald-300">Strength: {audit.strengths[0]}</p>}
-            {audit.weaknesses?.[0] && <p className="mt-2 text-xs text-orange-300">Weakness: {audit.weaknesses[0]}</p>}
-            {audit.suggestions?.[0] && <p className="mt-2 text-xs text-gray-300">Suggested change: {audit.suggestions[0]}</p>}
-            <details className="mt-3 text-xs">
-              <summary className="cursor-pointer text-gray-300">Persona feedback</summary>
-              {audit.personaVotes?.votes?.length ? audit.personaVotes.votes.map((vote, index) => <p key={index} className="mt-2 text-gray-400"><strong className="text-white">{vote.personaName}: {vote.wouldClick ? 'would click' : 'would skip'}</strong><br />{vote.reasoning}</p>) : <p className="mt-2 text-gray-400">Persona feedback unavailable for this assessment.</p>}
-            </details>
-          </> : <p className="mt-2 text-xs text-gray-400">{failures[key] || 'Not assessed yet.'}</p>}
-        </article>;
-      })}
-    </div>
-  </section>;
+  );
 }

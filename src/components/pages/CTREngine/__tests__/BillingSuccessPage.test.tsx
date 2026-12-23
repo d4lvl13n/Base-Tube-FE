@@ -5,13 +5,15 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import BillingSuccessPage, { BILLING_MAX_POLLS, BILLING_POLL_INTERVAL_MS } from "../BillingSuccessPage";
 import { subscriptionsApi } from "../../../../api/subscriptions";
 import { notifyStudioUsageChanged } from "../../../../hooks/useStudioBalance";
+import { wayBackLabel } from "../../../../studio/billing/wayBack";
+import { readStudioAuthOrigin } from "../../../../utils/studioAuth";
 
 jest.mock("../../../../api/subscriptions", () => ({ subscriptionsApi: { getMe: jest.fn() } }));
 let mockGenerationCredits: number | null = 15;
+let mockAccount = "clerk:alice";
 jest.mock("../../../../hooks/useCTREngine", () => ({ __esModule: true, default: () => ({ usageAccess: mockGenerationCredits === null ? null : { mode: "credits", pricing: { ctr: { generatePerConcept: mockGenerationCredits } } }, isLoadingQuota: false }) }));
-jest.mock("../AIThumbnailsLayout", () => ({ __esModule: true, default: ({ children }: any) => <main>{children}</main> }));
 jest.mock("../../../../hooks/useStudioAccount", () => ({
-  useStudioAccountState: () => ({ account: "clerk:alice", resolved: true, email: null }),
+  useStudioAccountState: () => ({ account: mockAccount, resolved: true, email: null }),
   useStudioAccount: () => "clerk:alice",
 }));
 jest.mock("../../../../hooks/useStudioBalance", () => ({ notifyStudioUsageChanged: jest.fn() }));
@@ -36,6 +38,7 @@ beforeEach(() => {
   jest.useFakeTimers();
   jest.clearAllMocks();
   mockGenerationCredits = 15;
+  mockAccount = "clerk:alice";
   sessionStorage.clear();
   client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
 });
@@ -79,10 +82,10 @@ it("reads the plan every 2 seconds until it is active with its credits, then say
   await nextPoll();
   await settle();
   expect(screen.getByRole("heading", { name: "You're on Creator" })).toBeInTheDocument();
-  expect(screen.getByText("Up to 36 AI thumbnails if used only for generation.")).toBeInTheDocument();
+  expect(screen.getByText("540 plan credits are ready, enough for up to 36 thumbnails.")).toBeInTheDocument();
   expect(getMe).toHaveBeenCalledTimes(3);
   expect(notifyStudioUsageChanged).toHaveBeenCalled();
-  expect(screen.getByRole("link", { name: /Back to where you were/ })).toHaveAttribute("href", "/ai-thumbnails/projects/project-1");
+  expect(screen.getByRole("link", { name: "Back to your project" })).toHaveAttribute("href", "/ai-thumbnails/projects/project-1");
   // No more reads once confirmed.
   await nextPoll();
   expect(getMe).toHaveBeenCalledTimes(3);
@@ -96,12 +99,13 @@ it("after about a minute reports pending activation without promising a payment 
   expect(screen.getByRole("heading", { name: "Still waiting for your plan" })).toBeInTheDocument();
   expect(screen.getByRole("status")).toHaveTextContent("Your plan and credits have not appeared yet.");
   expect(screen.getByRole("status")).toHaveTextContent("Do not start another checkout.");
+  expect(screen.getByText("Payment reference cs_1")).toBeInTheDocument();
   expect(getMe).toHaveBeenCalledTimes(BILLING_MAX_POLLS);
-  // Without a return page, the way on is the projects list.
-  expect(screen.getByRole("link", { name: /Go to your projects/ })).toHaveAttribute("href", "/ai-thumbnails/projects");
+  // Without a return page, the way on is the library.
+  expect(screen.getByRole("link", { name: "Go to your library" })).toHaveAttribute("href", "/ai-thumbnails/projects");
 
   getMe.mockResolvedValue(me("active", 540));
-  fireEvent.click(screen.getByRole("button", { name: "Refresh" }));
+  fireEvent.click(screen.getByRole("button", { name: "Check again" }));
   await settle();
   expect(screen.getByRole("heading", { name: "You're on Creator" })).toBeInTheDocument();
 });
@@ -111,11 +115,10 @@ it("a free trial counts as ready: says what it includes and that nothing is char
   show("/ai-thumbnails/billing/success?session_id=cs_trial");
   await settle();
   expect(screen.getByRole("heading", { name: "Your free trial of Creator has started" })).toBeInTheDocument();
-  expect(screen.getByRole("status")).toHaveTextContent(/^Nothing is charged before Oct 6\. Cancel before Oct 6 in Settings › Subscription and you pay nothing\./);
-  expect(screen.getByText('180 shared credits available from your trial.')).toBeInTheDocument();
-  expect(screen.getByText('Up to 12 AI thumbnails if used only for generation.')).toBeInTheDocument();
-  expect(screen.getByText('AI edits and audits use the same credits.')).toBeInTheDocument();
-  expect(screen.queryByText(/29 AI thumbnails|videos to use/)).not.toBeInTheDocument();
+  expect(screen.getByRole("status")).toHaveTextContent(/Nothing is charged before Oct 6\. Cancel before Oct 6 in Settings, under Plan and credits, and you pay nothing\.$/);
+  // The trial's own credits, not the whole balance (448 credits, 29 thumbnails).
+  expect(screen.getByText('180 trial credits are ready, enough for up to 12 thumbnails.')).toBeInTheDocument();
+  expect(screen.queryByText(/448|29 thumbnails|videos to use/)).not.toBeInTheDocument();
   expect(getMe).toHaveBeenCalledTimes(1);
 });
 
@@ -124,7 +127,7 @@ it("returns automatically to the draft only after trial credits are ready", asyn
   show(`/ai-thumbnails/billing/success?session_id=cs_test_draft&return=${encodeURIComponent('/ai-thumbnails/generate?draft=visitor-idea')}`);
   await settle();
   expect(screen.queryByTestId('returned-brief')).not.toBeInTheDocument();
-  expect(screen.getByRole('link', { name: /Back to where you were/ })).toHaveAttribute('href', '/ai-thumbnails/generate?draft=visitor-idea');
+  expect(screen.getByRole('link', { name: 'Back to Create' })).toHaveAttribute('href', '/ai-thumbnails/generate?draft=visitor-idea');
   await nextPoll();
   await settle();
   expect(screen.getByTestId('returned-brief')).toHaveTextContent('?draft=visitor-idea');
@@ -136,8 +139,8 @@ it('shows credits without inventing a thumbnail count while pricing is unavailab
   getMe.mockResolvedValue(me('trialing', 180));
   show('/ai-thumbnails/billing/success?session_id=cs_trial');
   await settle();
-  expect(screen.getByText('180 shared credits available from your trial.')).toBeInTheDocument();
-  expect(screen.queryByText(/AI thumbnails if/)).not.toBeInTheDocument();
+  expect(screen.getByText('180 trial credits are ready.')).toBeInTheDocument();
+  expect(screen.queryByText(/thumbnail/)).not.toBeInTheDocument();
 });
 
 it('does not confirm delivery from a stale video equivalence when actual subscription credits are zero', async () => {
@@ -146,4 +149,50 @@ it('does not confirm delivery from a stale video equivalence when actual subscri
   await settle();
   expect(screen.getByRole('heading', { name: 'Confirming your plan…' })).toBeInTheDocument();
   expect(screen.queryByText(/has started/)).not.toBeInTheDocument();
+});
+
+it('a signed-out visitor signs in with the account that paid, then sees the plan', async () => {
+  mockAccount = 'anonymous';
+  show('/ai-thumbnails/billing/success?session_id=cs_1');
+  await settle();
+  expect(screen.getByRole('heading', { name: 'Sign in to see your plan' })).toBeInTheDocument();
+  expect(getMe).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('link', { name: 'Sign in' }));
+  expect(readStudioAuthOrigin()).toMatchObject({ destination: '/ai-thumbnails/settings/subscription', intent: 'sign-in' });
+});
+
+it('without a payment in the address, leads to the plans and reads nothing', async () => {
+  show('/ai-thumbnails/billing/success');
+  await settle();
+  expect(screen.getByRole('link', { name: 'See plans' })).toHaveAttribute('href', '/ai-thumbnails/pricing');
+  expect(getMe).not.toHaveBeenCalled();
+});
+
+it('a refused read says the payment is safe, with its reference, and stops there; a passing failure is only one try', async () => {
+  getMe.mockRejectedValueOnce(new Error('offline')).mockRejectedValue({ isAxiosError: true, response: { status: 403, data: { success: false, error: { code: 'FORBIDDEN', message: 'This account cannot read plans.' } } } });
+  show('/ai-thumbnails/billing/success?session_id=cs_1');
+  await nextPoll();
+  await settle();
+  expect(screen.getByRole('heading', { name: "Couldn't read your plan" })).toBeInTheDocument();
+  expect(screen.getByRole('status')).toHaveTextContent('This account cannot read plans. Your payment is safe.');
+  expect(screen.getByText('Payment reference cs_1')).toBeInTheDocument();
+  await nextPoll();
+  expect(getMe).toHaveBeenCalledTimes(2);
+  getMe.mockResolvedValue(me('active', 540));
+  fireEvent.click(screen.getByRole('button', { name: 'Check again' }));
+  await settle();
+  expect(screen.getByRole('heading', { name: "You're on Creator" })).toBeInTheDocument();
+});
+
+it.each([
+  ['/ai-thumbnails/projects', 'Go to your library'],
+  ['/ai-thumbnails/projects?view=images', 'Go to your library'],
+  ['/ai-thumbnails/projects/batch?projects=1', 'Back to your videos'],
+  ['/ai-thumbnails/projects/p-1', 'Back to your project'],
+  ['/ai-thumbnails/generate?draft=1', 'Back to Create'],
+  ['/ai-thumbnails/audit', 'Back to your audit'],
+  ['/ai-thumbnails/settings/credits', 'Back to settings'],
+  ['/ai-thumbnails/invite', 'Back to where you were'],
+])('the way back to %s is called "%s"', (path, label) => {
+  expect(wayBackLabel(path)).toBe(label);
 });
