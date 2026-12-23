@@ -194,6 +194,8 @@ export interface StudioVersion {
   validationFeedback?: import("@basetube/api").StudioValidationFeedback[];
   /** The words this image shows: "" for none, null when they are not known. */
   headline?: string | null;
+  /** The video title tested with this image. Null: the title of the video. */
+  title?: string | null;
   createdAt: string;
 }
 export interface StudioOutputValidation {
@@ -225,6 +227,15 @@ export interface StudioFinding {
   evidence: "visible" | "brief_comparison" | "hypothesis";
   box?: [number, number, number, number];
   editable: boolean;
+}
+/** One line of the audit history: which image, in which project, and when. */
+export interface StudioAuditSummary {
+  id: string;
+  projectId: string;
+  projectName: string;
+  findingCount: number;
+  version: StudioVersion;
+  createdAt: string;
 }
 export interface StudioAudit {
   id: string;
@@ -313,10 +324,26 @@ export type StudioAction =
   | "audit"
   | "prepare_brief"
   | "suggest_titles"
+  | "suggest_ideas"
   | "describe_style";
 export const STUDIO_EDIT_PRESERVE = ["headline", "style", "product", "background", "composition"] as const;
 export type StudioEditPreserve = (typeof STUDIO_EDIT_PRESERVE)[number];
+/** A thumbnail before it exists: how it is built, what it shows, and the title to test with it. */
+export interface StudioIdea {
+  angle: string;
+  scene: string;
+  look: string;
+  /** "" for none. */
+  headline: string;
+  /** "": the title of the video. */
+  title: string;
+  why: string;
+}
 export interface StudioItemInput {
+  /** The idea the creator approved. */
+  idea?: StudioIdea;
+  /** Angles already proposed. */
+  avoid?: string[];
   preserve?: StudioEditPreserve[];
   conceptIndex?: number;
   conceptCount?: number;
@@ -353,14 +380,18 @@ export type StudioArtifact =
   | { kind: "audit"; auditId: string }
   | {
       kind: "brief_proposal";
+      /** The language it is written in. Absent on older proposals. */
+      language?: string;
       briefInput: StudioBriefInputV1;
       sourceContext: StudioSourceContext;
       sourceAvailability: StudioSourceAvailability;
     }
   | {
       kind: "title_suggestions";
+      language?: string;
       titles: Array<{ title: string; explanation: string }>;
     }
+  | { kind: "idea_suggestions"; ideas: StudioIdea[] }
   | {
       kind: "style_proposal";
       settings: StudioProfileSettings;

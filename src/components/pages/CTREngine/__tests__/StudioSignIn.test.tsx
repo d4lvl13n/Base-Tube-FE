@@ -97,7 +97,7 @@ it.each([
 ] as const)('waits for the account instead of flashing a sign-in prompt on %s', (url, element, route) => {
   mockAnonymous = false;
   render(<MemoryRouter initialEntries={[url]}><Routes><Route path={route} element={element} /></Routes></MemoryRouter>);
-  expect(screen.getByRole('status')).toHaveTextContent('Loading your account');
+  expect(screen.getByRole('status')).toHaveTextContent(/Loading your account|Opening your project/);
   expect(screen.queryByRole('link', { name: /Sign in with email/ })).not.toBeInTheDocument();
 });
 

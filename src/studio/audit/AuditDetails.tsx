@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import type { PersonaVote, ThumbnailAudit } from '../../types/ctr';
+import type { PersonaVotes, ThumbnailAudit } from '../../types/ctr';
 import { audit as copy } from '../copy/audit';
 import { common } from '../copy/common';
 import { Button, cn } from '../ui';
@@ -11,13 +11,13 @@ const COLUMNS = 'grid grid-cols-[repeat(auto-fill,minmax(min(16rem,100%),1fr))] 
 export function AuditDetails({ audit }: { audit: ThumbnailAudit }) {
   const strengths = audit.strengths ?? [];
   const { problems } = pairFixes(audit.suggestions ?? [], audit.weaknesses ?? []);
-  const votes = audit.personaVotes?.votes ?? [];
-  if (!strengths.length && !problems.length && !votes.length) return null;
+  const opinions = audit.personaVotes;
+  if (!strengths.length && !problems.length && !opinions) return null;
   return (
     <div className="space-y-10 break-words">
       <Findings title={copy.result.problems} items={problems} />
       <Findings title={copy.result.strengths} items={strengths} />
-      {votes.length > 0 && <AudienceOpinions votes={votes} />}
+      {opinions && <AudienceOpinions opinions={opinions} />}
     </div>
   );
 }
@@ -35,17 +35,19 @@ function Findings({ title, items }: { title: string; items: string[] }) {
 const FIRST = 6;
 
 /** Opinions of viewers played by AI: said as such in the open, never as a result. */
-export function AudienceOpinions({ votes }: { votes: PersonaVote[] }) {
+export function AudienceOpinions({ opinions: { votes, expected = votes.length } }: { opinions: PersonaVotes }) {
   const [all, setAll] = useState(false);
   const yes = votes.filter((vote) => vote.wouldClick).length;
   const shown = all ? votes : votes.slice(0, FIRST);
+  if (!expected) return null;
   return (
     <section aria-label={copy.opinions.title}>
       <header className="mb-4 flex flex-wrap items-baseline gap-x-4 gap-y-1">
         <h2 className="text-title font-semibold text-st-fg">{copy.opinions.title}</h2>
-        <span className="text-ui text-st-fg">{copy.opinions.would(yes, votes.length)}</span>
+        {votes.length > 0 && <span className="text-ui text-st-fg">{copy.opinions.would(yes, votes.length)}</span>}
         <span className="text-ui-sm text-st-fg-3">{copy.opinions.source}</span>
       </header>
+      {votes.length < expected && <p role="status" className={cn('text-ui-sm text-st-warning-fg', votes.length > 0 && 'mb-4')}>{copy.opinions.partial(votes.length, expected)}</p>}
       <ul className={COLUMNS}>
         {shown.map((vote, index) => (
           <li key={index}>
@@ -53,7 +55,8 @@ export function AudienceOpinions({ votes }: { votes: PersonaVote[] }) {
               {vote.personaName}
               <span className={cn('shrink-0 text-ui-sm', vote.wouldClick ? 'text-st-success-fg' : 'text-st-fg-3')}>{vote.wouldClick ? copy.opinions.yes : copy.opinions.no}</span>
             </p>
-            <p className="mt-0.5 text-ui-sm text-st-fg-2">{vote.reasoning}</p>
+            {vote.personaDescription && <p className="mt-0.5 text-ui-sm text-st-fg-3">{vote.personaDescription}</p>}
+            <p className="mt-1 text-ui-sm text-st-fg-2">{vote.reasoning}</p>
           </li>
         ))}
       </ul>

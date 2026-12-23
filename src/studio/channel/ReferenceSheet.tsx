@@ -26,7 +26,7 @@ function ReferenceDetails({ reference }: { reference: PublicReference }) {
   const { selection } = reference;
   const facts = [
     reference.channelTitle,
-    typeof reference.channelSubscribers === 'number' ? words.subscribers(formatCount(reference.channelSubscribers)) : '',
+    reference.channelSubscribers ? words.subscribers(formatCount(reference.channelSubscribers)) : '',
     words.views(formatCount(reference.viewCount)),
     reference.publishedText ?? '',
     formatTime(reference.durationSeconds),

@@ -1,7 +1,7 @@
 import React, { useDeferredValue, useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { library } from '../copy/library';
-import { Button, EmptyState, LoadError, Working } from '../ui';
+import { Button, ButtonLink, EmptyState, LoadError, Working } from '../ui';
 import { useUrlState } from '../useUrlState';
 import { filterImages, type ImageFilter, type ImageFormat, type ImageOrder, needsEveryImage } from './images';
 import { ImageTile } from './ImageTile';
@@ -38,7 +38,7 @@ export function ImageWall() {
     <>
       <LibraryHeader tools={tools && <ImageTools {...{ search, format, order }} onSearch={setSearch} onFormat={setFormat} onOrder={setOrder} />} />
       {error && !data ? (
-        <LoadError retrying={isFetching} onRetry={() => void refetch()}>{text.failed}</LoadError>
+        <LoadError retrying={isFetching} onRetry={() => void refetch()} other={<ButtonLink size="sm" variant="ghost" to="/ai-thumbnails/projects">{text.openProjects}</ButtonLink>}>{text.failed}</LoadError>
       ) : loading ? (
         <WallSkeleton kind={shorts ? 'shorts' : 'images'} />
       ) : !images.length ? (

@@ -1,8 +1,11 @@
 import React from 'react';
 import { Image } from 'lucide-react';
+import { type AuditSession, auditSessionState } from '../../hooks/channelAuditSession';
+import { channelName } from '../channel/address';
 import { audit } from '../copy/audit';
-import { cn, LinkRow, Skeleton, Thumb, YouTubeLogo } from '../ui';
-import { timeAgo } from '../time';
+import { cn, LinkRow, Skeleton, Thumb, Working, YouTubeLogo } from '../ui';
+import { shapeOf, versionLabel } from '../project/versions';
+import { dayAndTime } from '../time';
 import { SCORE_TONES } from './AuditVerdict';
 import type { PastAudit } from './useAuditHistory';
 import { readScore } from './verdict';
@@ -12,16 +15,29 @@ const Slot = ({ children }: { children: React.ReactNode }) => <span className={c
 
 export interface AuditRowsProps {
   audits: PastAudit[];
+  /** The channel audit that has no report yet. */
+  waiting?: AuditSession | null;
   /** The address that opens a thumbnail audit on this page, with the filters kept. */
   addressOf: (id: number) => string;
   opened: string;
   onOpen: () => void;
 }
 
-/** Past audits, newest first: the picture and the title of the video say which one it is. */
-export function AuditRows({ audits, addressOf, opened, onOpen }: AuditRowsProps) {
+/** Audits, newest first: the picture, the title and the exact time say which one it is. */
+export function AuditRows({ audits, waiting, addressOf, opened, onOpen }: AuditRowsProps) {
   return (
     <ul aria-label={audit.history.list} className="-mx-3">
+      {waiting && (
+        <li key={waiting.requestKey}>
+          <LinkRow
+            to="/ai-thumbnails/channel-audit"
+            className="gap-4 py-2"
+            leading={<Slot><YouTubeLogo label="" className="h-4 w-auto" /></Slot>}
+            title={channelName(waiting.channel)}
+            detail={<Facts>{auditSessionState(waiting) === 'running' ? <Working>{audit.history.running}</Working> : <span>{auditSessionState(waiting) === 'failed' ? audit.history.stopped : audit.history.unknown}</span>}<span>{dayAndTime(waiting.startedAt)}</span></Facts>}
+          />
+        </li>
+      )}
       {audits.map((row) => (
         <li key={`${row.kind}-${row.item.id}`}>
           {row.kind === 'thumbnail'
@@ -30,15 +46,27 @@ export function AuditRows({ audits, addressOf, opened, onOpen }: AuditRowsProps)
                 onClick={onOpen}
                 current={opened === String(row.item.id)}
                 className="gap-4 py-2"
-                leading={row.item.thumbnailUrl ? <Thumb src={row.item.thumbnailUrl} alt="" className={slot} /> : <Slot><Image aria-hidden="true" className="size-5" /></Slot>}
-                title={<Name name={row.item.title || row.category || audit.history.thumbnail} date={row.date} />}
+                leading={row.item.thumbnailUrl ? <Thumb src={row.item.thumbnailUrl} alt="" className={slot} />
+                  : row.item.imagePreview ? <Thumb src={row.item.imagePreview} alt="" fit="contain" className={slot} />
+                    : <Slot><Image aria-hidden="true" className="size-5" /></Slot>}
+                title={row.item.title || row.category || audit.history.thumbnail}
+                detail={dayAndTime(row.date)}
                 trailing={<Score value={row.item.overallScore} />}
+              />
+            : row.kind === 'project' ? <LinkRow
+                to={`/ai-thumbnails/projects/${row.item.projectId}?version=${row.item.version.id}&tab=audit`}
+                className="gap-4 py-2"
+                leading={<Thumb src={row.item.version.asset?.url} alt="" fit={shapeOf(row.item.version) === 'portrait' ? 'contain' : 'cover'} className={slot} />}
+                title={row.item.projectName}
+                detail={<Facts><span>{dayAndTime(row.date)}</span><span>{versionLabel(row.item.version)}</span></Facts>}
+                trailing={audit.history.fixes(row.item.findingCount)}
               />
             : <LinkRow
                 to={`/ai-thumbnails/channel-audit?audit=${row.item.id}`}
                 className="gap-4 py-2"
                 leading={<Slot><YouTubeLogo label="" className="h-4 w-auto" /></Slot>}
-                title={<Name name={row.item.channelTitle || row.item.channelRef} date={row.date} />}
+                title={row.item.channelTitle || channelName(row.item.channelRef)}
+                detail={dayAndTime(row.date)}
               />}
         </li>
       ))}
@@ -46,12 +74,8 @@ export function AuditRows({ audits, addressOf, opened, onOpen }: AuditRowsProps)
   );
 }
 
-const Name = ({ name, date }: { name: string; date: string }) => (
-  <>
-    <span className="block truncate">{name}</span>
-    <span className="mt-0.5 block truncate text-ui-sm font-normal text-st-fg-2">{date && timeAgo(date)}</span>
-  </>
-);
+/** Two facts on one line, or one above the other where there is no room. */
+const Facts = ({ children }: { children: React.ReactNode }) => <span className="flex min-w-0 flex-wrap gap-x-3">{children}</span>;
 
 function Score({ value }: { value: number | string }) {
   const { text, tone } = readScore(value);

@@ -1,11 +1,11 @@
 import { studioOperation, studioProject } from '../../../tests/fixtures/studio';
 import type { StudioOperationItem, StudioVersion } from '../../../types/thumbnailStudio';
-import { failuresOf, firstSlots, gapOf, joinGap, needsALook, progressOf, readChosen, slotsOf } from '../batch';
+import { failuresOf, firstSlots, gapOf, needsALook, pairGap, pickedOf, progressOf, readChosen, slotsOf } from '../batch';
 
 const NOW = Date.parse('2026-09-26T10:05:00Z');
 const project = studioProject({ id: 'p1' });
 const item = (over: Partial<StudioOperationItem>): StudioOperationItem => ({ ...studioOperation().items[0], projectId: 'p1', ...over });
-const version = (id: string, operationItemId: string | null = null) => ({ id, operationItemId, projectId: 'p1' }) as StudioVersion;
+const version = (id: string, operationItemId: string | null = null) => ({ id, operationItemId, projectId: 'p1', kind: 'generation' }) as StudioVersion;
 const work = (id: string, items: StudioOperationItem[], over = {}) => studioOperation({ id, state: 'running', startedAt: '2026-09-26T10:00:00Z', items, ...over });
 
 it('reads up to three real project ids from the address, each once', () => {
@@ -25,20 +25,41 @@ it('tells what keeps a video from being made with the others', () => {
   expect(gapOf(unlinked, [unlinked, project])).toBe('link');
   expect(gapOf(project, [unlinked, project])).toBeNull();
   expect(gapOf(stranger, [project, stranger])).toBe('channel');
+  // One that cannot be created anyway neither sets the channel nor counts as another video.
+  const untitledStranger = studioProject({ id: 'p5', youtubeChannelId: 'channel-two' });
+  untitledStranger.currentRevision.brief.videoTitle = '';
+  expect(gapOf(project, [untitledStranger, project])).toBeNull();
+  expect(gapOf(unlinked, [untitledStranger, unlinked])).toBeNull();
 });
 
-it('lets videos be ticked together when they can be made, or downloaded, together', () => {
-  const linked = { youtubeChannelId: 'channel-one', selectedVersionId: null };
-  const unlinked = { youtubeChannelId: null, selectedVersionId: null };
-  expect(joinGap(unlinked, [])).toBeNull();
-  expect(joinGap(linked, [linked])).toBeNull();
-  expect(joinGap(unlinked, [linked])).toBe('link');
-  expect(joinGap(linked, [unlinked])).toBe('alone');
-  expect(joinGap({ ...linked, youtubeChannelId: 'channel-two' }, [linked])).toBe('channel');
-  // Each has its chosen thumbnail: one file can hold them, link or not.
-  const done = { youtubeChannelId: null, selectedVersionId: 'v1' };
-  expect(joinGap(done, [done, { ...linked, selectedVersionId: 'v2' }])).toBeNull();
-  expect(joinGap(done, [linked])).toBe('link');
+it('tells before anything is priced which ticked videos only have a download', () => {
+  const linked = { id: 'a', youtubeChannelId: 'channel-one' };
+  const unlinked = { id: 'b', youtubeChannelId: null };
+  const stranger = { id: 'c', youtubeChannelId: 'channel-two' };
+  expect(pairGap(unlinked, [unlinked])).toBeNull();
+  expect([linked, unlinked, stranger].map((one) => pairGap(one, [linked, unlinked, stranger]))).toEqual([null, 'link', 'channel']);
+});
+
+describe('the thumbnails ticked for the download', () => {
+  const versions = [version('new-b', 'b'), version('new-a', 'a'), version('old')];
+  const done = work('op', [item({ id: 'a', state: 'succeeded' }), item({ id: 'b', state: 'succeeded' })], { state: 'succeeded', finishedAt: '2026-09-26T10:04:50Z' });
+  it('are the last results, then the one the video uses, then the newest', () => {
+    expect(pickedOf({ ...project, versions, selectedVersionId: 'old' }, [done])).toEqual(['new-a', 'new-b']);
+    expect(pickedOf({ ...project, versions, selectedVersionId: 'old' }, [])).toEqual(['old']);
+    expect(pickedOf({ ...project, versions, selectedVersionId: null }, [])).toEqual(['new-b']);
+    // An imported image was not made here: nothing is ticked in the creator's place.
+    expect(pickedOf({ ...project, versions: [{ ...version('import'), kind: 'import' }], selectedVersionId: null }, [])).toEqual([]);
+  });
+  it('are the creator’s own until a newer creation brings its results', () => {
+    const own = { ids: ['old', 'gone'], work: 'op' };
+    expect(pickedOf({ ...project, versions }, [done], own)).toEqual(['old']);
+    expect(pickedOf({ ...project, versions }, [done], { ids: [], work: 'op' })).toEqual([]);
+    expect(pickedOf({ ...project, versions }, [done], { ids: ['old'], work: 'before' })).toEqual(['new-a', 'new-b']);
+    // The result of a retry belongs to the creation it repairs.
+    const again = work('again', [item({ id: 'c', state: 'succeeded', retryOfItemId: 'b' })], { state: 'succeeded', startedAt: '2026-09-26T10:04:55Z' });
+    const partial = { ...done, state: 'partial' as const, items: [done.items[0], item({ id: 'b', state: 'failed' })] };
+    expect(pickedOf({ ...project, versions: [version('repaired', 'c'), version('new-a', 'a')] }, [partial, again]).sort()).toEqual(['new-a', 'repaired']);
+  });
 });
 
 it('keeps the place of an image from the click to its arrival', () => {
@@ -54,10 +75,11 @@ it('keeps the place of an image from the click to its arrival', () => {
   expect(slotsOf(before, [finished], NOW + 3_600_000).map((slot) => slot.key)).toEqual(['old']);
 });
 
-it('always shows the chosen thumbnail among the first ones', () => {
+it('always shows the ticked thumbnails among the first ones', () => {
   const slots = ['1', '2', '3', '4', '5', '6'].map((id) => ({ key: id, version: version(id) }));
-  expect(firstSlots(slots, '2').map((slot) => slot.key)).toEqual(['1', '2', '3', '4']);
-  expect(firstSlots(slots, '6').map((slot) => slot.key)).toEqual(['1', '2', '3', '6']);
+  expect(firstSlots(slots, ['2']).map((slot) => slot.key)).toEqual(['1', '2', '3', '4']);
+  expect(firstSlots(slots, ['6']).map((slot) => slot.key)).toEqual(['1', '2', '3', '6']);
+  expect(firstSlots(slots, ['4', '6']).map((slot) => slot.key)).toEqual(['1', '2', '4', '6']);
 });
 
 describe('failures', () => {

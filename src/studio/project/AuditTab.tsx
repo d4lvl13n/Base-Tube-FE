@@ -2,9 +2,10 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { thumbnailStudioApi } from '../../api/thumbnailStudio';
 import { isStudioTerminal } from '../../hooks/useStudioOperation';
 import type { StudioAudit, StudioVersion } from '../../types/thumbnailStudio';
+import { common } from '../copy/common';
 import { project as text } from '../copy/project';
 import { timeAgo } from '../time';
-import { Button, Checkbox, Select } from '../ui';
+import { Button, Checkbox, InfoTip, Select } from '../ui';
 import { AuditReport } from './AuditReport';
 import { openAdvice } from './edits';
 import { PanelBody } from './panel';
@@ -38,9 +39,12 @@ export function AuditTab() {
 
   const audit = audits.find((item) => item.id === openId) ?? audits[0];
   const running = work.operation.operations.find((operation) => !isStudioTerminal(operation.state) && operation.items.some((item) => item.action === 'audit' && item.input.sourceVersionId === current.id));
+  const [plain, asked] = [work.auditCredits(false), work.auditCredits(true)];
+  const added = plain !== null && asked !== null ? asked - plain : 0;
   const runAudit = (
     <div className="space-y-3">
-      <Checkbox label={text.audit.opinions} info={text.audit.opinionsInfo} checked={opinions} onChange={setOpinions} />
+      {!audit && <p className="flex items-center gap-1.5 text-ui-sm text-st-fg-2">{text.audit.scope}<InfoTip label={text.audit.scopeLabel}>{text.audit.scopeInfo}</InfoTip></p>}
+      <Checkbox label={text.audit.opinions} info={added > 0 ? `${text.audit.opinionsInfo} ${common.adds(added)}` : text.audit.opinionsInfo} checked={opinions} onChange={setOpinions} />
       <Paid
         action={work.keys.audit(current.id, opinions)}
         label={audit ? text.audit.again : text.audit.run}

@@ -2,7 +2,7 @@ import React from 'react';
 import { isStudioTerminal } from '../../hooks/useStudioOperation';
 import { studioFailureText } from '../../utils/studioLabels';
 import { project as text } from '../copy/project';
-import { Button, cn, Thumb, type ThumbShape } from '../ui';
+import { Button, cn, Thumb, type ThumbShape, Working } from '../ui';
 import { Frame } from './Frame';
 import { DismissButton, MakingStatus, RetryButton } from './parts';
 import { canRevise } from './revision';
@@ -63,7 +63,7 @@ function Tile({ tile: { operation, item, version }, index, onRevise }: { tile: B
       </li>
     );
   }
-  if (!operation || !item) return null;
+  if (!operation || !item) return <li className={cn('st-skeleton grid list-none place-items-center rounded-xl p-4', RATIO[shape])}><Working className="text-ui-sm text-st-fg">{text.making.creating}</Working></li>;
   if (!isStudioTerminal(operation.state) && item.state !== 'failed') {
     return (
       <li {...lead} className="list-none">

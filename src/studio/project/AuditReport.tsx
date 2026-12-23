@@ -76,7 +76,7 @@ export function AuditReport({ audit, version, left, before, after }: AuditReport
             {limitations.length > 0 && <Disclosure summary={text.audit.limits}><Lines items={limitations} /></Disclosure>}
           </div>
         )}
-        {personaOpinion && personaOpinion.votes.length > 0 && <AudienceOpinions votes={personaOpinion.votes} />}
+        {personaOpinion && <AudienceOpinions opinions={personaOpinion} />}
         {after}
       </PanelBody>
       {findings.some((finding) => finding.editable) && (

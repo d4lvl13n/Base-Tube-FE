@@ -29,8 +29,10 @@ import { studioItemCredits } from '../../../utils/studioPricing';
 import { useBrief } from '../../../studio/brief/useBrief';
 import { useChannelStyles } from '../../../studio/brief/useChannelStyles';
 import { MAX_PHOTOS, useReferences } from '../../../studio/brief/useReferences';
+import { SavedTemplatesMenu } from '../../../studio/compose/SavedTemplates';
 import { brief as briefText } from '../../../studio/copy/brief';
 import { create as text } from '../../../studio/copy/create';
+import { ideas as ideasText } from '../../../studio/copy/ideas';
 import { AuditNotice } from '../../../studio/create/AuditNotice';
 import { Composer } from '../../../studio/create/Composer';
 import { CreateFrame, useTemplateFill } from '../../../studio/create/CreateFrame';
@@ -227,6 +229,9 @@ export default function StudioCreatePage({ access }: { access: ReturnType<typeof
     });
   };
 
+  /** The ideas are written in the project, free. Only the chosen ones are paid for. */
+  const seeIdeas = () => open(value.videoTitle.trim(), async () => ({ search: '?view=ideas', entry: { ideas: true } }));
+
   const problem = error ?? references.error;
   const above = (
     <>
@@ -249,9 +254,10 @@ export default function StudioCreatePage({ access }: { access: ReturnType<typeof
   );
 
   const compose = (
-    <ButtonLink to="/ai-thumbnails/projects/compose" variant="ghost" size="sm" className="self-center">
-      <Layers aria-hidden="true" />{text.compose}<Price credits={0} sayFree />
-    </ButtonLink>
+    <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+      <ButtonLink to="/ai-thumbnails/projects/compose"><Layers aria-hidden="true" />{text.compose}<Price credits={0} sayFree /></ButtonLink>
+      <SavedTemplatesMenu />
+    </div>
   );
 
   return (
@@ -268,7 +274,10 @@ export default function StudioCreatePage({ access }: { access: ReturnType<typeof
               onClear={empty ? undefined : clear}
               action={videoId ? (
                 <Button type="submit" variant="primary" loading={busy} disabled={waiting}>{briefText.readVideo}<ArrowRight aria-hidden="true" /></Button>
-              ) : (
+              ) : (<>
+                {value.conceptMode !== 'variations' && (
+                  <Button disabled={blocked || Boolean(start.message)} onClick={() => void seeIdeas()}>{ideasText.see}<Price credits={0} sayFree /></Button>
+                )}
                 <StudioPaidAction
                   type="submit"
                   className="contents"
@@ -283,7 +292,7 @@ export default function StudioCreatePage({ access }: { access: ReturnType<typeof
                   unavailable={start.message}
                   after={<CreateOptions count={count} onCount={setCount} mode={value.conceptMode} onMode={(conceptMode) => brief.patch({ conceptMode })} disabled={busy} muted={blocked || short || Boolean(start.message)} />}
                 />
-              )}
+              </>)}
             />
           </div>
           {linkBroken && <p role="status" className="text-ui-sm text-st-warning-fg">{briefText.linkIncomplete}</p>}

@@ -10,7 +10,7 @@ interface NicheVideo {
 interface NicheCompetitorVideo extends NicheVideo {
   channelId: string;
   channelTitle: string;
-  channelSubscribers?: number;
+  channelSubscribers?: number | null;
 }
 
 export interface PublicVideoMetadata extends NicheVideo {

@@ -1,3 +1,5 @@
+const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
+
 /** Audits: one thumbnail, its result, and the past ones. */
 export const audit = {
   title: 'Audits',
@@ -25,7 +27,11 @@ export const audit = {
     ownCategory: 'Your category',
     backToList: 'Back to the list',
     opinions: 'Audience opinions',
-    opinionsInfo: 'AI plays different viewers and says who would click. These are opinions, not measured results.',
+    opinionsInfo: 'AI plays three different viewers and says who would click. These are opinions, not measured results.',
+    /** Why it can be free, and what the audit of a project does more. */
+    scope: 'A quick look: a score and general advice.',
+    scopeLabel: 'this audit',
+    scopeInfo: 'It looks at the image and its title. Free audits read a smaller copy of the image. In a project, an audit reads the full image, also checks its text, your rules and your channel style, and you apply its fixes in one click.',
     submit: 'Audit thumbnail',
     working: 'Auditing your thumbnail…',
     noneLeft: 'No audits left today.',
@@ -69,6 +75,9 @@ export const audit = {
     would: (yes: number, all: number) => `${yes} of ${all} would click`,
     yes: 'Would click',
     no: 'Would skip',
+    partial: (given: number, asked: number) => (given
+      ? `Only ${given} of ${asked} viewers gave an opinion of their own. Audit again to ask the others.`
+      : 'No viewer gave an opinion, so you didn’t pay for them. Audit again to ask them.'),
   },
   history: {
     signIn: 'Sign in to see your past audits',
@@ -81,6 +90,12 @@ export const audit = {
     anyCategory: 'All categories',
     /** The name of an audit whose category is not known. */
     thumbnail: 'Thumbnail',
+    /** The result of an audit made in a project, which gives fixes and no score. */
+    fixes: (count: number) => (count ? plural(count, 'fix', 'fixes') : 'Ready'),
+    /** A channel audit without its report yet. */
+    running: 'In progress',
+    unknown: 'No result yet',
+    stopped: 'Did not finish',
     opened: 'Thumbnail audit',
     failed: 'Your past audits couldn’t load.',
     openFailed: 'This audit couldn’t open.',

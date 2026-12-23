@@ -67,9 +67,9 @@ export function Notice({ tone = 'info', title, children, action, className, role
 }
 
 /** Something could not be read: what, and the way to try again. */
-export function LoadError({ children, onRetry, retrying, className }: { children: React.ReactNode; onRetry?: () => void; retrying?: boolean; className?: string }) {
+export function LoadError({ children, onRetry, retrying, other, className }: { children: React.ReactNode; onRetry?: () => void; retrying?: boolean; /** Another way to get there. */ other?: React.ReactNode; className?: string }) {
   return (
-    <Notice tone="danger" className={className} action={onRetry && <Button size="sm" loading={retrying} onClick={onRetry}>{common.retry}</Button>}>
+    <Notice tone="danger" className={className} action={(onRetry || other) && <>{onRetry && <Button size="sm" loading={retrying} onClick={onRetry}>{common.retry}</Button>}{other}</>}>
       {children}
     </Notice>
   );

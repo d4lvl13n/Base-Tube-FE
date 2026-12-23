@@ -1,5 +1,5 @@
 import React from 'react';
-import { ArrowLeft, Bookmark, Columns2, Ellipsis, Image, LayoutGrid, Layers, Palette, RefreshCcw } from 'lucide-react';
+import { ArrowLeft, Bookmark, Columns2, Ellipsis, Image, LayoutGrid, Layers, Lightbulb, Palette, RefreshCcw } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { project as text } from '../copy/project';
 import { buttonClass, cn, Menu, MenuItem, MenuLink, MenuSeparator, IconButton, Segmented, Tooltip, YouTubeLogo } from '../ui';
@@ -27,6 +27,7 @@ export function ProjectHeader() {
 }
 
 const ICONS: Record<View, React.ReactNode> = {
+  ideas: <Lightbulb aria-hidden="true" />,
   all: <LayoutGrid aria-hidden="true" />,
   one: <Image aria-hidden="true" />,
   compare: <Columns2 aria-hidden="true" />,
@@ -37,14 +38,14 @@ const KEYS: Partial<Record<View, string>> = { compare: 'C', youtube: 'Y' };
 
 /** The ways to look at the thumbnails. */
 export function ViewSwitch({ className }: { className?: string }) {
-  const { view, go, versions, tiles, current } = useWorkspace();
-  if (!current) return null;
-  const views: View[] = [...(tiles.length > 1 ? ['all' as const] : []), 'one', ...(versions.length > 1 ? ['compare' as const] : []), 'youtube'];
+  const { view, go, versions, tiles, current, ideas } = useWorkspace();
+  if (!current && !(ideas.cards.length && tiles.length)) return null;
+  const views: View[] = [...(ideas.cards.length || view === 'ideas' ? ['ideas' as const] : []), ...(tiles.length > 1 || !current ? ['all' as const] : []), ...(current ? ['one' as const] : []), ...(versions.length > 1 ? ['compare' as const] : []), ...(current ? ['youtube' as const] : [])];
   return (
     <Segmented
       label={text.views.label}
       value={view}
-      onChange={(next) => go(next === 'all' ? { view: next, version: null } : { view: next, version: current.id })}
+      onChange={(next) => go({ view: next, version: next === 'all' || next === 'ideas' || !current ? null : current.id })}
       options={views.map((value) => ({ value, label: '', icon: ICONS[value], 'aria-label': text.views[value], keys: KEYS[value] }))}
       className={cn('shrink-0', className)}
     />

@@ -31,6 +31,7 @@ export const common = {
   free: 'Free',
   creditUnit: (count: number) => (count === 1 ? 'credit' : 'credits'),
   credits: (count: number) => `${count.toLocaleString('en-US')} ${count === 1 ? 'credit' : 'credits'}`,
+  adds: (count: number) => `Adds ${count.toLocaleString('en-US')} ${count === 1 ? 'credit' : 'credits'}.`,
   notFound: 'This page doesn’t exist',
   toCreate: 'Create a thumbnail',
   tryAgainLater: 'Check your connection, then try again.',

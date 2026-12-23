@@ -12,8 +12,9 @@ import { reportId, useChannelAudit } from '../../../studio/channel/useChannelAud
 import { usePastAudits } from '../../../studio/channel/usePastAudits';
 import { YouTubeNotice } from '../../../studio/channel/YouTubeNotice';
 import { channel as copy } from '../../../studio/copy/channel';
+import { common } from '../../../studio/copy/common';
 import { SignInGate } from '../../../studio/SignInGate';
-import { Page, Working } from '../../../studio/ui';
+import { Page, Skeleton, Working } from '../../../studio/ui';
 import { focusTitle } from '../../../studio/ui/focusKeeper';
 
 type Audit = ReturnType<typeof useChannelAudit>;
@@ -53,8 +54,17 @@ function Phase({ audit }: { audit: Audit }) {
     return <ReportSkeleton back={<BackToForm onClick={audit.reset} />}><p role="status"><Working>{copy.opening}</Working></p></ReportSkeleton>;
   }
   if (phase === 'running' && session) return <AuditRunning channel={session.channel} startedAt={session.startedAt} />;
-  if (phase === 'recovering' && session) {
-    return <AuditRecovery account={audit.account} channel={session.channel} startedAt={session.startedAt} onStop={audit.stopWaiting} />;
+  if (phase === 'unknown' && session) {
+    return <AuditRecovery account={audit.account} channel={session.channel} onStop={audit.stopWaiting} />;
+  }
+  if (phase === 'waiting') {
+    return (
+      <Page>
+        <AuditTabs />
+        <p role="status" className="sr-only">{common.loadingAccount}</p>
+        <Skeleton className="h-44 rounded-2xl sm:h-32" />
+      </Page>
+    );
   }
   return (
     <SignInGate access={{ isAuthenticated: phase !== 'signIn', isAnonymous: true }} title={copy.signIn}>

@@ -9,6 +9,12 @@ export function timeAgo(date: string | number | Date, now = Date.now()): string 
   return format.format(0, 'second');
 }
 
+/** "Dec 22, 2026, 10:32 AM": which one of several made the same day. Empty for a date that cannot be read. */
+export const dayAndTime = (date: string | number | Date): string => {
+  const read = new Date(date);
+  return Number.isFinite(read.getTime()) ? read.toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' }) : '';
+};
+
 /** "22 Dec 2026" style dates, in one shape everywhere. */
 export const shortDay = (date: string | number | Date): string =>
   new Date(date).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });

@@ -65,6 +65,10 @@ export function MakingStatus({ operation, item, label }: { operation: StudioOper
   );
 }
 
+/** The work of this kind that has not ended, the last started. */
+export const runningWork = (operations: StudioOperation[], action: StudioAction) =>
+  operations.filter((operation) => !isStudioTerminal(operation.state) && operation.items.some((item) => item.action === action)).pop();
+
 /** Work of these kinds that ended without its result: why, and the way to run it again or put it away. */
 export function FailedWork({ actions }: { actions: StudioAction[] }) {
   const { work } = useWorkspace();

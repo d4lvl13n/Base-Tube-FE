@@ -118,4 +118,23 @@ it('audience opinions are said to be simulated, not measured, with no invented p
   expect(opinions).toHaveTextContent('Simulated by AI, not measured');
   expect(opinions).toHaveTextContent('1 of 2 would click');
   expect(opinions).not.toHaveTextContent(/%|72|81|64/);
+  // An older audit does not say how many viewers were asked.
+  expect(opinions).not.toHaveTextContent(/Only/);
+});
+
+it('audience opinions say what each viewer came for, and when one is missing', () => {
+  view({ ...audit, personaVotes: { expected: 3, aggregateScore: 100, consensusLevel: 'unanimous', votes: [
+    { personaName: 'First-time buyer', personaDescription: 'I want to know which one is for me.', wouldClick: true, confidence: 81, reasoning: 'I get the promise.' },
+    { personaName: 'Daily user', personaDescription: 'I want a test I have not seen.', wouldClick: true, confidence: 64, reasoning: 'The badge looks new.' },
+  ] } });
+  const opinions = screen.getByRole('region', { name: 'Audience opinions' });
+  expect(opinions).toHaveTextContent('I want to know which one is for me.');
+  expect(opinions).toHaveTextContent('Only 2 of 3 viewers gave an opinion of their own.');
+});
+
+it('says that no viewer answered instead of leaving the opinions out', () => {
+  view({ ...audit, personaVotes: { expected: 3, aggregateScore: 50, consensusLevel: 'divided', votes: [] } });
+  const opinions = screen.getByRole('region', { name: 'Audience opinions' });
+  expect(opinions).toHaveTextContent('No viewer gave an opinion');
+  expect(opinions).not.toHaveTextContent('would click');
 });

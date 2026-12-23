@@ -12,6 +12,13 @@ export type AuditSession = {
   error?: unknown;
 };
 export const AUDIT_RECOVERY_WINDOW_MS = 20 * 60_000;
+/** An audit just asked for may not have reached the server yet. */
+const JUST_ASKED_MS = 60_000;
+/** What to tell the person. A late answer is not an interruption: it is running until the wait is over. */
+export function auditSessionState(entry: AuditSession): 'running' | 'unknown' | 'completed' | 'failed' {
+  if (entry.status === 'completed' || entry.status === 'failed') return entry.status;
+  return entry.status === 'pending' || Date.now() - entry.startedAt < AUDIT_RECOVERY_WINDOW_MS ? 'running' : 'unknown';
+}
 const sessions = new Map<string, AuditSession>();
 const listeners = new Map<string, Set<() => void>>();
 const checksInFlight = new Set<string>();
@@ -48,6 +55,8 @@ export async function checkAuditSession(account: string): Promise<void> {
       const result = await ctrApi.getChannelAudit(status.auditId);
       update(entry,{status:'completed',result}); return;
     }
+    // Nothing is being made for this account and nothing was saved: it ended without a report.
+    if(status.running === false && Date.now() - entry.startedAt > JUST_ASKED_MS) { update(entry,{status:'failed',error:undefined}); return; }
     update(entry,{status:'unresolved',error:undefined});
   } catch (error) { update(entry,{status:'unresolved',error}); } finally { checksInFlight.delete(account); }
   // Bounded polling; after that the user may explicitly perform another free check.

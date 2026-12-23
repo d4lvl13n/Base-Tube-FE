@@ -16,8 +16,10 @@ type Kind = (typeof KINDS)[number];
 
 const AuditHistoryPage: React.FC = () => {
   const engine = useCTREngine();
-  return <SignInGate access={engine} title={copy.history.signIn}><PastAudits engine={engine} /></SignInGate>;
+  return <SignInGate access={engine} title={copy.history.signIn} waiting={<Page><AuditTabs /><Loading /></Page>}><PastAudits engine={engine} /></SignInGate>;
 };
+
+const Loading = () => <><span role="status" className="sr-only">{common.loading}</span><AuditRowsSkeleton /></>;
 
 /** Every audit of the account, newest first. One opens beside the list. */
 function PastAudits({ engine }: { engine: ReturnType<typeof useCTREngine> }) {
@@ -26,13 +28,15 @@ function PastAudits({ engine }: { engine: ReturnType<typeof useCTREngine> }) {
   const [kind, setKind] = useUrlState<Kind>('show', 'all', KINDS);
   const [category, setCategory] = useUrlState<string>('category', '');
   const history = useAuditHistory(engine);
-  const { audits } = history;
+  const { audits, waiting } = history;
   const opened = params.get('audit') ?? '';
   const openedHere = useRef(false);
 
   const categories = useMemo(() => Array.from(new Set([...(audits ?? []).map((row) => row.category), category].filter(Boolean))).sort(), [audits, category]);
-  const bothKinds = Boolean(audits?.some((row) => row.kind === 'channel') && audits.some((row) => row.kind === 'thumbnail'));
-  const shown = audits?.filter((row) => (kind === 'all' || row.kind === (kind === 'channels' ? 'channel' : 'thumbnail')) && (!category || row.category === category)) ?? [];
+  const bothKinds = Boolean((waiting || audits?.some((row) => row.kind === 'channel')) && audits?.some((row) => row.kind !== 'channel'));
+  const shown = audits?.filter((row) => (kind === 'all' || (row.kind === 'channel') === (kind === 'channels')) && (!category || row.category === category)) ?? [];
+  const pending = kind === 'thumbnails' || category ? null : waiting;
+  const listed = Boolean(audits && (shown.length || pending));
   const item = engine.auditHistory.find((row) => String(row.id) === opened);
 
   const more = history.hasMore && kind !== 'channels' && !history.failed && <Button loading={history.loading} onClick={history.more}>{common.showMore}</Button>;
@@ -58,7 +62,7 @@ function PastAudits({ engine }: { engine: ReturnType<typeof useCTREngine> }) {
   return (
     <Page>
       <AuditTabs />
-      {!audits && <><span role="status" className="sr-only">{common.loading}</span><AuditRowsSkeleton /></>}
+      {!audits && <Loading />}
       {audits && audits.length > 0 && (bothKinds || categories.length > 1) && (
         <div className="mb-4 flex flex-wrap items-center gap-3">
           {bothKinds && (
@@ -79,19 +83,19 @@ function PastAudits({ engine }: { engine: ReturnType<typeof useCTREngine> }) {
           )}
         </div>
       )}
-      {shown.length > 0 && <AuditRows audits={shown} addressOf={addressOf} opened={opened} onOpen={() => { openedHere.current = true; }} />}
+      {listed && <AuditRows audits={shown} waiting={pending} addressOf={addressOf} opened={opened} onOpen={() => { openedHere.current = true; }} />}
       {audits && history.failed && <LoadError className="mt-4" retrying={history.loading} onRetry={history.retry}>{copy.history.failed}</LoadError>}
-      {audits && !audits.length && !history.failed && (
+      {audits && !audits.length && !waiting && !history.failed && (
         <EmptyState
           title={copy.history.empty}
           action={<><ButtonLink variant="solid" to="/ai-thumbnails/audit">{copy.history.auditThumbnail}</ButtonLink><ButtonLink to="/ai-thumbnails/channel-audit">{copy.history.auditChannel}</ButtonLink></>}
         />
       )}
-      {audits && audits.length > 0 && !shown.length && (
+      {audits && audits.length > 0 && !listed && (
         <EmptyState title={copy.history.noMatch} action={<><Button onClick={() => setParams({}, { replace: true })}>{copy.history.clearFilters}</Button>{more}</>} />
       )}
-      {shown.length > 0 && more && <div className="mt-4">{more}</div>}
-      <AuditSheet id={opened} image={audits ? item?.thumbnailUrl || null : undefined} videoId={item?.youtubeVideoId} load={load} onClose={close} />
+      {listed && more && <div className="mt-4">{more}</div>}
+      <AuditSheet id={opened} image={audits ? item?.thumbnailUrl || item?.imagePreview || null : undefined} videoId={item?.youtubeVideoId} load={load} onClose={close} />
     </Page>
   );
 }

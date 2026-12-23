@@ -3,12 +3,15 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import ctrApi from '../../../api/ctr';
+import { thumbnailStudioApi } from '../../../api/thumbnailStudio';
+import { common } from '../../copy/common';
 import AuditHistoryPage from '../../../components/pages/CTREngine/AuditHistoryPage';
 import useCTREngine from '../../../hooks/useCTREngine';
 
 jest.mock('../../../hooks/useCTREngine', () => ({ __esModule: true, default: jest.fn() }));
 jest.mock('../../../hooks/useStudioAccount', () => ({ useStudioAccount: () => 'clerk:alice' }));
-jest.mock('../../../api/ctr', () => ({ __esModule: true, default: { listChannelAudits: jest.fn() } }));
+jest.mock('../../../api/ctr', () => ({ __esModule: true, default: { listChannelAudits: jest.fn(), getChannelAuditRequestStatus: jest.fn(), getChannelAudit: jest.fn(), auditChannel: jest.fn() } }));
+jest.mock('../../../api/thumbnailStudio', () => ({ thumbnailStudioApi: { accountAudits: jest.fn() } }));
 jest.mock('@clerk/clerk-react', () => ({}));
 
 const rows = [
@@ -27,12 +30,14 @@ const open = async (path = '/ai-thumbnails/history', over = {}) => {
   render(<QueryClientProvider client={new QueryClient()}><MemoryRouter initialEntries={[path]}><Where /><Routes>
     <Route path="/ai-thumbnails/history" element={<AuditHistoryPage />} /><Route path="*" element={null} />
   </Routes></MemoryRouter></QueryClientProvider>);
-  await act(async () => undefined);
+  await waitFor(() => expect(screen.queryByText(common.loading)).not.toBeInTheDocument());
 };
 const where = () => screen.getByTestId('where').textContent;
 const links = () => within(screen.getByRole('list', { name: 'Past audits' })).getAllByRole('link');
 
 beforeEach(() => {
+  sessionStorage.clear();
+  (thumbnailStudioApi.accountAudits as jest.Mock).mockResolvedValue({ items: [], nextCursor: null });
   (ctrApi.listChannelAudits as jest.Mock).mockResolvedValue([{ id: 'c1', channelTitle: 'Nina Bold', channelRef: '@nina', niche: 'gaming', createdAt: '2026-03-02T00:00:00Z' }]);
 });
 
@@ -42,6 +47,39 @@ it('lists thumbnail and channel audits together, each one a link to its result',
   expect(links().map((link) => link.getAttribute('href'))).toEqual([
     '/ai-thumbnails/history?audit=7', '/ai-thumbnails/channel-audit?audit=c1', '/ai-thumbnails/history?audit=6',
   ]);
+});
+
+it('an audit made in a project shows its image, its exact time and its version, and leads back to it', async () => {
+  const createdAt = '2026-03-04T10:32:00';
+  (thumbnailStudioApi.accountAudits as jest.Mock).mockResolvedValue({ items: [{
+    id: 'a1', projectId: 'p1', projectName: 'How I built a cabin', findingCount: 3, createdAt,
+    version: { id: 'v2', kind: 'edit', createdAt: '2026-03-04T09:15:00', asset: { url: 'https://cdn.example/v2.png', width: 1280, height: 720 } },
+  }], nextCursor: null });
+  await open();
+  const [first] = links();
+  expect(first).toHaveAttribute('href', '/ai-thumbnails/projects/p1?version=v2&tab=audit');
+  expect(first).toHaveTextContent(/How I built a cabin.*Mar 4, 2026, 10:32\sAM.*Edit, .*3 fixes/);
+  expect(first.querySelector('img')).toHaveAttribute('src', 'https://cdn.example/v2.png');
+});
+
+it('an uploaded thumbnail keeps its small picture', async () => {
+  await open(undefined, { auditHistory: [{ ...rows[0], imagePreview: 'data:image/webp;base64,AAAA' }] });
+  expect(links()[0].querySelector('img')).toHaveAttribute('src', 'data:image/webp;base64,AAAA');
+});
+
+it('a channel audit in progress is first in the list, opens its page, and gives way to its report', async () => {
+  jest.useFakeTimers();
+  sessionStorage.setItem('bt.channelAudit.pending.v1:clerk:alice', JSON.stringify({ accountId: 'clerk:alice', requestKey: 'running-request-1', channel: 'https://www.youtube.com/@nina', startedAt: Date.now() - 120_000 }));
+  (ctrApi.getChannelAuditRequestStatus as jest.Mock).mockResolvedValueOnce({ status: 'unknown', running: true }).mockResolvedValueOnce({ status: 'completed', auditId: 5 });
+  (ctrApi.getChannelAudit as jest.Mock).mockResolvedValue({ schemaVersion: 2, id: 5 });
+  await open(undefined, { auditHistory: [] });
+  expect(links()[0]).toHaveAttribute('href', '/ai-thumbnails/channel-audit');
+  expect(links()[0]).toHaveTextContent(/@nina.*In progress/);
+  await act(async () => { jest.advanceTimersByTime(45_000); });
+  expect(screen.queryByText('In progress')).not.toBeInTheDocument();
+  expect(ctrApi.listChannelAudits).toHaveBeenCalledTimes(2);
+  expect(ctrApi.auditChannel).not.toHaveBeenCalled();
+  jest.useRealTimers();
 });
 
 it('keeps the filters in the address, and with the audit that is opened', async () => {

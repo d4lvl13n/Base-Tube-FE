@@ -30,6 +30,7 @@ export const library = {
     empty: 'No images yet',
     untitled: 'Thumbnail',
     failed: 'Couldn’t load your images. Check your connection, then try again.',
+    openProjects: 'Open projects',
     search: 'Search images',
     filter: 'Filter images',
     formats: { all: 'All images', video: 'Videos', short: 'Shorts' },

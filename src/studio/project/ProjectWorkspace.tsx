@@ -16,6 +16,7 @@ import { CompareView } from './CompareView';
 import { EditTab } from './EditTab';
 import { Filmstrip } from './Filmstrip';
 import { Frame } from './Frame';
+import { IdeasView } from './IdeasView';
 import { OneView } from './OneView';
 import { DismissButton } from './parts';
 import { ProjectHeader, ViewSwitch } from './ProjectHeader';
@@ -23,6 +24,7 @@ import { useRevisionOffer } from './revision';
 import { RevisionSheet } from './RevisionSheet';
 import { StylesSheet } from './StylesSheet';
 import { SuggestionSheet } from './SuggestionSheet';
+import { VersionTitle } from './VersionTitle';
 import { useShortcuts } from './useShortcuts';
 import { type LoadedProject, useWorkspaceState, type Workspace, WorkspaceProvider } from './useWorkspace';
 import { VideoTab } from './VideoTab';
@@ -102,25 +104,26 @@ function Canvas({ workspace, onRevise }: { workspace: Workspace; onRevise: () =>
   const pinned = view === 'one' && shape === 'landscape' && Boolean(current);
   return (
     <section aria-label={text.views.one} className={cn('flex min-w-0 flex-col gap-3 bg-st-surface px-3 pb-3 sm:px-5 lg:min-h-0 lg:flex-1 lg:pb-3', pinned && 'max-lg:sticky max-lg:top-0 max-lg:z-20')}>
-      {!tiles.length
+      {view === 'ideas' ? <IdeasView /> : !tiles.length
         ? <Frame shape={shape}><div className="grid size-full place-items-center rounded-xl bg-st-fill p-6 text-center text-ui text-st-fg-2">{text.empty}</div></Frame>
         : view === 'all' || !current ? <BoardView onRevise={onRevise} />
           : view === 'compare' ? <CompareView />
-            : view === 'youtube' ? <YouTubePreview />
+            : view === 'youtube' ? <YouTubePreview title={current.title} />
               : <OneView holding={holding} />}
-      {current && (
-        <div className={cn('flex min-h-9 shrink-0 items-center gap-2', view !== 'one' && 'lg:hidden')}>
+      {(current || view === 'ideas') && (
+        <div className={cn('flex min-h-9 shrink-0 flex-wrap items-center gap-2', view !== 'one' && view !== 'youtube' && 'lg:hidden', view === 'ideas' && '-order-1')}>
           <ViewSwitch className="lg:hidden" />
-          {view === 'one' && (
+          {current && (view === 'one' || view === 'youtube') && <VersionTitle version={current} className="max-lg:order-last lg:w-auto lg:min-w-0 lg:flex-1" />}
+          {view === 'one' && current && (
             <>
-              <div className="min-w-0 flex-1">{history.image(current).failed && <p role="status" className="text-ui-sm text-st-warning-fg">{text.previewFailed}</p>}</div>
+              <div className="max-lg:min-w-0 max-lg:flex-1">{history.image(current).failed && <p role="status" className="text-ui-sm text-st-warning-fg">{text.previewFailed}</p>}</div>
               {parent && <IconButton label={text.before} keys="B" {...hold} className="touch-none select-none"><ArrowLeftRight aria-hidden="true" /></IconButton>}
               <Button variant={data.selectedVersionId ? 'secondary' : 'solid'} disabled={kept} onClick={() => void keep(current)}>{kept && <Check aria-hidden="true" />}{kept ? text.kept : text.keep}</Button>
             </>
           )}
         </div>
       )}
-      {view !== 'all' && <Filmstrip />}
+      {view !== 'all' && view !== 'ideas' && <Filmstrip />}
     </section>
   );
 }

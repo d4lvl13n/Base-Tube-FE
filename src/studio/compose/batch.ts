@@ -1,8 +1,11 @@
 import { studioRetries } from '../../hooks/useStudioOperation';
 import type { StudioOperation, StudioOperationItem, StudioProject, StudioProjectSummary, StudioVersion } from '../../types/thumbnailStudio';
+import type { KeptChoice } from './batchMemory';
 
 /** The server takes three videos at a time. */
 export const BATCH_LIMIT = 3;
+/** The server puts six images in one file. */
+export const DOWNLOAD_LIMIT = 6;
 /** Thumbnails shown for a video before the others are asked for. */
 export const SHOWN = 4;
 
@@ -11,28 +14,21 @@ export const readChosen = (value: string | null) =>
   Array.from(new Set((value || '').split(',').filter((id) => /^[0-9a-f-]{36}$/i.test(id)))).slice(0, BATCH_LIMIT);
 
 export type Gap = 'title' | 'link' | 'channel';
+type Linked = Pick<StudioProjectSummary, 'id' | 'youtubeChannelId'>;
 
-/** What stops this video from being made with the others. The first one with a channel sets it. */
+const untitled = (project: StudioProject) => !project.currentRevision.brief.videoTitle.trim();
+
+/** What keeps new thumbnails from being created for this video among the others. */
 export function gapOf(project: StudioProject, projects: StudioProject[]): Gap | null {
-  if (!project.currentRevision.brief.videoTitle.trim()) return 'title';
-  return projects.length < 2 ? null : pairGap(project, projects);
+  return untitled(project) ? 'title' : pairGap(project, projects.filter((other) => !untitled(other)));
 }
 
-/** Whether a video can be made with the ones already chosen. */
-export function pairGap(project: Pick<StudioProjectSummary, 'youtubeChannelId'>, others: Array<Pick<StudioProjectSummary, 'youtubeChannelId'>>): 'link' | 'channel' | null {
+/** Alone, a video needs no link. Among several, the first one with a channel sets it for all. */
+export function pairGap(project: Linked, others: Linked[]): 'link' | 'channel' | null {
+  if (!others.some((other) => other.id !== project.id)) return null;
   if (!project.youtubeChannelId) return 'link';
   const channel = others.find((other) => other.youtubeChannelId)?.youtubeChannelId;
   return !channel || channel === project.youtubeChannelId ? null : 'channel';
-}
-
-type Tickable = Pick<StudioProjectSummary, 'youtubeChannelId' | 'selectedVersionId'>;
-/**
- * What keeps a video out of the ones already ticked. Together they are made, or their chosen
- * thumbnails are downloaded in one file: the second needs no link. `alone`: a ticked one is in the way.
- */
-export function joinGap(project: Tickable, ticked: Tickable[]): 'link' | 'channel' | 'alone' | null {
-  if (!ticked.length || [project, ...ticked].every((item) => item.selectedVersionId)) return null;
-  return pairGap(project, ticked) ?? (ticked.some((item) => !item.youtubeChannelId) ? 'alone' : null);
 }
 
 const IMAGE_ACTIONS = ['generate', 'edit', 'overlay'];
@@ -64,12 +60,39 @@ export function slotsOf(project: StudioProject, operations: StudioOperation[], n
   return [...slots, ...versions.filter((version) => !placed.has(version.id)).map((version) => ({ key: version.id, version }))];
 }
 
-/** The first thumbnails of a video, always with the one that was chosen. */
-export function firstSlots(slots: Slot[], chosenId: string | null): Slot[] {
-  const first = slots.slice(0, SHOWN);
-  const isChosen = (slot: Slot) => 'version' in slot && slot.version.id === chosenId;
-  const chosen = slots.find(isChosen);
-  return !chosen || first.some(isChosen) ? first : [...first.slice(0, -1), chosen];
+/** The first thumbnails of a video, always with the ones that are ticked. */
+export function firstSlots(slots: Slot[], picked: string[]): Slot[] {
+  const isPicked = (slot: Slot) => 'version' in slot && picked.includes(slot.version.id);
+  const later = slots.slice(SHOWN).filter(isPicked);
+  if (!later.length) return slots.slice(0, SHOWN);
+  // The last unticked ones give their place, and nothing changes order.
+  const spare = slots.slice(0, SHOWN).filter((slot) => !isPicked(slot)).slice(-later.length);
+  return slots.filter((slot, index) => (index < SHOWN ? !spare.includes(slot) : later.includes(slot)));
+}
+
+const created = (project: StudioProject) => project.versions.filter((version) => version.kind !== 'import');
+/** Something was made for this video, here or in its project. */
+export const hasResults = (project: StudioProject) => created(project).length > 0;
+
+/** The last creation asked for a video, without the retries of an older one. */
+export const lastWork = (projectId: string, operations: StudioOperation[]) =>
+  newestFirst(operations).find((operation) => operation.startedAt && operation.items.some((item) => item.projectId === projectId && item.action === 'generate' && !item.retryOfItemId));
+
+/**
+ * The thumbnails ticked for the download: the creator's own ticks, else the results of the last
+ * creation, else the one the video uses, else the newest one.
+ */
+export function pickedOf(project: StudioProject, operations: StudioOperation[], kept?: KeptChoice['picked']): string[] {
+  const work = lastWork(project.id, operations);
+  const slots = slotsOf(project, operations);
+  const exists = (id: string) => slots.some((slot) => 'version' in slot && slot.version.id === id);
+  if (kept && Array.isArray(kept.ids) && (!work || work.id === kept.work)) return kept.ids.filter(exists);
+  const own = new Set(work?.items.map((item) => item.id));
+  for (const item of newestFirst(operations).reverse().flatMap((operation) => operation.items)) if (item.retryOfItemId && own.has(item.retryOfItemId)) own.add(item.id);
+  const fresh = slots.flatMap((slot) => ('version' in slot && own.has(slot.key) ? [slot.version.id] : []));
+  if (fresh.length || (work && isMaking(project.id, operations))) return fresh;
+  if (project.selectedVersionId && exists(project.selectedVersionId)) return [project.selectedVersionId];
+  return created(project).slice(0, 1).map((version) => version.id);
 }
 
 /** Results of one piece of work that failed for the same reason. */

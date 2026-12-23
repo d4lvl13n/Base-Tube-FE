@@ -177,6 +177,8 @@ export interface PersonaVote {
 
 export interface PersonaVotes {
   votes: PersonaVote[];
+  /** How many viewers were asked: more than `votes` when some gave no opinion. Absent on older audits. */
+  expected?: number;
   aggregateScore: number;
   consensusLevel: 'unanimous' | 'strong' | 'mixed' | 'divided';
 }
@@ -269,6 +271,8 @@ export interface AuditHistoryItem {
   youtubeVideoId?: string;
   /** The title of its video. Missing on older audits. */
   title?: string | null;
+  /** A small copy of an uploaded thumbnail. Missing on older audits, and when there is an address. */
+  imagePreview?: string | null;
   overallScore: number;
   detectedNiche: string;
   confidence: 'low' | 'medium' | 'high';
@@ -563,7 +567,7 @@ export interface ChannelPackagingAudit {
   schemaVersion?: 1;
   channel: {
     title: string;
-    subscribers: number;
+    subscribers: number | null;
     niche: string;
     videosAnalyzed: number;
   };
@@ -749,7 +753,7 @@ export interface ChannelAuditV2SwipeSize {
 export interface ChannelAuditV2SwipeExample {
   title: string;
   channelTitle: string;
-  subscribers: number;
+  subscribers: number | null;
   views: number;
   thumbnailUrl: string;
   videoUrl: string;
@@ -901,7 +905,7 @@ export interface ChannelPackagingAuditV2 {
   id?: number;
   channel: {
     title: string;
-    subscribers: number;
+    subscribers: number | null;
     niche: string;
     videosAnalyzed: number;
   };

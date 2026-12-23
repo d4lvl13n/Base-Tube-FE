@@ -4,6 +4,7 @@ import { project as text } from '../copy/project';
 import { Button, cn, Segmented, Thumb } from '../ui';
 import { Frame } from './Frame';
 import { useWorkspace } from './useWorkspace';
+import { VersionTitle } from './VersionTitle';
 import { shapeOf } from './versions';
 
 /** An edit over the image it came from, or up to three thumbnails side by side. */
@@ -60,7 +61,7 @@ function BeforeAfter({ before, after }: { before: StudioVersion; after: StudioVe
 }
 
 function SideBySide({ versions }: { versions: StudioVersion[] }) {
-  const { history, go, nameOf } = useWorkspace();
+  const { history, go, nameOf, titleOf } = useWorkspace();
   const [size, setSize] = useState<'large' | 'phone'>('large');
   return (
     <div className="flex min-h-0 flex-1 flex-col justify-center gap-6 lg:overflow-y-auto">
@@ -70,6 +71,7 @@ function SideBySide({ versions }: { versions: StudioVersion[] }) {
             <button type="button" aria-label={text.compare.open(nameOf(version))} onClick={() => go({ version: version.id, view: null })} className="block w-full rounded-lg">
               <Thumb eager src={history.image(version).src} alt="" shape={shapeOf(version)} />
             </button>
+            {size === 'large' ? <VersionTitle version={version} /> : <p className="line-clamp-2 text-ui-sm text-st-fg">{titleOf(version)}</p>}
             <div className="flex justify-center"><KeepButton version={version}>{text.keep}</KeepButton></div>
           </li>
         ))}

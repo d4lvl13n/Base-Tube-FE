@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import ctrApi from '../../api/ctr';
 import {
-  clearAuditSession, getAuditSession, restoreAuditSession, startAuditSession, stopWaitingForAuditSession, subscribeAuditSession,
+  auditSessionState, clearAuditSession, getAuditSession, restoreAuditSession, startAuditSession, stopWaitingForAuditSession, subscribeAuditSession,
   type AuditSession,
 } from '../../hooks/channelAuditSession';
 import useCTREngine from '../../hooks/useCTREngine';
@@ -23,10 +23,10 @@ export type ChannelAuditFailure = PlainApiError & {
 export const canRetry = ({ code, status }: Pick<ChannelAuditFailure, 'code' | 'status'>) =>
   code !== 'AUDIT_DAILY_LIMIT' && (status === null || status === 408 || status === 429 || status >= 500);
 
-export type ChannelAuditPhase = 'signIn' | 'report' | 'opening' | 'running' | 'recovering' | 'form';
+/** `waiting`: the account is not known yet, so neither is an audit it has in progress. `unknown`: the wait is over without an answer. */
+export type ChannelAuditPhase = 'waiting' | 'signIn' | 'report' | 'opening' | 'running' | 'unknown' | 'form';
 
-const UNRESOLVED: AuditSession['status'][] = ['pending', 'recovering', 'unresolved'];
-const isUnresolved = (session: AuditSession | null) => Boolean(session && UNRESOLVED.includes(session.status));
+const isUnresolved = (session: AuditSession | null) => Boolean(session && ['running', 'unknown'].includes(auditSessionState(session)));
 const statusOf = (error: unknown): number | null => (error as { response?: { status?: number } } | undefined)?.response?.status ?? null;
 const goalOf = (audit: ChannelAuditResult) => (isChannelAuditV2(audit) ? audit.publicResearch?.creatorGoal || '' : '');
 /** Null for an old report, or one that could not be saved. */
@@ -51,7 +51,7 @@ export function useChannelAudit() {
   const [report, setReport] = useState<{ audit: ChannelAuditResult; channelRef: string } | null>(null);
   const [opening, setOpening] = useState<number | null>(linkedId);
   const [auditing, setAuditing] = useState(false);
-  const [recovering, setRecovering] = useState(false);
+  const [unknown, setUnknown] = useState(false);
   const [failure, setFailure] = useState<ChannelAuditFailure | null>(null);
   const [signInRequired, setSignInRequired] = useState(false);
 
@@ -127,7 +127,7 @@ export function useChannelAudit() {
     setFailure(null);
     setDraft({ channel: '', goal: '' });
     setAuditing(false);
-    setRecovering(false);
+    setUnknown(false);
     setOpening(null);
     writeAddress(null, false);
   };
@@ -136,13 +136,14 @@ export function useChannelAudit() {
 
   // The request outlives the page: this only follows the one of this account. Another
   // account starts from nothing, and never sees a report or a request of the first.
-  useEffect(() => {
+  // Before the page is painted: an audit in progress never shows the form first.
+  useLayoutEffect(() => {
     ++operation.current;
     ownRequest.current = null;
     setReport(null);
     setFailure(null);
     setAuditing(false);
-    setRecovering(false);
+    setUnknown(false);
     setSignInRequired(false);
     setDraft({ channel: youtube ? readLastChannel(account) : '', goal: '' });
     const linked = readAuditId(here.current.location.search);
@@ -154,13 +155,13 @@ export function useChannelAudit() {
       if (!session) return;
       // A linked report stays on screen when an older request completes under it.
       if (readAuditId(here.current.location.search) !== null && ownRequest.current !== session.requestKey && session.status === 'completed') {
-        setRecovering(false);
+        setUnknown(false);
         setAuditing(false);
         return;
       }
       if (statusOf(session.error) === 401) { setSignInRequired(true); return; }
       setDraft({ channel: session.channel, goal: session.goal || '' });
-      setRecovering(session.status === 'recovering' || session.status === 'unresolved');
+      setUnknown(auditSessionState(session) === 'unknown');
       setAuditing(isUnresolved(session));
       if (session.status === 'completed' && session.result) {
         setFailure(null);
@@ -198,7 +199,8 @@ export function useChannelAudit() {
   const phase: ChannelAuditPhase = report ? 'report'
     : needsSignIn ? 'signIn'
     : opening !== null ? 'opening'
-    : recovering ? 'recovering'
+    : !resolved ? 'waiting'
+    : unknown ? 'unknown'
     : auditing ? 'running'
     : 'form';
 
@@ -222,7 +224,10 @@ export function useChannelAudit() {
     },
     reset,
     stopWaiting: () => { if (stopWaitingForAuditSession(account)) reset(); },
-    dismissFailure: () => setFailure(null),
+    dismissFailure: () => {
+      if (failure?.retry.kind === 'audit') clearAuditSession(account);
+      setFailure(null);
+    },
     dismissYouTube,
   };
 }

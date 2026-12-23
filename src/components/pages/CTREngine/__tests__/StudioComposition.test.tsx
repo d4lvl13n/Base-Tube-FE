@@ -130,7 +130,7 @@ test("a template picked in the search starts a design, even one of a later page"
   expect(api.compose.mock.calls[0][0]).toMatchObject({ templateId: "older" });
 });
 
-test("opens the project on the version that is on screen, and names the file after it", async () => {
+test("opens the project on the version that is on screen, and names the file after the project", async () => {
   api.exportVersion.mockResolvedValue(new Blob(["jpeg"]));
   start();
   await chooseTemplate();
@@ -142,7 +142,7 @@ test("opens the project on the version that is on screen, and names the file aft
   fireEvent.click(button("Version B"));
   expect(screen.getByRole("link", { name: "Open project" })).toHaveAttribute("href", "/ai-thumbnails/projects/p1?version=v1");
   fireEvent.click(button("Download"));
-  await waitFor(() => expect(downloadStudioBlob).toHaveBeenCalledWith(expect.any(Blob), "City Duo, version B.jpg"));
+  await waitFor(() => expect(downloadStudioBlob).toHaveBeenCalledWith(expect.any(Blob), "City Duo.jpg"));
 });
 
 test("existing version reopens, phone preview does not save, uncertain retry reuses key", async () => {

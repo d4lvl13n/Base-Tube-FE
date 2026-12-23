@@ -16,10 +16,11 @@ import { project as text } from '../copy/project';
 import { fileName } from '../fileName';
 import { toast } from '../ui';
 import { type Tab, useProjectAddress, type View } from './address';
+import { useIdeas } from './useIdeas';
 import { useMaterial } from './useMaterial';
 import { usePaidWork } from './usePaidWork';
 import { useVersions } from './useVersions';
-import { boardTiles, comparison, shapeOf, versionLabel } from './versions';
+import { type BoardTile, boardTiles, comparison, shapeOf, versionLabel } from './versions';
 
 export type LoadedProject = ReturnType<typeof useStudioProject> & { data: StudioProject; draft: NonNullable<ReturnType<typeof useStudioProject>['draft']> };
 
@@ -65,6 +66,7 @@ export function useWorkspaceState(project: LoadedProject) {
   const { operations } = work.operation;
   const references = useReferences(brief, work.operation.busy);
   const material = useMaterial(project, work);
+  const ideas = useIdeas({ work, projectId: data.id, revisionId: data.currentRevisionId, dirty: project.dirty, count, onOpen: () => go({ view: 'ideas' }) });
 
   // The version on screen: opened by hand, else kept, else the newest.
   const [compared, setCompared] = useState<string[]>([]);
@@ -76,7 +78,10 @@ export function useWorkspaceState(project: LoadedProject) {
   const current = opened ?? kept ?? versions[0];
   const parent = versions.find((version) => version.id === current?.parentVersionId);
   const comparing = comparison({ versions, current, opened: Boolean(opened), chosen: compared });
-  const tiles = boardTiles(operations, versions, work.operation.retryLinks);
+  // Work the server has in progress, until its details are read: a creation already holds its places.
+  const reading = data.activeOperations.filter(({ id }) => work.operation.unreadIds.includes(id));
+  const asked = reading.some(({ id }) => id === data.lastGeneration?.operationId) ? data.lastGeneration?.conceptCount ?? 0 : 0;
+  const tiles = [...Array.from({ length: asked }, (_, index) => ({ key: `asked-${index}` }) as BoardTile), ...boardTiles(operations, versions, work.operation.retryLinks)];
   const ordered = tiles.flatMap(({ version }) => (version ? [version] : []));
   const creation = operations.find((operation) => !isStudioTerminal(operation.state) && operation.items.some((item) => item.action === 'generate'));
 
@@ -86,8 +91,8 @@ export function useWorkspaceState(project: LoadedProject) {
   useEffect(() => { if (missing && hasOlder && !loadingOlder && !olderFailed) void loadOlder(); }, [missing, hasOlder, loadingOlder, olderFailed, loadOlder]);
 
   // Where the page lands: on thumbnails to choose from, or on the one that was kept.
-  const [landing, setLanding] = useState<View>(() => (!data.versions.length || (!data.selectedVersionId && comparing.versions.length > 1 && !comparing.pair) ? 'all' : 'one'));
-  const creating = Boolean(creation);
+  const [landing, setLanding] = useState<View>(() => (asked || !data.versions.length || (!data.selectedVersionId && comparing.versions.length > 1 && !comparing.pair) ? 'all' : 'one'));
+  const creating = Boolean(creation) || asked > 0;
   useEffect(() => { if (creating) setLanding('all'); }, [creating]);
   const view: View = address.view ?? (address.version ? 'one' : landing);
   // Among several thumbnails, none opened and none kept, the tools have nothing to act on yet: never a guess that costs credits.
@@ -126,6 +131,7 @@ export function useWorkspaceState(project: LoadedProject) {
     styles,
     references,
     material,
+    ideas,
     work,
     address,
     go,
@@ -166,12 +172,20 @@ export function useWorkspaceState(project: LoadedProject) {
       window.setTimeout(() => document.querySelector<HTMLElement>('[data-fill="title"]')?.focus(), 60);
     },
     title: draft.videoTitle.trim() || data.name,
+    /** The title tested with this version, else the one of the video. */
+    titleOf: (version: StudioVersion) => version.title?.trim() || draft.videoTitle.trim() || data.name,
+    setTitle: (version: StudioVersion, title: string) => run(async () => {
+      const written = title.trim();
+      if (written === (version.title ?? '')) return;
+      await thumbnailStudioApi.setVersionTitle(version.id, written || null);
+      await project.reload({ keepTyped: true });
+    }),
     channel: channelName(operations, sourceContext.youtubeVideoId || data.youtubeVideoId) || profileSnapshot?.name || null,
     start: useStudioStartAvailability(),
     available: useStudioAvailableCredits(),
     checking: useStudioCapabilities().data?.validation !== false,
     /** A click is being handled, or the project cannot take one. */
-    blocked: work.operation.busy || references.busy || Boolean(material.busy) || Boolean(project.saveError),
+    blocked: work.operation.busy || reading.length > 0 || references.busy || Boolean(material.busy) || Boolean(project.saveError),
     keep: (version: StudioVersion) => run(() => project.save({ selectedVersionId: version.id })),
     applyStyle: (applyProfile: StudioProject['currentRevision']['briefInput']['profile']) => project.save({ applyProfile }),
     download,

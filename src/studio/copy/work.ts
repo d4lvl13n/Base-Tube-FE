@@ -11,6 +11,7 @@ export const work = {
     audit: 'Audit',
     prepare_brief: 'Suggested details',
     suggest_titles: 'Suggested titles',
+    suggest_ideas: 'Ideas',
     describe_style: 'Suggested style',
   } as Record<string, string>,
   yours: 'Your request',

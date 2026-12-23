@@ -25,7 +25,8 @@ export const project = {
     unreachable: 'We can’t read the progress right now. Your work goes on.',
   },
 
-  views: { label: 'View', one: 'Thumbnail', all: 'All thumbnails', compare: 'Compare', youtube: 'See it on YouTube' },
+  versionTitle: (name: string) => `Title to test, ${name}`,
+  views: { label: 'View', ideas: 'Ideas', one: 'Thumbnail', all: 'All thumbnails', compare: 'Compare', youtube: 'See it on YouTube' },
   before: 'Hold to see the version before',
   versions: 'Versions',
   versionNames: { composition: 'Composition', generation: 'Thumbnail', edit: 'Edit', overlay: 'Text change', import: 'Imported' } as Record<string, string>,
@@ -89,7 +90,12 @@ export const project = {
 
   youtube: {
     title: 'YouTube preview',
-    places: { home: 'Home', watch: 'Next to a video', phone: 'Phone' },
+    /** Each view says what it stands for. */
+    places: { home: 'Home page', watch: 'Beside a video', phone: 'Phone feed' },
+    shortPlaces: { player: 'Shorts player', row: 'Shorts on the home page' },
+    covered: 'Show what YouTube covers',
+    coveredSaid: 'YouTube covers the top, the bottom and the lower right side of the image.',
+    subscribe: 'Subscribe',
     place: 'Where it shows',
     light: 'Light',
     dark: 'Dark',
@@ -107,6 +113,8 @@ export const project = {
     suggestTitles: 'Suggest titles',
     suggesting: 'Writing titles…',
     suggested: 'Suggested titles',
+    titlesLate: 'It’s taking too long. Try again.',
+    titlesEmpty: 'The AI gave no usable title. Try again.',
     useTitle: (title: string) => `Use “${title}”`,
     noTitle: 'Give your video a title first.',
     linkAsTitle: 'Write a title. To read this video, paste its link under “Start from a video, a script or an image”.',
@@ -129,14 +137,15 @@ export const project = {
   suggestion: {
     title: { youtube_source: 'From your video', brief_proposal: 'Suggested details', style_proposal: 'Suggested style' } as Record<string, string>,
     readFrom: (sources: string) => `Written from the ${sources}.`,
+    language: (name: string) => `Language: ${name}`,
     apply: 'Use these details',
     review: 'Review',
     ready: { prepare_brief: 'Your suggested details are ready', describe_style: 'Your suggested style is ready' } as Record<string, string>,
     useStyle: 'Use this style',
     fromLook: 'Suggest colors and lettering from it',
   },
-  running: { audit: 'Auditing…', prepare_brief: 'Reading your material…', suggest_titles: 'Writing titles…', describe_style: 'Reading the look…', edit: 'Editing…', overlay: 'Changing the text…', generate: 'Creating…' } as Record<string, string>,
-  failed: { audit: 'The audit didn’t finish', prepare_brief: 'No details were suggested', suggest_titles: 'No titles were suggested', describe_style: 'No style was suggested', edit: 'The edit didn’t finish', overlay: 'The text wasn’t changed', generate: 'Not created' } as Record<string, string>,
+  running: { audit: 'Auditing…', prepare_brief: 'Reading your material…', suggest_titles: 'Writing titles…', suggest_ideas: 'Finding ideas…', describe_style: 'Reading the look…', edit: 'Editing…', overlay: 'Changing the text…', generate: 'Creating…' } as Record<string, string>,
+  failed: { audit: 'The audit didn’t finish', prepare_brief: 'No details were suggested', suggest_titles: 'No titles were suggested', suggest_ideas: 'No ideas were found', describe_style: 'No style was suggested', edit: 'The edit didn’t finish', overlay: 'The text wasn’t changed', generate: 'Not created' } as Record<string, string>,
 
   edit: {
     none: 'Create or import a thumbnail to edit it.',
@@ -167,8 +176,12 @@ export const project = {
     choose: 'Open a thumbnail to audit it.',
     run: 'Audit this version',
     again: 'Audit again',
+    /** What it does more than the quick audit of the Audits page, which can be free. */
+    scope: 'Checks the text, your rules and your style.',
+    scopeLabel: 'this audit',
+    scopeInfo: 'It reads the full image and gives fixes you apply in one click. The audit on the Audits page only gives a score and general advice: that is why it can be free.',
     opinions: 'Include audience opinions',
-    opinionsInfo: 'Three or four viewers played by AI say if they would click, and why.',
+    opinionsInfo: 'Three different viewers played by AI say if they would click, and why.',
     running: 'Auditing…',
     first: 'Fix first',
     then: 'Then consider',

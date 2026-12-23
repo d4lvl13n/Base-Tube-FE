@@ -9,7 +9,7 @@ import { FreshAudit } from './FreshAudit';
 import { useExportReport } from './useExportReport';
 
 export interface ReportHeaderProps {
-  channel: { title: string; subscribers?: number };
+  channel: { title: string; subscribers?: number | null };
   onReset: () => void;
   /** Missing when the channel of the report is not known for sure. */
   onRerun?: () => void;
@@ -30,7 +30,8 @@ export function ReportHeader({ channel, onReset, onRerun, rerunning, report }: R
           <ChannelAvatar name={channel.title} className="size-12 text-title" />
           <div className="min-w-0">
             <h1 className="line-clamp-2 text-display font-semibold text-st-fg">{channel.title}</h1>
-            {typeof channel.subscribers === 'number' && <p className="text-ui-sm tabular-nums text-st-fg-2">{copy.report.subscribers(formatCount(channel.subscribers))}</p>}
+            {/* Older reports saved 0 when YouTube's count could not be read. */}
+            {channel.title && <p className="text-ui-sm tabular-nums text-st-fg-2">{channel.subscribers ? copy.report.subscribers(formatCount(channel.subscribers)) : copy.report.noSubscribers}</p>}
           </div>
         </div>
         <div className="flex shrink-0 items-center gap-2">

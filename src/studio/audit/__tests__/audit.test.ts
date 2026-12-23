@@ -1,5 +1,6 @@
 import { isValidYouTubeUrl } from '../../../api/ctr';
 import type { AuditHistoryItem, ChannelAuditSummary } from '../../../types/ctr';
+import type { StudioAuditSummary } from '../../../types/thumbnailStudio';
 import { readFile, readLink } from '../source';
 import { mergeAudits } from '../useAuditHistory';
 import { categoryName, pairFixes, readScore } from '../verdict';
@@ -55,5 +56,11 @@ describe('mergeAudits', () => {
   const ids = (hasMore: boolean) => mergeAudits([thumbnail(1, '2026-03-03'), thumbnail(2, '2026-03-01')], [channel(8, '2026-03-02'), channel(9, '2026-02-01')], hasMore).map((row) => row.item.id);
   it('lists both kinds, newest first', () => expect(ids(false)).toEqual([1, 8, 2, 9]));
   it('holds back a channel audit older than the last page read', () => expect(ids(true)).toEqual([1, 8, 2]));
+  it('lists the audits of projects with the others, and waits for their next page too', () => {
+    const inProject = { id: 'p1', createdAt: '2026-03-02T12:00:00Z' } as StudioAuditSummary;
+    const read = (more: boolean) => mergeAudits([thumbnail(1, '2026-03-03'), thumbnail(2, '2026-03-01')], [channel(8, '2026-03-02')], false, [inProject], more).map((row) => row.item.id);
+    expect(read(false)).toEqual([1, 'p1', 8, 2]);
+    expect(read(true)).toEqual([1, 'p1']);
+  });
   it('shows channel audits when there is no thumbnail audit', () => expect(mergeAudits([], [channel(8, '2026-03-02')], false)).toHaveLength(1));
 });

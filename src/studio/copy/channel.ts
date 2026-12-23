@@ -23,8 +23,7 @@ export const channel = {
     ready: 'The report is ready.',
   },
   recovery: {
-    title: 'Checking for your saved audit report…',
-    body: 'The page was reloaded or the connection was interrupted. No new audit has been started.',
+    title: 'This audit is taking too long',
     check: 'Check for saved report',
     unknown: 'The result is still unknown. You can stop waiting: a completed report still appears in History.',
     stop: 'Stop waiting and return to form',
@@ -63,6 +62,7 @@ export const channel = {
     downloadFailed: 'The download did not finish. Your saved audit is still available. Please try again.',
     notSaved: 'This report could not be saved. Keep this page open: it is not in History and it can’t be downloaded.',
     subscribers: (count: string) => `${count} subscribers`,
+    noSubscribers: 'Subscribers unavailable',
     shownIn: 'Report',
     views: { next: 'What to do next', videos: 'Your videos', numbers: 'Numbers', peers: 'Other channels' },
     /** What the report rests on, said once. */

@@ -60,6 +60,12 @@ describe('what to do next', () => {
     expect(within(corrections).queryByRole('button', CREATE)).not.toBeInTheDocument();
   });
 
+  it.each([null, 0])('says that the subscribers could not be read, never 0 (%s)', (subscribers) => {
+    showReport({ ...publicAudit, channel: { ...publicAudit.channel, subscribers } });
+    expect(screen.getByText(/Subscribers unavailable/)).toBeInTheDocument();
+    expect(screen.queryByText(/\b0 subscribers/)).not.toBeInTheDocument();
+  });
+
   it('says that a test result is declared by the creator, inside the closed line that follows it', () => {
     showReport({ ...publicAudit, mode: 'connected', connectedAnalysis: connected });
     const line = screen.getByText(/YouTube does not share the result with Base\.Tube/).closest('details');

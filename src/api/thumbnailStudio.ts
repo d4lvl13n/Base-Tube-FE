@@ -11,6 +11,7 @@ import {
   studioTransportMessage,
 } from "./studioErrors";
 import type { StudioErrorInfo } from "./studioErrors";
+import { sentFileName } from "../studio/fileName";
 import type {
   StudioAsset,
   StudioAssetPurpose,
@@ -24,6 +25,7 @@ import type {
   StudioProfileSettings,
   StudioVersion,
   StudioAudit,
+  StudioAuditSummary,
   StudioQuoteInput,
   StudioOperation,
   StudioArtifact,
@@ -35,9 +37,11 @@ interface Envelope<T> {
 }
 const read = async <T>(path: string, params?: object) =>
   (await api.get<Envelope<T>>(BASE + path, { params })).data.data;
-async function exportRequest(request: Promise<{ data: Blob }>): Promise<Blob> {
+async function exportRequest(request: Promise<{ data: Blob; headers?: unknown }>): Promise<Blob> {
   try {
-    return (await request).data;
+    const { data, headers } = await request;
+    const name = sentFileName(headers);
+    return name ? new File([data], name, { type: data.type }) : data;
   } catch (failure) {
     const rateLimited = studioRateLimitError(failure);
     if (rateLimited) throw rateLimited;
@@ -111,6 +115,9 @@ export const thumbnailStudioApi = {
     ).data.data,
   versions: (id: string, cursor?: string) =>
     read<StudioPage<StudioVersion>>(`/projects/${id}/versions`, { cursor }),
+  /** The audits of every project of the account, newest first. */
+  accountAudits: (cursor?: string) =>
+    read<StudioPage<StudioAuditSummary>>("/audits", { cursor }),
   audits: (id: string, cursor?: string) =>
     read<StudioPage<StudioAudit>>(`/projects/${id}/audits`, { cursor }),
   importVersion: (id: string, lockVersion: number, assetId: string) =>
@@ -119,6 +126,9 @@ export const thumbnailStudioApi = {
       { assetId },
       { "If-Match": String(lockVersion) },
     ),
+  /** The title to test with one version. Null: the title of the video. */
+  setVersionTitle: async (id: string, title: string | null) =>
+    (await api.patch<Envelope<StudioVersion>>(`${BASE}/versions/${id}`, { title })).data.data,
   asset: (id: string) => read<StudioAsset>(`/assets/${id}`),
   /**
    * Multipart with exactly two parts, `purpose` then `file`: the server knows the
@@ -271,12 +281,13 @@ export function studioError(error: unknown): StudioErrorInfo {
       : studioTransportMessage(error));
   return typeof response?.status === "number" ? { code, message, status: response.status } : { code, message };
 }
+/** `name`: for a file the server gave no name to. */
 export async function downloadStudioBlob(blob: Blob, name: string) {
   if (blob.type.includes("json")) throw await studioBlobError(blob);
   const url = URL.createObjectURL(blob);
   const anchor = document.createElement("a");
   anchor.href = url;
-  anchor.download = name;
+  anchor.download = blob instanceof File ? blob.name : name;
   document.body.appendChild(anchor);
   anchor.click();
   anchor.remove();

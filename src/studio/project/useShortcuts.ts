@@ -20,7 +20,7 @@ export function useShortcuts(workspace: Workspace) {
       if (!current) return;
       const key = event.key.toLowerCase();
       if (key === 'arrowleft' || key === 'arrowright') {
-        if (view === 'all' || view === 'compare' || (event.target as HTMLElement | null)?.closest?.(OWNS_ARROWS)) return;
+        if (view === 'all' || view === 'ideas' || view === 'compare' || (event.target as HTMLElement | null)?.closest?.(OWNS_ARROWS)) return;
         const next = ordered[ordered.indexOf(current) + (key === 'arrowright' ? 1 : -1)];
         if (next) { event.preventDefault(); show(next); }
       } else if (key === 'b') { if (parent) setHolding(true); }
@@ -28,7 +28,7 @@ export function useShortcuts(workspace: Workspace) {
       else if (key === 'y') go({ view: view === 'youtube' ? null : 'youtube', version: current.id });
       else if (key === 'escape') {
         if (view === 'compare' || view === 'youtube') go({ view: null, version: current.id });
-        else if (view === 'one' && tiles.length > 1) go({ view: 'all', version: null });
+        else if ((view === 'one' || view === 'ideas') && tiles.length > 1) go({ view: 'all', version: null });
       }
     };
     const release = (event: KeyboardEvent) => { if (event.key.toLowerCase() === 'b') setHolding(false); };

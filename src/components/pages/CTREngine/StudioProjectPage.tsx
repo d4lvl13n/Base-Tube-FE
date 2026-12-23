@@ -20,7 +20,7 @@ export default function StudioProjectPage() {
   const account = useStudioAccount();
   return (
     <AIThumbnailsLayout usageAccess={access.usageAccess} isLoadingQuota={access.isLoadingQuota}>
-      <SignInGate access={access} title={text.signIn}>
+      <SignInGate access={access} title={text.signIn} waiting={<ProjectLoading />}>
         <Project key={`${account}:${projectId}`} id={projectId} />
       </SignInGate>
     </AIThumbnailsLayout>

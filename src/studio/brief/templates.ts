@@ -2,15 +2,21 @@ import { useQuery } from '@tanstack/react-query';
 import { brief as text } from '../copy/brief';
 
 /**
- * The template library: every thumbnail made for the base.tube thumbnail pages, with the idea
- * behind it (https://base.tube/thumbnail-templates.json, built with the site).
+ * Two libraries in one. Ours (public/studio-templates) covers the everyday subjects. The one of
+ * the base.tube thumbnail pages (https://base.tube/thumbnail-templates.json) covers games and memes.
  */
 export const STUDIO_TEMPLATES_ORIGIN = (process.env.REACT_APP_TEMPLATES_ORIGIN || 'https://base.tube').replace(/\/$/, '');
+const OWN = '/studio-templates/';
+export const OWN_LIBRARY = `${process.env.PUBLIC_URL || ''}${OWN}library.json`;
+
+/** What the video of an example does. */
+export type TemplateIntent = keyof typeof text.intents;
+export const INTENTS = Object.keys(text.intents) as TemplateIntent[];
 
 export interface StudioTemplate {
   id: string;
   page: string;
-  /** Path on base.tube, e.g. /thumbnails/chess/01-brilliant-move.webp */
+  /** Path on base.tube, e.g. /thumbnails/chess/01-brilliant-move.webp, or in this app for our own. */
   image: string;
   alt: string;
   caption: string;
@@ -19,39 +25,59 @@ export interface StudioTemplate {
   direction: string;
   /** The words written on the image, or '' when there are none. */
   headline: string;
+  /** The title of the example's video. */
+  title?: string;
+  intent?: TemplateIntent;
+  /** How the picture is built, for any video: "my subject" stands where the example shows its own. */
+  look?: string;
+  /** Other words this template is looked for with. */
+  search?: string[];
 }
+type Note = Pick<StudioTemplate, 'intent' | 'look' | 'search'>;
 
 export interface TemplateLibrary {
-  categories: { id: string; label: string }[];
-  pages: { slug: string; name: string; category: string }[];
+  pages: { slug: string; name: string }[];
   templates: StudioTemplate[];
 }
 
-async function fetchLibrary(): Promise<TemplateLibrary> {
-  const response = await fetch(`${STUDIO_TEMPLATES_ORIGIN}/thumbnail-templates.json`);
+async function read(address: string): Promise<TemplateLibrary & { notes?: Record<string, Note> }> {
+  const response = await fetch(address);
   if (!response.ok) throw new Error(`Templates ${response.status}`);
   const body = await response.json();
   if (!body || !Array.isArray(body.templates) || !Array.isArray(body.pages)) throw new Error('Templates unreadable');
-  return { categories: Array.isArray(body.categories) ? body.categories : [], pages: body.pages, templates: body.templates };
+  return body;
+}
+
+/** Either library is enough on its own. */
+async function fetchLibrary(): Promise<TemplateLibrary> {
+  const [own, site] = await Promise.allSettled([read(OWN_LIBRARY), read(`${STUDIO_TEMPLATES_ORIGIN}/thumbnail-templates.json`)]);
+  if (own.status === 'rejected' && site.status === 'rejected') throw site.reason;
+  const ours = own.status === 'fulfilled' ? own.value : { pages: [], templates: [], notes: undefined };
+  const theirs = site.status === 'fulfilled' ? site.value : { pages: [], templates: [] };
+  return {
+    pages: [...ours.pages, ...theirs.pages],
+    templates: [...ours.templates, ...theirs.templates.map((template) => ({ ...template, ...ours.notes?.[template.id] }))],
+  };
 }
 
 export function useStudioTemplates(enabled = true) {
   return useQuery({ queryKey: ['studio-templates'], queryFn: fetchLibrary, enabled, staleTime: 60 * 60 * 1000, retry: 1 });
 }
 
-/** The image resized by base.tube: a small copy for a grid, a large one for a preview. */
-export const templateImageUrl = (template: Pick<StudioTemplate, 'image'>, width: 384 | 640 | 1080 = 384) =>
-  `${STUDIO_TEMPLATES_ORIGIN}/_next/image?url=${encodeURIComponent(template.image)}&w=${width}&q=75`;
+/** Our own images are already small. Those of base.tube are resized there. */
+export const templateImageUrl = ({ image }: Pick<StudioTemplate, 'image'>, width: 384 | 640 | 1080 = 384) =>
+  image.startsWith(OWN) ? `${process.env.PUBLIC_URL || ''}${image}` : `${STUDIO_TEMPLATES_ORIGIN}/_next/image?url=${encodeURIComponent(image)}&w=${width}&q=75`;
 
 /** Words written on the example image: "3:00 AM", Text "why", or none at all. */
 const ON_IMAGE = /"[^"a-z]{0,60}"|\b[Tt]ext\b[^"]*"|^No text\b/;
 
 /**
- * The template's look, for another video. The example's own story ("My best brainrot got
- * stolen.") and the words on its image are left out, and the rest is said to be an example:
- * what the thumbnail shows comes from the creator's title.
+ * The template's look, for another video. Where it was written for any video, it is taken as it
+ * is. Else the example's own story ("My best brainrot got stolen.") and the words on its image
+ * are left out, and the rest is said to be an example.
  */
-export function templateDirection({ layout, direction }: Pick<StudioTemplate, 'layout' | 'direction'>): string {
+export function templateDirection({ layout, direction, look }: Pick<StudioTemplate, 'layout' | 'direction' | 'look'>): string {
+  if (look) return look;
   const sentences = (direction.match(/(?:"[^"]*"|[^.?!"]|[.?!](?!\s|$))+(?:[.?!]|$)/g) ?? [direction]).map((sentence) => sentence.trim()).filter(Boolean);
   const drawn = sentences.filter((sentence) => !ON_IMAGE.test(sentence));
   const [first, ...rest] = drawn;
@@ -60,12 +86,26 @@ export function templateDirection({ layout, direction }: Pick<StudioTemplate, 'l
   return text.fromTemplate(layout, scene);
 }
 
-/** Every word of the search is found in the template's caption, image text, page or direction. */
-export function matchesSearch(template: StudioTemplate, pageName: string, search: string): boolean {
-  const words = search.toLowerCase().split(/\s+/).filter(Boolean);
-  if (!words.length) return true;
-  const haystack = [template.caption, template.alt, template.headline, template.layout, pageName, template.direction].join(' ').toLowerCase();
-  return words.every((word) => haystack.includes(word));
+const SMALL_WORDS = new Set(['a', 'an', 'the', 'my', 'your', 'i', 'of', 'for', 'to', 'in', 'on', 'with', 'and', 'or', 'vs', 'about', 'video', 'videos', 'thumbnail', 'thumbnails', 'template', 'templates']);
+/** "Laptops" and "laptop" are one word, and so are "café" and "cafe". */
+const wordsOf = (written: string) => (written.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().match(/[a-z0-9]+/g) ?? []).map((word) => (word.length > 3 ? word.replace(/s$/, '') : word));
+
+/** How many words of the search a template answers. A word still being typed counts. */
+export function searchScore(template: StudioTemplate, pageName: string, wanted: string[]): number {
+  const words = wordsOf([template.caption, template.title, template.alt, template.headline, template.layout, pageName, template.intent && text.intents[template.intent], template.direction, ...(template.search ?? [])].join(' '));
+  return wanted.filter((word) => words.some((own) => own.startsWith(word))).length;
+}
+
+/** The templates that answer every word of the search. When none does, those that answer the most. */
+export function searchTemplates(templates: StudioTemplate[], pages: TemplateLibrary['pages'], search: string): StudioTemplate[] {
+  const typed = wordsOf(search);
+  const telling = typed.filter((word) => !SMALL_WORDS.has(word));
+  const wanted = telling.length ? telling : typed;
+  if (!wanted.length) return templates;
+  const names = new Map(pages.map(({ slug, name }) => [slug, name] as const));
+  const scored = templates.map((template) => ({ template, score: searchScore(template, names.get(template.page) ?? '', wanted) }));
+  const best = Math.max(0, ...scored.map(({ score }) => score));
+  return best ? scored.filter(({ score }) => score === best).map(({ template }) => template) : [];
 }
 
 /** A first look at the library: one template of each page in turn, so neighbors differ. */

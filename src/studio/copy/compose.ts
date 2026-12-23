@@ -20,7 +20,6 @@ export const compose = {
   savedAsTemplate: (name: string) => `Template: ${name}`,
   versions: 'Saved versions',
   version: (index: number) => `Version ${'ABC'[index]}`,
-  fileOf: (title: string, index: number) => `${title}, version ${'ABC'[index]}`,
 
   tools: { layout: 'Layout', image: 'Image', text: 'Text', logo: 'Logo' },
   toolbar: 'Tools',
@@ -137,29 +136,36 @@ export const batch = {
     title: 'Choose up to 3 videos',
     open: 'Add a video',
     go: (count: number) => (count === 1 ? 'Continue with this video' : `Continue with ${count} videos`),
-    noLink: 'No YouTube link',
-    otherChannel: 'Another channel',
-    /** The one already ticked keeps the others out. */
-    alone: 'The video you chose has no YouTube link. Without it, it can’t be created with other videos.',
+    /** Under a video that new thumbnails can only be created for on its own. */
+    noLink: 'No YouTube link: create it on its own',
+    /** Under a video that gets no new thumbnails together with the ones already ticked. */
+    only: { link: 'Download only: no YouTube link', channel: 'Download only: another channel' },
+    /** The same, for one that has no thumbnail to download either. */
+    needs: { link: 'Needs its YouTube link', channel: 'Another channel: create it on its own' },
+    outcome: (count: number, total: number) => `New thumbnails can be created for ${count < total ? `${count} of the ${total}` : total === 2 ? 'both' : `all ${total}`} videos.`,
+    canLink: 'You can add a missing YouTube link next.',
   },
   remove: (name: string) => `Remove ${name}`,
   unread: 'this video',
   unreadable: 'This video couldn’t be opened.',
 
-  /** What keeps a video from being made, and the way to repair it. */
+  /** What keeps new thumbnails from being created for a video, and the way to repair it. */
   missing: {
-    title: 'This video has no title yet.',
-    link: 'To create it with other videos, it needs its YouTube link.',
-    channel: 'This video is from another channel. Create it on its own.',
+    title: () => 'This video has no title yet.',
+    link: (some: boolean) => (some ? 'Download only: with other videos, creating needs its YouTube link.' : 'With other videos, creating needs its YouTube link.'),
+    channel: (some: boolean) => (some ? 'Download only: this video is from another channel.' : 'This video is from another channel. Create it on its own.'),
   },
   fix: { title: 'Add a title', link: 'Add the link', channel: 'Open project' },
-  notReady: (count: number) => (count === 1 ? 'One video isn’t ready yet.' : `${count} videos aren’t ready yet.`),
+  /** Beside the price: the videos it is for. */
+  some: (count: number, total: number) => `For ${count} of ${total} videos`,
 
   number: (name: string) => `Thumbnails for ${name}`,
   numberUnit: (count: number) => (count === 1 ? 'thumbnail' : 'thumbnails'),
+  actions: 'Create and download',
   createAll: 'Create all',
   create: (count: number) => `Create ${thumbnails(count)}`,
-  creating: (count: number) => `Creating ${thumbnails(count)}…`,
+  /** Once there are results, making more is the second choice. */
+  createMore: (count: number) => `Create ${count} more`,
   progress: (ready: number, total: number) => `${ready} of ${thumbnails(total)} ready`,
   leave: 'You can leave this page.',
 
@@ -184,8 +190,9 @@ export const batch = {
   },
 
   versions: (name: string) => `Thumbnails of ${name}`,
-  pick: 'Pick the one to use',
-  use: (index: number) => `Use thumbnail ${index}`,
+  select: (index: number) => `Select thumbnail ${index}`,
+  selectAll: 'Select all',
+  selectNewest: (count: number) => `Select the newest ${count}`,
   check: 'Look at this one before you use it',
   showAll: (count: number) => `Show ${count} more`,
   older: 'Older ones are in the project',
@@ -198,7 +205,8 @@ export const batch = {
   videoChanged: 'This video changed. Look at it, then create again.',
 
   download: {
-    button: 'Download chosen',
+    button: (count: number) => (count ? `Download ${thumbnails(count)}` : 'Download'),
+    full: 'Up to 6 in one download',
     done: 'Downloaded',
     options: 'File options',
     file: 'File',

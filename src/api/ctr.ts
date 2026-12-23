@@ -188,7 +188,7 @@ export const ctrApi = {
   },
 
   /** Authenticated, account-scoped saved-request lookup. Never launches work. */
-  getChannelAuditRequestStatus: async (requestKey: string): Promise<{status:'completed'|'unknown';auditId?:number}> => {
+  getChannelAuditRequestStatus: async (requestKey: string): Promise<{status:'completed'|'unknown';auditId?:number;/** Whether the account has an audit being made now. Missing when the server can't tell. */running?:boolean}> => {
     const response = await api.get(`${CTR_BASE_PATH}/channel-audit/requests/${encodeURIComponent(requestKey)}`);
     if(!response.data.success) throw new Error(response.data.error?.message || 'Could not check the audit request.');
     return response.data.data;

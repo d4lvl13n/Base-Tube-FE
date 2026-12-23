@@ -1,5 +1,5 @@
 import api from './index';
-import { fileName } from '../studio/fileName';
+import { fileName, sentFileName } from '../studio/fileName';
 import type { ThumbnailEditing } from '../types/thumbnail';
 
 /** A number, or the id of the saved version for a composition. */
@@ -31,6 +31,9 @@ const fileOf = (id: GalleryId) => (VERSION.test(String(id))
   ? `/api/v1/thumbnail-studio/versions/${id}/export?format=png&size=original`
   : `/api/v1/users/me/thumbnails/${encodeURIComponent(String(id))}/download`);
 
+/** The name the server gives an image that no project made: it says nothing of what it shows. */
+const UNNAMED = /^ai-thumbnail-\d+\./;
+
 /** Downloads one of the account's own images, Studio outputs included. */
 export async function downloadGalleryThumbnail(thumbnailId: GalleryId, title = ''): Promise<void> {
   const response = await api.get<Blob>(fileOf(thumbnailId), { responseType: 'blob' });
@@ -39,7 +42,8 @@ export async function downloadGalleryThumbnail(thumbnailId: GalleryId, title = '
   const url = URL.createObjectURL(response.data);
   const link = document.createElement('a');
   link.href = url;
-  link.download = fileName(title, extension, `thumbnail-${thumbnailId}`);
+  const sent = sentFileName(response.headers);
+  link.download = sent && !UNNAMED.test(sent) ? sent : fileName(title, extension, 'thumbnail', `image ${thumbnailId}`);
   link.style.display = 'none';
   document.body.appendChild(link);
   link.click();

@@ -170,6 +170,7 @@ it("offers one way to start when there is nothing, and a retry when the list can
   open();
   const retry = await screen.findByRole("button", { name: "Retry" }, { timeout: 4000 });
   expect(screen.queryByText("No images yet")).not.toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "Open projects" })).toHaveAttribute("href", "/ai-thumbnails/projects");
   saved = [image(1)];
   get.mockResolvedValue({ data: { data: { thumbnails: saved, pagination: { hasMore: false } } } });
   fireEvent.click(retry);

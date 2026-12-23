@@ -190,11 +190,7 @@ export function useComposition(account: string, opened?: string) {
   };
   const download = () => {
     if (!version || dirty) return;
-    // Saved together, the three differ by their letter only.
-    const place = gallery && gallery.outputs.length > 1 ? gallery.outputs.findIndex((output) => output.versionId === version) : -1;
-    const title = name.trim() || design.title.text.trim();
-    const titleOfFile = title && place >= 0 ? compose.fileOf(title, place) : title;
-    void run('export', 'page', async () => downloadStudioBlob(await api.exportVersion(version, 'jpeg', 'youtube'), fileName(titleOfFile, 'jpg')));
+    void run('export', 'page', async () => downloadStudioBlob(await api.exportVersion(version, 'jpeg', 'youtube'), fileName(name.trim() || design.title.text.trim(), 'jpg')));
   };
 
   return {

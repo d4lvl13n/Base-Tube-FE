@@ -7,32 +7,34 @@ import { useDownload } from '../library/useDownload';
 import { Button, IconButton, Notice, Popover, Segmented } from '../ui';
 import type { Batch } from './useBatch';
 
-/** The chosen thumbnail of every video in one file, with a list of what is in it. */
+/** The ticked thumbnails of every video in one file. */
 export function useBatchDownload(batch: Batch) {
   const [choice, setChoice] = useState<StudioExportChoice>({ format: 'png', size: 'original' });
   const { status, failure, start } = useDownload();
-  const versions = batch.projects.flatMap((project) => (project.selectedVersionId ? [project.selectedVersionId] : []));
+  const versions = batch.picked.ids;
   const run = (next: StudioExportChoice) => {
     setChoice(next);
     return start(async () => downloadStudioBlob(await thumbnailStudioApi.exportSelection(versions, next.format, next.size), text.download.fileName));
   };
-  return { choice, setChoice, status, failure, run, some: versions.length > 0, ready: batch.ready && versions.length === batch.projects.length && !batch.choosing };
+  return { choice, setChoice, status, failure, run, count: versions.length };
 }
 export type BatchDownloadState = ReturnType<typeof useBatchDownload>;
 
-export function BatchDownload({ download: { choice, setChoice, status, run, ready } }: { download: BatchDownloadState }) {
+/** `main`: what the page is for once there are thumbnails. */
+export function BatchDownload({ download: { choice, setChoice, status, run, count }, main }: { download: BatchDownloadState; main: boolean }) {
   const words = text.download;
+  const variant = main ? 'solid' : 'secondary';
   return (
-    <div className="flex">
-      <Button disabled={!ready} loading={status === 'busy'} className="rounded-r-none" onClick={() => void run(choice)}>
+    <div className="flex max-sm:flex-1">
+      <Button variant={variant} disabled={!count} loading={status === 'busy'} className="h-10 rounded-r-none tabular-nums max-sm:flex-1 coarse:h-11" onClick={() => void run(choice)}>
         {status === 'done' ? <Check aria-hidden="true" /> : <Download aria-hidden="true" />}
-        <span className="max-sm:sr-only">{status === 'done' ? words.done : words.button}</span>
+        {status === 'done' ? words.done : words.button(count)}
       </Button>
       <Popover
         label={words.options}
         align="end"
         className="w-72 space-y-4"
-        trigger={<IconButton label={words.options} variant="secondary" className="w-8 rounded-l-none border-l border-st-shell/40 coarse:w-11"><ChevronDown aria-hidden="true" /></IconButton>}
+        trigger={<IconButton label={words.options} variant={variant} className="h-10 w-8 rounded-l-none border-l border-st-shell/40 coarse:h-11 coarse:w-11"><ChevronDown aria-hidden="true" /></IconButton>}
       >
         <Setting label={words.file}>
           <Segmented block label={words.file} value={choice.format} onChange={(format) => setChoice({ ...choice, format })} options={(['png', 'jpeg'] as const).map((value) => ({ value, label: words.files[value] }))} />
@@ -54,7 +56,7 @@ export function BatchDownloadFailure({ download: { failure, run } }: { download:
   if (!failure) return null;
   const suggested = studioSuggestedExport(failure);
   return (
-    <Notice tone="danger" className="mb-4" action={suggested && <Button size="sm" onClick={() => void run(suggested)}>{text.download.instead(studioExportChoiceLabel(suggested))}</Button>}>
+    <Notice tone="danger" action={suggested && <Button size="sm" onClick={() => void run(suggested)}>{text.download.instead(studioExportChoiceLabel(suggested))}</Button>}>
       {studioError(failure).message}
     </Notice>
   );

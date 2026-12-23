@@ -6,7 +6,6 @@ import { batch as text } from '../copy/compose';
 import { Button, IconButton, LoadError, Page, PageHeader } from '../ui';
 import { BATCH_LIMIT } from './batch';
 import { BatchBar } from './BatchBar';
-import { BatchDownload, BatchDownloadFailure, useBatchDownload } from './BatchDownload';
 import { BatchAdd, BatchStart, useBatchProjects } from './BatchPicker';
 import { BatchVideo, BatchVideoSkeleton } from './BatchVideo';
 import { useBatch } from './useBatch';
@@ -15,7 +14,6 @@ import { useBatch } from './useBatch';
 export function BatchView({ account }: { account: string }) {
   const batch = useBatch(account);
   const list = useBatchProjects(account);
-  const download = useBatchDownload(batch);
   const [adding, setAdding] = useState(false);
   const add = useRef<HTMLButtonElement>(null);
   const { chosen, choose, rows } = batch;
@@ -27,11 +25,7 @@ export function BatchView({ account }: { account: string }) {
   if (!chosen.length && !adding) return <BatchStart list={list} onStart={choose} />;
   return (
     <Page width="medium">
-      <PageHeader
-        title={text.title}
-        actions={download.some && <BatchDownload download={download} />}
-      />
-      <BatchDownloadFailure download={download} />
+      <PageHeader title={text.title} />
       <StudioCreditsScope availableCredits={batch.available} noticeClassName="mb-4">
         <ul aria-label={text.chosen} className="space-y-3">
           {rows.map(({ id, project, error, reading, read }) => project ? (
@@ -48,7 +42,7 @@ export function BatchView({ account }: { account: string }) {
         <Button ref={add} variant="ghost" size="lg" block disabled={batch.busy} className="mt-3 rounded-2xl bg-st-fill hover:bg-st-fill-hover" onClick={() => setAdding(true)}><Plus aria-hidden="true" />{text.add.open}</Button>
       )}
       {batch.projects.length > 0 && <BatchBar batch={batch} />}
-      <BatchAdd list={list} open={adding} onOpenChange={setAdding} picked={chosen} onPick={choose} disabled={batch.busy} />
+      <BatchAdd list={list} open={adding} onOpenChange={setAdding} picked={chosen} known={batch.projects} onPick={choose} disabled={batch.busy} />
       <p className="sr-only" aria-live="polite" aria-atomic="true">{batch.operation.announcement}</p>
     </Page>
   );

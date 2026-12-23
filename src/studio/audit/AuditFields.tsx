@@ -3,7 +3,8 @@ import { List } from 'lucide-react';
 import { StudioPaidAction } from '../../components/pages/CTREngine/components/studio/StudioPaidAction';
 import type { CTRUsageAccess } from '../../types/ctr';
 import { audit } from '../copy/audit';
-import { Field, IconButton, Input, Select, Switch, Textarea } from '../ui';
+import { common } from '../copy/common';
+import { Field, IconButton, InfoTip, Input, Select, Switch, Textarea } from '../ui';
 import type { AuditForm } from './useAuditForm';
 
 const OTHER = 'other';
@@ -30,6 +31,8 @@ export interface AuditFieldsProps {
 /** The title, two options, and the button with its price. */
 export function AuditFields({ form, access, refused, blocked, children }: AuditFieldsProps) {
   const price = auditPrice(access, form.opinions);
+  const [plain, asked] = [auditPrice(access, false), auditPrice(access, true)];
+  const added = plain && asked ? asked - plain : 0;
   const available = access?.mode === 'credits' ? access.creditInfo.available : undefined;
   const submit = (event: React.SyntheticEvent) => {
     event.preventDefault();
@@ -53,7 +56,8 @@ export function AuditFields({ form, access, refused, blocked, children }: AuditF
       )}
       <div className="mt-auto space-y-4">
         {form.needsTitle && <CategoryField value={form.category} onChange={form.setCategory} />}
-        <Switch label={audit.form.opinions} info={audit.form.opinionsInfo} checked={form.opinions} onChange={form.setOpinions} className="min-h-9" />
+        <Switch label={audit.form.opinions} info={added > 0 ? `${audit.form.opinionsInfo} ${common.adds(added)}` : audit.form.opinionsInfo} checked={form.opinions} onChange={form.setOpinions} className="min-h-9" />
+        <p className="flex items-center gap-1.5 text-ui-sm text-st-fg-2">{audit.form.scope}<InfoTip label={audit.form.scopeLabel}>{audit.form.scopeInfo}</InfoTip></p>
         <StudioPaidAction
           type="submit"
           label={audit.form.submit}

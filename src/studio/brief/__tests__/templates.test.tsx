@@ -1,20 +1,26 @@
 import React, { useState } from 'react';
+import { MemoryRouter } from 'react-router-dom';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { thumbnailStudioApi } from '../../../api/thumbnailStudio';
+import { emptyDesign } from '../../../types/studioComposition';
 import { emptyStudioBrief } from '../../../types/thumbnailStudio';
 import { Composer } from '../../create/Composer';
 import { CreateFrame, useTemplateFill } from '../../create/CreateFrame';
 import { TooltipProvider } from '../../ui';
-import { matchesSearch, templateDirection, templateImageUrl, variedTemplates, type StudioTemplate } from '../templates';
+import { OWN_LIBRARY, searchTemplates, templateDirection, templateImageUrl, variedTemplates, type StudioTemplate } from '../templates';
 import { useBrief } from '../useBrief';
+
+jest.mock('../../../hooks/useStudioAccount', () => ({ useStudioAccount: () => 'clerk:alice' }));
+jest.mock('../../../api/thumbnailStudio', () => ({ thumbnailStudioApi: { designLibrary: jest.fn() }, studioError: (error: Error) => error }));
+const api = thumbnailStudioApi as jest.Mocked<typeof thumbnailStudioApi>;
 
 const template = (id: string, page: string, caption: string, headline: string, direction: string): StudioTemplate => ({
   id, page, image: `/thumbnails/${id}`, alt: `${caption} thumbnail`, caption, layout: '', direction, headline,
 });
 const library = {
   version: 1,
-  categories: [{ id: 'game', label: 'Games' }, { id: 'style', label: 'Creator styles' }],
-  pages: [{ slug: 'chess', name: 'Chess', category: 'game' }, { slug: 'meme', name: 'Meme', category: 'style' }],
+  pages: [{ slug: 'chess', name: 'Chess' }, { slug: 'meme', name: 'Meme' }],
   templates: [
     template('chess/01.webp', 'chess', 'Brilliant move', 'QUEEN SAC', 'Chess streamer style. A woman in awe beside a board. Text "QUEEN SAC" on top.'),
     template('chess/02.webp', 'chess', 'Blunder face', '', 'A player with head in hands over a lost board.'),
@@ -35,20 +41,34 @@ function Create({ title = '' }: { title?: string }) {
   );
 }
 const show = (title = '') => render(
-  <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><Create title={title} /></QueryClientProvider>,
+  <MemoryRouter><QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><Create title={title} /></QueryClientProvider></MemoryRouter>,
 );
-const answer = (body: object) => { global.fetch = jest.fn().mockResolvedValue(body) as unknown as typeof fetch; };
-beforeEach(() => answer({ ok: true, json: async () => library }));
+const own = {
+  pages: [{ slug: 'tech', name: 'Tech' }],
+  templates: [{ ...template('worn-key', 'tech', 'Worn part up close', '', 'A worn keycap on a cheap keyboard.'), image: '/studio-templates/worn-key.webp', title: 'I used a $30 keyboard for 6 months', intent: 'long_test' as const, look: 'Fill the frame with the most worn part of my object.', search: ['laptop', 'computer'] }],
+  notes: { 'chess/02.webp': { intent: 'mistake' as const, look: 'Show me with my head in my hands behind my lost result.', search: ['checkmate'] } },
+};
+/** `null`: this library cannot be read. */
+const answer = (ours: object | null, theirs: object | null) => {
+  global.fetch = jest.fn(async (address: string) => { const body = address === OWN_LIBRARY ? ours : theirs; return { ok: Boolean(body), status: body ? 200 : 500, json: async () => body }; }) as unknown as typeof fetch;
+};
+beforeEach(() => {
+  answer(own, library);
+  api.designLibrary.mockResolvedValue({ fonts: [], assets: [], videos: [], nextPage: null, templates: [] });
+});
 
-it('finds a template by kind, topic and words, and fills what the image shows', async () => {
+it('finds a template by type of video, topic and words, and fills what the image shows', async () => {
   show('My chess video');
   expect(await screen.findByRole('button', { name: 'Use the template Reaction meme' })).toBeInTheDocument();
   expect(global.fetch).toHaveBeenCalledWith('https://base.tube/thumbnail-templates.json');
   fireEvent.click(screen.getByRole('button', { name: 'Browse all' }));
   const dialog = await screen.findByRole('dialog', { name: 'Choose a template' });
-  expect(within(dialog).getAllByRole('listitem')).toHaveLength(3);
-  fireEvent.click(within(dialog).getByRole('radio', { name: 'Games' }));
-  expect(within(dialog).getAllByRole('listitem')).toHaveLength(2);
+  expect(within(dialog).getAllByRole('listitem')).toHaveLength(4);
+  fireEvent.click(within(dialog).getByRole('combobox', { name: 'Type of video' }));
+  fireEvent.click(await screen.findByRole('option', { name: 'Mistake' }));
+  expect(within(dialog).getAllByRole('listitem')).toHaveLength(1);
+  fireEvent.click(within(dialog).getByRole('combobox', { name: 'Type of video' }));
+  fireEvent.click(await screen.findByRole('option', { name: 'Any type of video' }));
   fireEvent.change(within(dialog).getByRole('searchbox', { name: 'Search templates' }), { target: { value: 'queen' } });
   expect(within(dialog).getAllByRole('listitem')).toHaveLength(1);
   fireEvent.change(within(dialog).getByRole('searchbox', { name: 'Search templates' }), { target: { value: 'fortnite' } });
@@ -72,7 +92,7 @@ it('goes to the title first when there is none', async () => {
 });
 
 it('hides the templates of the page when they cannot be read, and leaves the rest usable', async () => {
-  answer({ ok: false, status: 500 });
+  answer(null, null);
   show();
   expect(screen.getByRole('heading', { name: 'Start from a template' })).toBeInTheDocument();
   await waitFor(() => expect(screen.queryByRole('heading', { name: 'Start from a template' })).not.toBeInTheDocument(), { timeout: 3000 });
@@ -89,10 +109,44 @@ it('keeps the look of an example, not its story nor its words', () => {
   expect(look('Text "3:00 AM" on black.')).toBe('Split layout, like this example but about my video.');
 });
 
-it('matches every word of a search and builds resized image addresses', () => {
+it('takes the look written for any video, without the subject of the example', () => {
+  expect(templateDirection(own.templates[0])).toBe('Fill the frame with the most worn part of my object.');
+});
+
+it('finds templates by other words, plurals and accents, and the closest ones when no template has every word', () => {
+  const all = [...own.templates, ...library.templates];
+  const found = (search: string) => searchTemplates(all, [...own.pages, ...library.pages], search).map(({ id }) => id);
+  expect(found('chess queen')).toEqual(['chess/01.webp']);
+  expect(found('Laptops')).toEqual(['worn-key']);
+  expect(found('long term test of my computer')).toEqual(['worn-key']);
+  expect(found('queen zzzz')).toEqual(['chess/01.webp']);
+  expect(found('zzzz')).toEqual([]);
+});
+
+it('finds a design saved in Compose, and shows them all when no example matches', async () => {
+  api.designLibrary.mockResolvedValue({ fonts: [], assets: [], videos: [], nextPage: null, templates: [{ templateId: 'duo', name: 'City Duo B', design: emptyDesign() }] });
+  show();
+  fireEvent.click(await screen.findByRole('button', { name: 'Browse all' }));
+  const dialog = await screen.findByRole('dialog', { name: 'Choose a template' });
+  const search = (value: string) => fireEvent.change(within(dialog).getByRole('searchbox', { name: 'Search templates' }), { target: { value } });
+  search('city');
+  expect(await within(dialog).findByRole('link', { name: 'City Duo B' })).toHaveAttribute('href', '/ai-thumbnails/projects/compose?template=duo');
+  search('chess');
+  expect(within(dialog).queryByRole('link', { name: 'City Duo B' })).not.toBeInTheDocument();
+  search('zzzz');
+  expect(within(dialog).getByText('No template matches your search.')).toBeInTheDocument();
+  expect(within(dialog).getByRole('link', { name: 'City Duo B' })).toBeInTheDocument();
+});
+
+it('shows one library when the other cannot be read', async () => {
+  answer(own, null);
+  show();
+  expect(await screen.findByRole('button', { name: 'Use the template Worn part up close' })).toBeInTheDocument();
+});
+
+it('builds resized image addresses, and leaves our own images as they are', () => {
   const [first] = library.templates;
-  expect(matchesSearch(first, 'Chess', 'chess queen')).toBe(true);
-  expect(matchesSearch(first, 'Chess', 'chess fortnite')).toBe(false);
+  expect(templateImageUrl(own.templates[0])).toBe('/studio-templates/worn-key.webp');
   expect(templateImageUrl(first)).toBe('https://base.tube/_next/image?url=%2Fthumbnails%2Fchess%2F01.webp&w=384&q=75');
 });
 

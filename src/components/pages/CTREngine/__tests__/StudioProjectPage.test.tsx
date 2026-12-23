@@ -72,6 +72,7 @@ jest.mock("../../../../api/thumbnailStudio", () => ({
     importVersion: jest.fn(),
     youtubeSource: jest.fn(),
     audits: jest.fn(),
+    setVersionTitle: jest.fn(),
   },
   downloadStudioBlob: jest.fn(),
   studioError: (e: any) => ({ code: "ERROR", message: e.message }),
@@ -254,6 +255,30 @@ describe("opening a project", () => {
     expect(screen.getByRole("tab", { name: "Audit" })).toHaveAttribute("aria-selected", "true");
     expect(screen.getByRole("region", { name: "YouTube preview" })).toBeVisible();
     expect(strip().getByRole("button", { name: /2 of 2/ })).toHaveAttribute("aria-current", "true");
+  });
+
+  it("shows a Short in the Shorts player, with what YouTube covers when it is asked", async () => {
+    project.versions = [{ ...project.versions[0], outputFormat: "portrait" }];
+    open({ search: "?view=youtube" });
+    await opened();
+    expect(screen.queryByRole("radio", { name: "Home page" })).toBeNull();
+    expect(screen.getByRole("radio", { name: "Shorts player" })).toBeChecked();
+    const covered = () => screen.queryByRole("img", { name: /YouTube covers the top/ });
+    expect(covered()).toBeNull();
+    fireEvent.click(screen.getByRole("switch", { name: "Show what YouTube covers" }));
+    expect(covered()).toBeInTheDocument();
+  });
+
+  it("holds the places of a creation in progress before its details are read", async () => {
+    const running = "eeeeeeee-0000-4000-8000-000000000001";
+    project = { ...project, versions: [], activeOperations: [{ id: running, state: "running", updatedAt: "2026-09-26T10:00:00Z" }], lastGeneration: { operationId: running, revisionId: project.currentRevisionId, conceptCount: 2, quality: "standard", briefInput: project.currentRevision.briefInput } };
+    api.project.mockResolvedValue(project);
+    api.operation.mockReturnValue(new Promise(() => undefined));
+    open();
+    await opened();
+    expect(within(screen.getByRole("list", { name: "All thumbnails" })).getAllByText("Creating")).toHaveLength(2);
+    expect(screen.queryByText("Your thumbnails will appear here")).toBeNull();
+    spent();
   });
 
   it("asks which thumbnail to download when none is open, and tells two of the same minute apart", async () => {
@@ -622,7 +647,7 @@ describe("the thumbnails", () => {
     const preview = within(screen.getByRole("region", { name: "YouTube preview" }));
     expect(preview.getByText("A real video")).toBeVisible();
     expect(preview.getByText("Camera club")).toBeVisible();
-    fireEvent.click(screen.getByRole("radio", { name: "Phone" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Phone feed" }));
     expect(preview.getAllByRole("img", { name: "Thumbnail for A real video" })).toHaveLength(1);
     spent();
     expect(api.patchProject).not.toHaveBeenCalled();
@@ -809,9 +834,31 @@ describe("audits and suggestions", () => {
     expect(screen.getByRole("button", { name: "A sharper title" })).toHaveAttribute("aria-pressed", "true");
   });
 
+  it("never presents an answer without titles as a success, and asks again in one click", async () => {
+    const empty = studioOperation({ id: "dddddddd-0000-4000-8000-000000000079", state: "succeeded", startedAt: ago(120), finishedAt: ago(60) });
+    empty.items = [{ ...empty.items[0], action: "suggest_titles", state: "succeeded", artifact: { kind: "title_suggestions", titles: [] } }];
+    track(empty);
+    open();
+    await openTab("Video");
+    const notice = (await screen.findByText("The AI gave no usable title. Try again.")).closest<HTMLElement>("[role=alert]")!;
+    expect(screen.queryByRole("region", { name: "Suggested titles" })).toBeNull();
+    fireEvent.click(within(notice).getByRole("button", { name: "Retry" }));
+    await waitFor(() => expect(api.quote).toHaveBeenCalledWith({ items: [expect.objectContaining({ action: "suggest_titles" })] }));
+  });
+
+  it("stops waiting for titles that take too long", async () => {
+    const lost = studioOperation({ id: "dddddddd-0000-4000-8000-000000000080", state: "running", startedAt: ago(125) });
+    lost.items = [{ ...lost.items[0], action: "suggest_titles", state: "dispatching" }];
+    track(lost);
+    open();
+    await openTab("Video");
+    expect(await screen.findByText("It’s taking too long. Try again.")).toBeVisible();
+    expect(screen.getByRole("button", { name: "Suggest titles" })).toBeEnabled();
+  });
+
   it("opens suggested details in a sheet, and gives the focus back when it closes", async () => {
     const ready = studioOperation({ id: "dddddddd-0000-4000-8000-000000000078", state: "succeeded", startedAt: ago(120), finishedAt: ago(60) });
-    ready.items = [{ ...ready.items[0], action: "prepare_brief", state: "succeeded", artifact: { kind: "brief_proposal", briefInput: { ...project.currentRevision.briefInput, videoTitle: "From the script" }, sourceAvailability: { contentsRead: ["script"], limitations: [] } } as any }];
+    ready.items = [{ ...ready.items[0], action: "prepare_brief", state: "succeeded", artifact: { kind: "brief_proposal", language: "fr", briefInput: { ...project.currentRevision.briefInput, videoTitle: "From the script" }, sourceAvailability: { contentsRead: ["script"], limitations: [] } } as any }];
     track(ready);
     open();
     await openTab("Video");
@@ -822,6 +869,7 @@ describe("audits and suggestions", () => {
     expect(sheet).toContainElement(document.activeElement as HTMLElement);
     expect(within(sheet).getByRole("textbox", { name: "Title" })).toHaveValue("From the script");
     expect(within(sheet).getByText("Written from the script.")).toBeVisible();
+    expect(within(sheet).getByText("Language: Français")).toBeVisible();
     fireEvent.click(within(sheet).getByRole("button", { name: "Cancel" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(api.patchProject).not.toHaveBeenCalled();
@@ -1134,5 +1182,83 @@ describe("nothing is lost or bought twice by accident", () => {
     fireEvent.keyDown(box, { key: "Enter", metaKey: true });
     await act(async () => { await new Promise((resolve) => setTimeout(resolve, 50)); });
     expect(api.start).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("ideas before paying", () => {
+  const idea = (angle: string, scene: string) => ({ angle, scene, why: "Shows the wear at once.", headline: "", title: "", look: "Flat yellow light." });
+  const found = (id: string, ideas: ReturnType<typeof idea>[]) => studioOperation({
+    id, state: "succeeded", quotedCredits: 0, startedAt: ago(60), finishedAt: ago(40),
+    items: [{ ...studioOperation().items[0], id: `${id}-item`, action: "suggest_ideas", input: { avoid: [] }, state: "succeeded", quotedCredits: 0, artifact: { kind: "idea_suggestions", ideas } as never }],
+  });
+  const first = "eeeeeeee-0000-4000-8000-000000000001";
+  const three = [idea("extreme_detail", "A worn key."), idea("split_duel", "Two keyboards."), idea("route_map", "A map of a desk.")];
+  const box = (name: string) => screen.getByRole("checkbox", { name });
+  const read = () => screen.findByRole("checkbox", { name: "Extreme close-up" });
+
+  it("creates only the ideas chosen, as they were rewritten, at the price on the button", async () => {
+    track(found(first, three));
+    open({ search: "?view=ideas" });
+    expect(await read()).toBeChecked();
+    expect(box("Map or route")).not.toBeChecked();
+    spent();
+
+    fireEvent.click(box("Two sides"));
+    const card = box("Extreme close-up").closest("li")!;
+    fireEvent.change(within(card).getByLabelText("Text"), { target: { value: "6 MONTHS" } });
+    fireEvent.change(within(card).getByLabelText("Title"), { target: { value: "I typed on it for 6 months" } });
+    fireEvent.click(screen.getByRole("button", { name: "Create 1 thumbnail 15 credits" }));
+    await waitFor(() => expect(api.start).toHaveBeenCalledTimes(1));
+    const { items } = api.quote.mock.calls[0][0];
+    expect(items).toHaveLength(1);
+    expect(items[0]).toMatchObject({ action: "generate", input: { conceptCount: 1, idea: { angle: "extreme_detail", scene: "A worn key.", headline: "6 MONTHS", title: "I typed on it for 6 months" } } });
+  });
+
+  it("asks for more ideas for free, away from the ones already there", async () => {
+    track(found(first, three));
+    open({ search: "?view=ideas" });
+    await read();
+    fireEvent.click(screen.getByRole("button", { name: /^More ideas/ }));
+    await waitFor(() => expect(api.start).toHaveBeenCalledTimes(1));
+    expect(api.quote.mock.calls[0][0].items).toMatchObject([{ action: "suggest_ideas", input: { avoid: ["extreme_detail", "split_duel", "route_map"] } }]);
+  });
+
+  it("keeps the choices after a reload, and says when the ideas are for other details", async () => {
+    track(found(first, three));
+    const page = open({ search: "?view=ideas" });
+    await read();
+    fireEvent.click(box("Map or route"));
+    page.unmount();
+    client.clear();
+    api.project.mockResolvedValue({ ...project, currentRevisionId: "revision-two", currentRevision: { ...project.currentRevision, id: "revision-two" } });
+    open({ search: "?view=ideas" });
+    await read();
+    expect(box("Map or route")).toBeChecked();
+    expect(screen.getByText("Your video details changed.")).toBeInTheDocument();
+  });
+
+  it("asks once for ideas when Create sent the person here for them", async () => {
+    open({ search: "?view=ideas", state: { studioEntry: { ideas: true } } });
+    await opened();
+    await waitFor(() => expect(api.start).toHaveBeenCalledTimes(1));
+    expect(api.quote.mock.calls[0][0].items[0].action).toBe("suggest_ideas");
+  });
+});
+
+describe("the title of a thumbnail", () => {
+  const field = () => screen.getByRole("textbox", { name: /^Title to test/ });
+  it("saves on Enter and gives the saved one back on Escape", async () => {
+    api.setVersionTitle.mockImplementation(async (_id, title) => ({ ...project.versions[0], title }));
+    open();
+    await opened();
+    fireEvent.change(field(), { target: { value: "Not this" } });
+    fireEvent.focus(field());
+    fireEvent.keyDown(field(), { key: "Escape" });
+    fireEvent.blur(field());
+    expect(api.setVersionTitle).not.toHaveBeenCalled();
+    field().focus();
+    fireEvent.change(field(), { target: { value: "Which one would you click?" } });
+    fireEvent.keyDown(field(), { key: "Enter" });
+    await waitFor(() => expect(api.setVersionTitle).toHaveBeenCalledWith("version-one", "Which one would you click?"));
   });
 });

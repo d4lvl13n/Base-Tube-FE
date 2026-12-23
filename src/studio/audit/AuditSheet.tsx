@@ -45,10 +45,12 @@ function SavedAudit({ id, image, videoId, load }: Omit<AuditSheetProps, 'onClose
 
   if (state === 'failed') return <LoadError onRetry={() => void read()}>{copy.history.openFailed}</LoadError>;
   const media = image !== null && <AuditMedia src={image ?? null} alt={copy.result.image} original={image} large={large} onLarge={setLarge} />;
+  // The small copy of an uploaded image is there to recognise it: too small to make a thumbnail from.
+  const usable = image?.startsWith('data:') ? null : image;
   if (state === 'loading') return <AuditFrame bare media={media}><VerdictSkeleton label={common.loading} /></AuditFrame>;
   return (
     <div className="space-y-10">
-      <AuditFrame bare media={media} large={large}><AuditVerdict audit={state} subject={{ image, videoId }} /></AuditFrame>
+      <AuditFrame bare media={media} large={large}><AuditVerdict audit={state} subject={{ image: usable, videoId }} /></AuditFrame>
       <AuditDetails audit={state} />
     </div>
   );

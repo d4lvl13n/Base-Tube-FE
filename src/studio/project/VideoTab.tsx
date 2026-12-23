@@ -1,26 +1,26 @@
 import React from 'react';
 import { RectangleHorizontal, RectangleVertical } from 'lucide-react';
 import { StudioErrorText } from '../../components/pages/CTREngine/components/studio/StudioErrorDetail';
-import { isStudioTerminal } from '../../hooks/useStudioOperation';
-import type { StudioAction } from '../../types/thumbnailStudio';
 import { ImageFields, StoryFields, StyleTray } from '../brief/BriefFields';
 import { DropZones } from '../brief/DropZones';
 import { AddMenu, ReferenceTiles } from '../brief/ReferenceTiles';
 import { brief as briefText } from '../copy/brief';
 import { create as createText } from '../copy/create';
+import { ideas as ideasText } from '../copy/ideas';
 import { project as text } from '../copy/project';
 import { CreateOptions } from '../create/CreateAction';
 import { brokenYoutubeLink, youtubeLink } from '../create/youtube';
 import { Button, Disclosure, Field, Notice, Segmented, Textarea, Working } from '../ui';
 import { PanelBody, PanelFooter } from './panel';
-import { DismissButton, FailedWork, Paid } from './parts';
+import { DismissButton, FailedWork, Paid, runningWork } from './parts';
 import { SourceFields } from './SourceFields';
+import { SuggestedTitles, SuggestTitles } from './SuggestedTitles';
 import type { Proposal } from './useMaterial';
 import { useWorkspace } from './useWorkspace';
 
 /** What the thumbnails are made from: the video, the image, the story, the style. */
 export function VideoTab() {
-  const { brief, draft, references, styles, applyStyle, run, openStyles } = useWorkspace();
+  const { brief, draft, references, styles, applyStyle, run, openStyles, view } = useWorkspace();
   const tools = {
     references,
     ...styles,
@@ -54,7 +54,7 @@ export function VideoTab() {
           {references.previewFailed && <p role="status" className="text-ui-sm text-st-fg-2">{briefText.previewFailed}</p>}
         </div>
         <Suggestions />
-        <FailedWork actions={['prepare_brief', 'suggest_titles']} />
+        <FailedWork actions={['prepare_brief']} />
         <div className="border-t border-st-line">
           <Disclosure summary={briefText.image} defaultOpen><ImageFields narrow brief={brief} /></Disclosure>
           <Disclosure summary={briefText.story}><StoryFields narrow brief={brief} /></Disclosure>
@@ -62,62 +62,9 @@ export function VideoTab() {
           <SourceFields />
         </div>
       </PanelBody>
-      <PanelFooter><Create /></PanelFooter>
+      {/* The ideas have their own button. */}
+      {view !== 'ideas' && <PanelFooter><Create /></PanelFooter>}
     </>
-  );
-}
-
-/** Free: titles written from the thumbnail and the details. */
-function SuggestTitles() {
-  const { work, current, start, blocked } = useWorkspace();
-  const key = `suggest_titles:${current?.id || ''}`;
-  const running = work.operation.working === key || isRunning(work.operation.operations, 'suggest_titles');
-  return (
-    <Button
-      size="sm"
-      variant="ghost"
-      className="-my-1.5 -mr-2 h-7 px-2"
-      loading={running}
-      disabled={blocked || Boolean(start.message)}
-      onClick={() => void work.assist(key, 'suggest_titles', current ? { sourceVersionId: current.id } : {})}
-    >
-      {running ? text.video.suggesting : text.video.suggestTitles}
-    </Button>
-  );
-}
-
-const isRunning = (operations: ReturnType<typeof useWorkspace>['work']['operation']['operations'], action: StudioAction) =>
-  operations.some((operation) => !isStudioTerminal(operation.state) && operation.items.some((item) => item.action === action));
-
-/** The titles to choose from, or why there are none. */
-function SuggestedTitles() {
-  const { work, current, brief, draft } = useWorkspace();
-  const problem = work.operation.actions[`suggest_titles:${current?.id || ''}`]?.problem;
-  if (problem) return <p role="alert" className="text-ui-sm text-st-danger-fg"><StudioErrorText error={problem} /></p>;
-  const suggested = work.operation.operations.flatMap((operation) => operation.items.flatMap(({ artifact }) => (artifact?.kind === 'title_suggestions' ? [{ id: operation.id, titles: artifact.titles }] : [])))[0];
-  if (!suggested) return null;
-  return (
-    <section aria-label={text.video.suggested} className="relative rounded-xl bg-st-fill p-1">
-      <div className="flex items-center justify-between pl-2.5">
-        <h2 className="text-ui-sm font-medium text-st-fg-2">{text.video.suggested}</h2>
-        <DismissButton onClick={() => work.operation.forget(suggested.id)} />
-      </div>
-      <ul>
-        {suggested.titles.map(({ title, explanation }) => (
-          <li key={title}>
-            <button
-              type="button"
-              aria-pressed={draft.videoTitle === title}
-              title={explanation}
-              onClick={() => brief.patch({ videoTitle: title })}
-              className="w-full rounded-lg px-2.5 py-2 text-left text-ui-sm text-st-fg transition-colors duration-150 hover:bg-st-fill-hover aria-pressed:bg-st-fill-active"
-            >
-              {title}
-            </button>
-          </li>
-        ))}
-      </ul>
-    </section>
   );
 }
 
@@ -127,7 +74,7 @@ const isProposal = (artifact: { kind: string } | null): artifact is Proposal => 
 function Suggestions() {
   const { work, material } = useWorkspace();
   const { operations } = work.operation;
-  if (isRunning(operations, 'prepare_brief')) return <p role="status"><Working className="text-ui-sm">{text.running.prepare_brief}</Working></p>;
+  if (runningWork(operations, 'prepare_brief')) return <p role="status"><Working className="text-ui-sm">{text.running.prepare_brief}</Working></p>;
   const ready = operations.flatMap((operation) => operation.items.flatMap(({ artifact }) => (isProposal(artifact) ? [{ operation, artifact }] : [])))
     .find(({ artifact }) => artifact.kind === 'brief_proposal');
   if (!ready) return null;
@@ -143,7 +90,7 @@ function Suggestions() {
 }
 
 function Create() {
-  const { work, count, setCount, brief, draft, creation, project, start, available, blocked, choosing } = useWorkspace();
+  const { work, count, setCount, brief, draft, creation, project, start, available, blocked, choosing, ideas } = useWorkspace();
   const { create } = work;
   const untitled = !draft.videoTitle.trim();
   // A web address is not a subject: thumbnails made from it would be wasted credits.
@@ -156,6 +103,7 @@ function Create() {
       {link && <p role="status" className="text-ui-sm text-st-warning-fg">{text.video.linkAsTitle}</p>}
       {broken && <p role="status" className="text-ui-sm text-st-warning-fg">{briefText.linkIncomplete}</p>}
       {brief.wordsMissing && !untitled && !link && !broken && <p role="status" className="text-ui-sm text-st-warning-fg">{briefText.wordsMissing}</p>}
+      {draft.conceptMode !== 'variations' && <Paid secondary sayFree action={ideas.askKey} buttonClassName="w-full" label={ideasText.see} credits={0} disabled={unavailable} onRun={ideas.open} />}
       <Paid
         action={create.key}
         className="flex flex-wrap gap-y-2 [&>div:first-child]:w-full"

@@ -54,10 +54,25 @@ it('reload with unknown status stays honest and does not submit again',async()=>
  sessionStorage.setItem('bt.channelAudit.pending.v1:'+account,JSON.stringify({accountId:account,requestKey:'unknown-request-123',channel:'@Garter',startedAt:Date.now()-21*60_000}));
  (ctrApi.getChannelAuditRequestStatus as jest.Mock).mockResolvedValue({status:'unknown'});
  mount();await act(async()=>{});await waitFor(()=>expect(ctrApi.getChannelAuditRequestStatus).toHaveBeenCalled());
- expect(screen.getByText(/Checking for your saved audit report/)).toBeInTheDocument();expect(screen.queryByText('Auditing this channel…')).not.toBeInTheDocument();expect(ctrApi.auditChannel).not.toHaveBeenCalled();
+ expect(screen.getByText('This audit is taking too long')).toBeInTheDocument();expect(screen.queryByText('Auditing this channel…')).not.toBeInTheDocument();expect(ctrApi.auditChannel).not.toHaveBeenCalled();
  expect(screen.queryByRole('button',{name:/Audit channel/})).not.toBeInTheDocument();
 });
 
+it('after a reload an audit still being made is simply in progress, and never offers another one',async()=>{
+ const account=`clerk:${mockAccount}`;
+ sessionStorage.setItem('bt.channelAudit.pending.v1:'+account,JSON.stringify({accountId:account,requestKey:'running-request-123',channel:'@Garter',startedAt:Date.now()-5*60_000}));
+ (ctrApi.getChannelAuditRequestStatus as jest.Mock).mockResolvedValue({status:'unknown',running:true});
+ mount();expect(screen.getAllByText('Auditing this channel…')).not.toHaveLength(0);expect(screen.queryByPlaceholderText(/yourchannel/)).toBeNull();
+ await act(async()=>{});
+ expect(screen.getAllByText('Auditing this channel…')).not.toHaveLength(0);expect(screen.queryByRole('button',{name:/audit|check|stop/i})).toBeNull();
+});
+it('after a reload an audit that ended without a report says so, and starts again only on a click',async()=>{
+ const account=`clerk:${mockAccount}`;
+ sessionStorage.setItem('bt.channelAudit.pending.v1:'+account,JSON.stringify({accountId:account,requestKey:'ended-request-123',channel:'@Garter',startedAt:Date.now()-5*60_000}));
+ (ctrApi.getChannelAuditRequestStatus as jest.Mock).mockResolvedValue({status:'unknown',running:false});
+ mount();expect(await screen.findByText(/did not finish/)).toBeInTheDocument();
+ expect(screen.getByRole('button',{name:'Try again'})).toBeInTheDocument();expect(ctrApi.auditChannel).not.toHaveBeenCalled();
+});
 it('polls saved lookup after reload and opens completion without a POST',async()=>{
  jest.useFakeTimers();
  const account=`clerk:${mockAccount}`;
@@ -87,7 +102,7 @@ it('allows explicit stop after recovery timeout without POST, then a new user su
  fireEvent.click(screen.getByRole('button',{name:'Stop waiting and return to form'}));
  expect(ctrApi.auditChannel).not.toHaveBeenCalled();
  expect(sessionStorage.getItem('bt.channelAudit.pending.v1:'+account)).toBeNull();
- expect(screen.queryByText(/Checking for your saved audit report/)).not.toBeInTheDocument();
+ expect(screen.queryByText('This audit is taking too long')).not.toBeInTheDocument();
  const request=deferred();(ctrApi.auditChannel as jest.Mock).mockReturnValue(request.promise);
  submit();expect(ctrApi.auditChannel).toHaveBeenCalledTimes(1);
  await act(async()=>{request.resolve({schemaVersion:2,id:46});});

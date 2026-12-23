@@ -200,8 +200,14 @@ export function studioRetries(operations: StudioOperation[], retryLinks: Record<
   });
   return retries;
 }
+/** Free answers the creator still has to read or choose from. */
+const SUGGESTIONS = [["suggest_titles", "title_suggestions"], ["prepare_brief", "brief_proposal"]] as const;
+/** It ended well for the server, but there is no title to show: never announced as ready. */
+const withoutTitles = ({ state, items }: StudioOperation) =>
+  state === "succeeded" && items.some((item) => item.action === "suggest_titles" && !(item.artifact?.kind === "title_suggestions" && item.artifact.titles.length));
 /**
- * The operations shown: running work; the latest finished work; and finished
+ * The operations shown: running work; the latest finished work; the last
+ * suggestions of each kind, and all the ideas, until they are used or dismissed; and finished
  * work holding a failed output that can be retried, until a retry of that
  * output has run or the creator dismisses it. A quote that never started is
  * never shown: pricing is part of one click, not something to review.
@@ -212,6 +218,10 @@ export function visibleStudioOperations(
 ): StudioOperation[] {
   const started = loaded.filter((operation) => operation.startedAt);
   const latestRan = latestOf(started.filter((operation) => isStudioTerminal(operation.state)));
+  const suggestions = [...SUGGESTIONS.map(([action, kind]) =>
+    latestOf(started.filter((operation) => isStudioTerminal(operation.state) && operation.items.some((item) => item.action === action && item.artifact?.kind === kind)))),
+    // Each request adds ideas to the ones before.
+    ...started.filter((operation) => operation.items.some((item) => item.artifact?.kind === "idea_suggestions"))];
   // A retry that ran to the end takes over: it succeeded, or it holds its own Retry.
   // The operation read names the output an item retries; this browser's links cover older servers.
   const ran = (operation: StudioOperation | undefined) =>
@@ -231,6 +241,7 @@ export function visibleStudioOperations(
     (operation) =>
       !isStudioTerminal(operation.state) ||
       operation === latestRan ||
+      suggestions.includes(operation) ||
       holdsRetry(operation),
   );
 }
@@ -403,10 +414,10 @@ export function useStudioOperation(
       // Started a moment ago on another page (Create).
       if (!previousState && !isStudioTerminal(operation.state) && Date.now() - Date.parse(operation.startedAt || "") < JUST_STARTED)
         setAnnouncement(workText.started(studioOperationName(operation.items)));
-      if (previousState && previousState !== operation.state)
-        setAnnouncement(
-          workText.announce(studioOperationName(operation.items), workText.states[operation.state] || operation.state),
-        );
+      if (previousState && previousState !== operation.state) {
+        const state = withoutTitles(operation) ? "failed" : operation.state;
+        setAnnouncement(workText.announce(studioOperationName(operation.items), workText.states[state] || state));
+      }
       knownStates.current.set(operation.id, operation.state);
       const signature = JSON.stringify([
         operation.state,

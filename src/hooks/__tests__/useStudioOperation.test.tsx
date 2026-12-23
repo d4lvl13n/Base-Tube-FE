@@ -311,6 +311,16 @@ it("shows active work and only the latest finished operation, pruning the rest f
   expect(localStorage.getItem("thumbnail-studio:start:v1:" + ids[1])).toBeNull();
   expect(localStorage.getItem("thumbnail-studio:start:v1:" + ids[2])).not.toBeNull();
 });
+it("keeps the last suggested titles while later work comes and goes", () => {
+  const titles = (id: string, minute: string) => {
+    const operation = studioOperation({ id, state: "succeeded", startedAt: `2026-09-26T10:${minute}:00Z`, finishedAt: `2026-09-26T10:${minute}:30Z` });
+    operation.items = [{ ...operation.items[0], action: "suggest_titles", state: "succeeded", artifact: { kind: "title_suggestions", titles: [{ title: "One", explanation: "" }, { title: "Two", explanation: "" }] } }];
+    return operation;
+  };
+  const later = studioOperation({ id: "later", state: "succeeded", startedAt: "2026-09-26T11:00:00Z", finishedAt: "2026-09-26T11:05:00Z" });
+  expect(visibleStudioOperations([titles("first", "00"), titles("second", "10"), later], {}).map((operation) => operation.id)).toEqual(["second", "later"]);
+});
+
 it("expires and caps stored idempotency keys, dating keys written without a date", () => {
   const now = Date.parse("2026-09-26T12:00:00Z");
   localStorage.setItem("thumbnail-studio:start:v1:expired", JSON.stringify({ key: "a", at: now - 25 * 60 * 60 * 1000 }));

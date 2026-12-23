@@ -4,7 +4,7 @@ import { useStudioAccount } from '../../hooks/useStudioAccount';
 import { useStudioPricing } from '../../hooks/useStudioCapabilities';
 import { isStudioTerminal, studioRetries, useStudioOperation } from '../../hooks/useStudioOperation';
 import type { useStudioProject } from '../../hooks/useStudioProject';
-import type { StudioEditPreserve, StudioItemInput, StudioOperation, StudioOperationItem, StudioQuoteItem, StudioVersion } from '../../types/thumbnailStudio';
+import type { StudioEditPreserve, StudioIdea, StudioItemInput, StudioOperation, StudioOperationItem, StudioQuoteItem, StudioVersion } from '../../types/thumbnailStudio';
 import { studioItemCredits } from '../../utils/studioPricing';
 import { project as text } from '../copy/project';
 import type { Brief } from '../brief/useBrief';
@@ -79,8 +79,19 @@ export function usePaidWork({ project, brief, projectId, count, revisedId, onCre
     run: () => run(createKey, unit === null ? null : unit * count, (revisionId) => creations(revisionId, count), { then: onCreating }),
   };
 
+  /** Creates ideas as the creator approved them. */
+  const createIdeas = (ideas: StudioIdea[]) => {
+    const key = `generate:ideas:${JSON.stringify(ideas)}`;
+    const credits = unit === null ? null : unit * ideas.length;
+    return {
+      key,
+      credits,
+      run: () => run(key, credits, (revisionId) => creations(revisionId, ideas.length).map((item, index) => ({ ...item, input: { ...item.input, idea: ideas[index] } })), { then: onCreating }),
+    };
+  };
+
   /** A free suggestion. */
-  const assist = (key: string, action: 'prepare_brief' | 'suggest_titles' | 'describe_style', input: StudioItemInput) =>
+  const assist = (key: string, action: 'prepare_brief' | 'suggest_titles' | 'suggest_ideas' | 'describe_style', input: StudioItemInput) =>
     run(key, 0, (revisionId) => [{ projectId, revisionId, action, input }]);
 
   const retryCredits = (item: StudioOperationItem) => {
@@ -159,6 +170,7 @@ export function usePaidWork({ project, brief, projectId, count, revisedId, onCre
     dismiss,
     confirm,
     create,
+    createIdeas,
     assist,
     retry,
     retryCredits,

@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { studioSourceLabels } from '../../utils/studioLabels';
+import { languageName } from '../brief/useBrief';
 import { brief as briefText } from '../copy/brief';
 import { common } from '../copy/common';
 import { project as text } from '../copy/project';
@@ -17,6 +18,7 @@ export function SuggestionSheet() {
   useEffect(() => { if (proposal) setDetails(suggested(proposal.artifact)); /* once per proposal */ }, [proposal]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!proposal || !details) return null;
   const { contentsRead, limitations } = proposal.artifact.sourceAvailability;
+  const language = proposal.artifact.kind === 'brief_proposal' && proposal.artifact.language;
   const change = (patch: Partial<Details>) => setDetails({ ...details, ...patch });
   const apply = () => run(async () => {
     setSaving(true);
@@ -39,6 +41,7 @@ export function SuggestionSheet() {
       </>}
     >
       <div className="space-y-5">
+        {language && <p className="text-ui-sm text-st-fg-2">{text.suggestion.language(languageName(language))}</p>}
         {limitations.map((limit) => <p key={limit} className="text-ui-sm text-st-fg-2">{limit}</p>)}
         <Field label={text.video.title}><Input maxLength={500} value={details.videoTitle} onChange={(event) => change({ videoTitle: event.target.value })} /></Field>
         <Field label={briefText.description}><Textarea rows={4} maxLength={3000} maxHeight={260} value={details.summary} onChange={(event) => change({ summary: event.target.value })} /></Field>
