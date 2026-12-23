@@ -209,5 +209,5 @@ it('puts each server answer in words with a next step', () => {
   expect(thumbnailError({ response: { status: 402 } })).toBe('You don’t have enough credits for this.');
   expect(thumbnailError({ response: { status: 429, data: { error: { code: 'QUOTA_EXCEEDED', resetsAt: '2026-01-01T00:00:00Z' } } } })).toMatch(/You can create more after \d/);
   expect(thumbnailError({ response: { status: 429 } })).toMatch(/Try again in a minute/);
-  expect(thumbnailError({ response: { status: 400, data: { error: { message: 'That image is not allowed.' } } } })).toBe('That image is not allowed.');
+  expect(thumbnailError({ response: { status: 400, data: { error: { message: 'Invalid n value. Must be between 1 and 10' } } } })).toBe('No thumbnail can be made from this. Change the idea or the photo, then try again.');
 });

@@ -36,7 +36,6 @@ export interface LocalThumbnailChoice {
   assetId: string | null;
   status: 'pending_upload' | 'uploading' | 'uploaded' | 'selecting' | 'selected' | 'failed';
   errorCode: string | null;
-  errorMessage: string | null;
 }
 
 /** A publication command sent (or about to be) under a durable identity. */

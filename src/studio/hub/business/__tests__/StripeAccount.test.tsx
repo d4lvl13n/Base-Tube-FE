@@ -54,12 +54,12 @@ it('starts over with another country only once the creator asks', async () => {
   await waitFor(() => expect(start).toHaveBeenCalledWith({ country: 'DE', restart: true, channelId: 4, returnTo: 'payouts' }));
 });
 
-it('shows the server’s sentence when Stripe cannot be opened', async () => {
+it('never shows what Stripe answers when it cannot be opened', async () => {
   language.mockReturnValue('fr-FR');
-  start.mockRejectedValue({ response: { data: { error: 'Connect your YouTube channel first.' } } });
+  start.mockRejectedValue({ response: { status: 500, data: { error: 'Invalid API Key provided: sk_test_****' } } });
   show();
   fireEvent.click(await screen.findByRole('button', { name: 'Connect Stripe' }));
-  expect(await screen.findByRole('alert')).toHaveTextContent('Connect your YouTube channel first.');
+  expect(await screen.findByRole('alert')).toHaveTextContent(/^Couldn’t open Stripe\. Try again in a moment\.$/);
 });
 
 it('takes the return from Stripe out of the address, so that a reload does not start over', async () => {

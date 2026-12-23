@@ -45,8 +45,8 @@ export function PageNotices({ workspace, queue, files, onDismissFiles, onChooseW
         <Notice tone="warning" title={text.signIn} action={<Button size="sm" onClick={() => void session.requestSignIn()}>{text.signInAction}</Button>} />
       )}
       {keepsNothing && <Notice tone="warning">{text.notKept}</Notice>}
-      {queue.persistenceError && <Notice tone="warning">{queue.persistenceError}</Notice>}
-      {queue.actionError && <Notice tone="danger">{describeUploadError(queue.actionError.code, queue.actionError.message)}</Notice>}
+      {queue.persistenceError && !keepsNothing && <Notice tone="warning">{queue.persistenceError}</Notice>}
+      {queue.actionError && <Notice tone="danger">{describeUploadError(queue.actionError.code)}</Notice>}
       {workspace.listError && <Notice tone="danger" action={<Button size="sm" loading={reading} onClick={() => void readAgain()}>{common.retry}</Button>}>{workspace.listError}</Notice>}
       {files.refused.length > 0 && (
         <Notice tone="warning" title={hubUploads.add.refused(files.refused.length)} action={dismiss}>

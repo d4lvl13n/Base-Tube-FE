@@ -7,6 +7,7 @@ import { plainApiError } from '../../../../utils/plainApiError';
 import { common } from '../../../copy/common';
 import { hubPasses } from '../../../copy/hubPasses';
 import { Button, Checkbox, Disclosure, LoadError, Notice, SearchInput, Skeleton, Thumb } from '../../../ui';
+import { hubError } from '../../hubError';
 import { formatDuration } from '../passHelpers';
 import { PastedVideos, PasteLink } from './PasteLink';
 import type { ChosenVideo } from './youtube';
@@ -71,8 +72,8 @@ export function VideoPicker({ chosen, onChange, taken, one = false }: VideoPicke
   const [search, setSearch] = useState('');
   const videos = useMemo(() => Array.from(new Map(list.data?.pages.flatMap((page) => page.videos).map((video) => [video.videoId, video])).values()), [list.data]);
 
-  const problem = list.isError ? plainApiError(list.error, words.failed) : null;
-  const unlinked = status === 'unlinked' || problem?.code === 'YOUTUBE_NOT_LINKED';
+  const problem = list.isError ? hubError(list.error, words.failed) : null;
+  const unlinked = status === 'unlinked' || plainApiError(list.error).code === 'YOUTUBE_NOT_LINKED';
   const text = search.trim().toLowerCase();
   const found = videos.filter((video) => video.title.toLowerCase().includes(text));
 
@@ -98,11 +99,11 @@ export function VideoPicker({ chosen, onChange, taken, one = false }: VideoPicke
               })}
             </ul>
           ) : <p role="status" className="py-6 text-center text-ui text-st-fg-2">{videos.length ? words.noMatch : words.empty}</p>}
-          {problem ? <LoadError className="mt-2" retrying={list.isFetching} onRetry={() => void list.fetchNextPage()}>{problem.message}</LoadError>
+          {problem ? <LoadError className="mt-2" retrying={list.isFetching} onRetry={() => void list.fetchNextPage()}>{problem}</LoadError>
             : list.hasNextPage && <Button variant="ghost" className="mt-2" loading={list.isFetchingNextPage} onClick={() => void list.fetchNextPage()}>{common.showMore}</Button>}
         </div>
       ) : problem ? (
-        <LoadError retrying={list.isFetching} onRetry={() => void list.refetch()}>{problem.message}</LoadError>
+        <LoadError retrying={list.isFetching} onRetry={() => void list.refetch()}>{problem}</LoadError>
       ) : (
         <div aria-busy="true" className="space-y-3 pt-12">{[0, 1, 2, 3].map((row) => <Skeleton key={row} className="h-14 w-full" />)}</div>
       )}

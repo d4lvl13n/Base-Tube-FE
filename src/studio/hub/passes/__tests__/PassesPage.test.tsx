@@ -143,9 +143,9 @@ it('offers one way to create a pass, also when there is none', async () => {
 });
 
 it('says that sales are off everywhere', async () => {
-  (getBusinessPasses as jest.Mock).mockResolvedValue(business(SALES, { salesEnabled: false, salesDisabledReason: 'Back soon.' }));
+  (getBusinessPasses as jest.Mock).mockResolvedValue(business(SALES, { salesEnabled: false, salesDisabledReason: 'CONTENT_PASSES_ENABLED is not true.' }));
   show();
-  expect(await screen.findByText('Back soon.')).toBeInTheDocument();
+  expect(await screen.findByText('Pass sales are off. Nobody can buy a pass for now.')).toBeInTheDocument();
 });
 
 it('asks nothing about sales where passes are closed', async () => {
@@ -179,5 +179,5 @@ it('says what to fix when sales cannot resume', async () => {
   await waitFor(async () => expect((await row(/Atlas pass/)).textContent).toContain('EUR 40.50'.replace(' ', '\u00a0')));
   await choose('Atlas pass', 'Resume sales');
   const dialog = await screen.findByRole('dialog', { name: 'Sales stay paused until this is fixed' });
-  expect(dialog).toHaveTextContent('A video of this pass is private.');
+  expect(dialog).toHaveTextContent('A video of this pass can’t be sold');
 });

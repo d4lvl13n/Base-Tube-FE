@@ -220,7 +220,7 @@ function isLostAnswer(error: unknown): boolean {
 
 const listErrorMessage = (error: unknown): string => isAuthenticationRefusal(error)
   ? 'Sign in again to see your drafts.'
-  : 'Your saved drafts could not be loaded. What is on this device is shown.';
+  : 'Your drafts couldn’t be loaded. You only see the ones kept on this device.';
 
 /** `DRAFT_NOT_FOUND` (404, also a foreign draft) or `DRAFT_DELETED` (410): the draft is gone for this account. */
 function isGoneError(error: unknown): boolean {
@@ -233,17 +233,20 @@ function errorCode(error: unknown): string | null {
   return error instanceof UploadApiError ? error.code : null;
 }
 
-/** A creator-facing sentence for a draft-route failure; never a raw code. */
+const DRAFT_FAILED = 'Something went wrong on our side. Your changes are kept. Try again in a moment.';
+
+/** What happened to a draft and what to do, in our words: nothing the server says is shown. */
 export function describeDraftError(error: unknown): string {
   if (error instanceof AuthenticationRequiredError) return 'Sign in again to continue. Your changes are kept.';
   if (error instanceof UploadApiError) {
-    if (error.status === 403) return 'This account cannot change this draft.';
+    if (error.status === 0) return 'The connection was lost. Your changes are kept. Try again in a moment.';
+    if (error.status === 403) return 'This account can’t change this draft.';
     if (isGoneError(error)) return 'This draft no longer exists.';
-    if (error.status === 404) return 'The upload service is unavailable. Your changes are kept — try again later.';
-    if (error.code === DRAFT_ERROR_CODES.uploadExpired) return 'This upload expired. Your details are kept — send the file again.';
-    return describeUploadError(error.code, error.message);
+    // The words for a busy storage promise that an upload starts again by itself: a draft does not.
+    if (error.status === 404 || error.code === 'STORAGE_UNAVAILABLE') return DRAFT_FAILED;
+    return describeUploadError(error.code, DRAFT_FAILED);
   }
-  return 'Something went wrong. Your changes are kept — try again.';
+  return DRAFT_FAILED;
 }
 
 /** True when the committed projection already holds what was sent (resolves a lost PATCH answer). */
@@ -472,7 +475,7 @@ export function useDraftWorkspace(options: Options): DraftWorkspaceApi {
       setRuntime(key, {
         save: 'conflict',
         conflict: server,
-        saveError: server ? null : 'This draft changed elsewhere. Reload it to see the saved version.',
+        saveError: server ? null : 'This draft was changed somewhere else. Reload the page to see the saved version.',
       });
     },
     [draftsApi, rec, run, setRuntime],
@@ -595,10 +598,10 @@ export function useDraftWorkspace(options: Options): DraftWorkspaceApi {
         record.server.thumbnail.assetId === assetId &&
         (assetId !== null || record.server.thumbnail.source === 'automatic');
       if (already) {
-        await updateThumbnail(key, seq, { status: 'selected', errorCode: null, errorMessage: null });
+        await updateThumbnail(key, seq, { status: 'selected', errorCode: null });
         return;
       }
-      await updateThumbnail(key, seq, { status: 'selecting', errorCode: null, errorMessage: null });
+      await updateThumbnail(key, seq, { status: 'selecting', errorCode: null });
       const draftId = record.draftId;
       try {
         const view = await run(() =>
@@ -628,7 +631,6 @@ export function useDraftWorkspace(options: Options): DraftWorkspaceApi {
         await updateThumbnail(key, seq, {
           status: 'failed',
           errorCode: isAuthenticationRefusal(error) ? 'AUTH_REQUIRED' : errorCode(error),
-          errorMessage: describeDraftError(error),
         });
       }
     },
@@ -646,14 +648,13 @@ export function useDraftWorkspace(options: Options): DraftWorkspaceApi {
         if (thumbnailUploadsRef.current.has(uploadKey)) return;
         thumbnailUploadsRef.current.add(uploadKey);
         try {
-          await updateThumbnail(key, seq, { status: 'uploading', errorCode: null, errorMessage: null });
+          await updateThumbnail(key, seq, { status: 'uploading', errorCode: null });
           const blobKey = choice.blobKey as string;
           const blob = memoryBlobsRef.current.get(blobKey) ?? (await storeRef.current.getBlob(blobKey).catch(() => null));
           if (!blob) {
             await updateThumbnail(key, seq, {
               status: 'failed',
               errorCode: 'THUMBNAIL_FILE_MISSING',
-              errorMessage: 'This browser did not keep the image. Choose it again.',
             });
             return;
           }
@@ -671,7 +672,6 @@ export function useDraftWorkspace(options: Options): DraftWorkspaceApi {
           await updateThumbnail(key, seq, {
             status: 'failed',
             errorCode: isAuthenticationRefusal(error) ? 'AUTH_REQUIRED' : errorCode(error),
-            errorMessage: describeDraftError(error),
           });
           return;
         } finally {
@@ -722,7 +722,7 @@ export function useDraftWorkspace(options: Options): DraftWorkspaceApi {
           });
           setRuntime(key, {
             publish: retrying ? 'verifying' : 'failed',
-            publishError: retrying ? null : 'We could not confirm the publication yet. Check again.',
+            publishError: retrying ? null : 'We couldn’t confirm that this video is published. Check again.',
           });
           return;
         }
@@ -1359,7 +1359,6 @@ export function useDraftWorkspace(options: Options): DraftWorkspaceApi {
           assetId: null,
           status: 'pending_upload',
           errorCode: null,
-          errorMessage: null,
         },
       });
       const stillCurrent = thumbnailSeqRef.current.get(key) === seq && rec(key)?.thumbnail?.seq === seq;
@@ -1374,7 +1373,7 @@ export function useDraftWorkspace(options: Options): DraftWorkspaceApi {
         ok: true,
         message: blobPersisted
           ? null
-          : 'This browser will not keep the image if the page reloads before it is saved.',
+          : 'The thumbnail is lost if you reload the page before it’s saved.',
       };
     },
     [processThumbnail, putRecord, rec, reserveThumbnailSeq, setPreview],
@@ -1393,7 +1392,7 @@ export function useDraftWorkspace(options: Options): DraftWorkspaceApi {
         return await chooseThumbnailFile(key, image, 'ai-thumbnail.jpg', 'ai', seq);
       } catch {
         if (thumbnailSeqRef.current.get(key) !== seq) return { ok: false, message: null };
-        return { ok: false, message: 'The AI thumbnail could not be applied. Try again or upload an image.' };
+        return { ok: false, message: 'The AI thumbnail couldn’t be used. Try again, or choose an image.' };
       }
     },
     [chooseThumbnailFile, rec, reserveThumbnailSeq],
@@ -1417,7 +1416,6 @@ export function useDraftWorkspace(options: Options): DraftWorkspaceApi {
           assetId: null,
           status: 'selecting',
           errorCode: null,
-          errorMessage: null,
         },
       }).then(() => void processThumbnail(key));
       setPreview(key, null);
@@ -1480,9 +1478,9 @@ export function useDraftWorkspace(options: Options): DraftWorkspaceApi {
   const restartAttempt = useCallback(
     async (key: string, localId: string | null, uploadId: string | null, file: File): Promise<string | null> => {
       const record = rec(key);
-      if (!record?.draftId) return 'This draft is still being set up. Try again in a moment.';
+      if (!record?.draftId) return 'This draft isn’t ready yet. Try again in a moment.';
       const q = queueRef.current;
-      const stopFailed = 'The previous upload could not be stopped yet. Try again in a moment.';
+      const stopFailed = 'The first upload couldn’t be stopped yet. Try again in a moment.';
       if (localId && uploadId) {
         if (!(await q.abortEntry(localId))) return stopFailed;
         await q.removeEntry(localId);
@@ -1501,7 +1499,7 @@ export function useDraftWorkspace(options: Options): DraftWorkspaceApi {
         draftId: latest.draftId,
       });
       void refresh(key);
-      return fresh.entry ? null : (fresh.rejected?.message ?? 'This file cannot be uploaded.');
+      return fresh.entry ? null : (fresh.rejected?.message ?? 'This file can’t be uploaded.');
     },
     [rec, refresh, run, uploadsApi],
   );
@@ -1515,14 +1513,14 @@ export function useDraftWorkspace(options: Options): DraftWorkspaceApi {
       // An expired attempt cannot be resumed: a fresh `clientAttemptId` goes
       // to the same draft (metadata and thumbnail survive).
       if (record.server?.recovery.action === 'replace_file') {
-        if (record.server.videoId !== null) return "This video's file can no longer be replaced.";
+        if (record.server.videoId !== null) return 'The file of this video can’t be replaced anymore.';
         if (entry) await q.discardEntry(entry.localId);
         entry = null;
         const fresh = await q.enqueueDraftAttempt(file, record.channelId, {
           clientDraftId: key,
           draftId: record.draftId,
         });
-        return fresh.entry ? null : (fresh.rejected?.message ?? 'This file cannot be uploaded.');
+        return fresh.entry ? null : (fresh.rejected?.message ?? 'This file can’t be uploaded.');
       }
       // Adopted from another browser: its file cannot be verified here, so the
       // stored parts are never continued — the attempt is closed and the file
@@ -1536,7 +1534,7 @@ export function useDraftWorkspace(options: Options): DraftWorkspaceApi {
           : `This is not the same file. Choose “${entry.filename}” again.`;
       }
       if (entry && ['held'].includes(entry.status)) {
-        return 'We could not confirm the previous attempt started, so a new one is not allowed yet.';
+        return 'We’re still checking the first upload of this video. Try again in a few minutes.';
       }
       const server = record.server;
       const serverAttemptOpen =
@@ -1554,7 +1552,7 @@ export function useDraftWorkspace(options: Options): DraftWorkspaceApi {
         clientDraftId: key,
         draftId: record.draftId,
       });
-      return result.entry ? null : (result.rejected?.message ?? 'This file cannot be uploaded.');
+      return result.entry ? null : (result.rejected?.message ?? 'This file can’t be uploaded.');
     },
     [rec, restartAttempt],
   );
@@ -1642,7 +1640,7 @@ export function useDraftWorkspace(options: Options): DraftWorkspaceApi {
     async (key: string): Promise<string | null> => {
       const record = rec(key);
       const server = record?.server;
-      if (!record?.draftId || !server) return 'This video is not ready to retry yet.';
+      if (!record?.draftId || !server) return 'This video can’t be processed again yet. Try again in a moment.';
       const draftId = record.draftId;
       try {
         if (server.videoId === null) {
@@ -1668,13 +1666,13 @@ export function useDraftWorkspace(options: Options): DraftWorkspaceApi {
       } catch (error) {
         const code = errorCode(error);
         if (code === DRAFT_ERROR_CODES.originalUnavailable) {
-          return 'The original file is no longer kept. Send the file again.';
+          return 'We don’t have this file anymore. Choose it again.';
         }
         if (code === DRAFT_ERROR_CODES.videoAlreadyExists) {
           await refresh(key);
-          return 'Preparation already restarted.';
+          return 'This video is already being processed again.';
         }
-        return 'Preparation could not be restarted. Try again in a moment.';
+        return 'We couldn’t process this video again. Try again in a moment.';
       }
     },
     [applyServerView, draftsApi, enqueue, rec, refresh, run],
@@ -1758,7 +1756,7 @@ export function useDraftWorkspace(options: Options): DraftWorkspaceApi {
       setNextCursor(page.nextCursor);
       setListError(null);
     } catch {
-      setListError('More drafts could not be loaded.');
+      setListError('More drafts couldn’t be loaded.');
     }
   }, [draftsApi, mergeServerViews, nextCursor, run]);
 

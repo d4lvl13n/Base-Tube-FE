@@ -6,7 +6,7 @@ import type { DraftWorkspaceApi, WorkspaceDraft } from '../../../hooks/useDraftW
 import { common } from '../../copy/common';
 import { hubUploads } from '../../copy/hubUploads';
 import { Button, InfoTip, Working } from '../../ui';
-import { isPublished } from './draftStatus';
+import { isPublished, isThumbnailSaving } from './draftStatus';
 
 const text = hubUploads.save;
 
@@ -36,7 +36,9 @@ export function SaveState({ draft, workspace }: { draft: WorkspaceDraft; workspa
   }
   // Until the draft exists, a failure is told with its file.
   if (!record.draftId && ['failed', 'auth_required'].includes(runtime.create)) return null;
-  if (!record.draftId || runtime.save !== 'idle' || hasPendingEdits(record.pending)) return <Working>{common.saving}</Working>;
+  if (!record.draftId || runtime.save !== 'idle' || hasPendingEdits(record.pending) || isThumbnailSaving(draft)) return <Working>{common.saving}</Working>;
+  // The thumbnail asks for something itself: "Saved" would deny it.
+  if (record.thumbnail?.status === 'failed') return null;
   return (
     <p className="flex items-center gap-1.5 text-st-fg-2">
       <Check aria-hidden="true" className="size-4" />

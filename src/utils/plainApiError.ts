@@ -5,6 +5,8 @@
  * one, a plain sentence says what happened and what to do. Axios' wording
  * ("Request failed with status code 503", "Network Error") is never the
  * message: it goes to `technical`, which the page shows only in development.
+ *
+ * With `serverText: false` the server's sentence is left out too: only ours are used.
  */
 export interface PlainApiError {
   message: string;
@@ -60,7 +62,7 @@ function statusSentence(status: number, fallback: string): string {
 const isProgrammingError = (error: unknown) =>
   error instanceof TypeError || error instanceof ReferenceError || error instanceof SyntaxError || error instanceof RangeError;
 
-export function plainApiError(error: unknown, fallback: string = PLAIN_ERROR_FALLBACK): PlainApiError {
+export function plainApiError(error: unknown, fallback: string = PLAIN_ERROR_FALLBACK, { serverText = true } = {}): PlainApiError {
   const failure = (error && typeof error === 'object' ? error : null) as HttpFailure | null;
   const response = failure?.response && typeof failure.response === 'object' ? failure.response : null;
   const status = typeof response?.status === 'number' ? response.status : null;
@@ -81,7 +83,7 @@ export function plainApiError(error: unknown, fallback: string = PLAIN_ERROR_FAL
   const result = (message: string): PlainApiError => ({ message, technical, status, code: body.code });
 
   if (body.code === 'AI_DAILY_CAPACITY') return result(AI_DAILY_CAPACITY_MESSAGE);
-  if (body.message) return result(body.message);
+  if (serverText && body.message) return result(body.message);
   if (status !== null) return result(statusSentence(status, fallback));
   // "Request failed with status code 500" rethrown without its response.
   const statusInText = raw?.match(/status code (\d{3})$/i);
@@ -93,7 +95,7 @@ export function plainApiError(error: unknown, fallback: string = PLAIN_ERROR_FAL
     return result('We could not reach base.tube. Check your connection, then try again.');
   }
   // Our API layer rethrows the server's sentence as a plain Error.
-  if (raw && !isProgrammingError(error)) return result(raw);
+  if (serverText && raw && !isProgrammingError(error)) return result(raw);
   return result(fallback);
 }
 

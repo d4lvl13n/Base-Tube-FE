@@ -5,6 +5,7 @@ import { useStartStripeConnect, useStripeConnectStatus } from '../../../hooks/us
 import { queryKeys } from '../../../utils/queryKeys';
 import { hubBusiness } from '../../copy/hubBusiness';
 import { Button, Field, InfoTip, Notice, Select } from '../../ui';
+import { hubError } from '../hubError';
 import { LOCALE } from './businessFormat';
 
 const words = hubBusiness.stripe;
@@ -28,12 +29,6 @@ function countryName(code: string): string {
   } catch {
     return code;
   }
-}
-
-/** The API answers `{ error: "<sentence>" }`: shown when it reads as one. */
-function failureText(error: unknown): string {
-  const sentence = (error as { response?: { data?: { error?: unknown } } })?.response?.data?.error;
-  return typeof sentence === 'string' && sentence.trim().length > 12 ? sentence.trim() : words.failed;
 }
 
 /** Back from Stripe (`?stripe=return|refresh`): read the account again, and what depends on it. */
@@ -99,7 +94,7 @@ export function StripeAccount({ channelId, returnTo, explained = false, unknown 
   return (
     <div className="space-y-3">
       <Why exists={exists} country={status.country ? countryName(status.country) : null} explained={explained} />
-      {start.isError && <Notice tone="danger">{failureText(start.error)}</Notice>}
+      {start.isError && <Notice tone="danger">{hubError(start.error, words.failed)}</Notice>}
       {picking && (
         <Field label={words.country} info={words.countryInfo} className="max-w-xs">
           <Select value={country} onChange={(event) => setCountry(event.target.value)}>

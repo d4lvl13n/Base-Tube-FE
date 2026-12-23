@@ -2,11 +2,11 @@ import React, { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { passApi } from '../../../api/pass';
 import { youtubeAuthApi } from '../../../api/youtubeAuth';
-import { plainApiError } from '../../../utils/plainApiError';
 import { queryKeys } from '../../../utils/queryKeys';
 import { hubBusiness } from '../../copy/hubBusiness';
 import type { ChannelReadiness, ReadinessItem } from '../../../types/creatorBusiness';
 import { Button, buttonClass, ButtonLink, ConfirmDialog, Notice, toast } from '../../ui';
+import { hubError } from '../hubError';
 import { contactHref } from './businessFormat';
 import { RequestReview } from './RequestReview';
 import { StripeAccount } from './StripeAccount';
@@ -22,7 +22,7 @@ function ConnectYouTube({ label, lead }: { label: string; lead: boolean }) {
   return (
     <div className="space-y-3">
       <Button size="sm" variant={lead ? 'solid' : 'secondary'} loading={start.isPending} onClick={() => start.mutate()}>{label}</Button>
-      {start.isError && <Notice tone="danger">{plainApiError(start.error, words.youtubeFailed).message}</Notice>}
+      {start.isError && <Notice tone="danger">{hubError(start.error, words.youtubeFailed)}</Notice>}
     </div>
   );
 }
@@ -74,7 +74,7 @@ function ChoosePayout({ passes }: { passes: ReadinessItem['passes'] }) {
           description={`${asked.payout.line} ${words.payout.final}`}
           action={asked.payout.action}
           onConfirm={save}
-          failed={(error) => plainApiError(error, words.payout.failed).message}
+          failed={(error) => hubError(error, words.payout.failed)}
         />
       )}
     </>

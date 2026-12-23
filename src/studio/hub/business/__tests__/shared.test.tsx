@@ -117,13 +117,8 @@ describe('sales', () => {
     expect(screen.getByRole('link').getAttribute('href')).toContain('#selling-readiness');
   });
 
-  it('gives the server’s reason when sales are off everywhere, in the words of the screens', () => {
-    showPage(PATH, <SalesOffNotice reason="Your past sales and buyers stay as they are." />);
-    expect(screen.getByText('Your past sales and customers stay as they are.')).toBeInTheDocument();
-  });
-
-  it('says that sales are off without a reason too', () => {
-    showPage(PATH, <SalesOffNotice reason={null} />);
+  it('says that sales are off everywhere', () => {
+    showPage(PATH, <SalesOffNotice />);
     expect(screen.getByText('Pass sales are off. Nobody can buy a pass for now.')).toBeInTheDocument();
   });
 });

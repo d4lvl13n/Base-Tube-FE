@@ -1,10 +1,10 @@
 import React, { useMemo } from 'react';
 import { useLocation } from 'react-router-dom';
 import { useAllBusinessPasses, useBusinessCustomers } from '../../../hooks/useCreatorBusiness';
-import { plainApiError } from '../../../utils/plainApiError';
 import { hubBusiness } from '../../copy/hubBusiness';
 import type { CustomerRow } from '../../../types/creatorBusiness';
 import { Avatar, Button, EmptyState, InfoTip, Notice, Table, type TableColumn } from '../../ui';
+import { hubError } from '../hubError';
 import { PASSES_OPEN } from '../nav';
 import { Amounts } from './Amounts';
 import { BusinessPage } from './BusinessPage';
@@ -94,7 +94,7 @@ export default function CustomersPage() {
             sortCurrency={data?.sortCurrency ?? state.sortCurrency}
             onClear={clear}
           />
-          {file.isError && <Notice tone="danger">{plainApiError(file.error, words.exportFailed).message}</Notice>}
+          {file.isError && <Notice tone="danger">{hubError(file.error, words.exportFailed)}</Notice>}
           {file.data?.truncated && <Notice tone="warning" title={words.exportCut(file.data.filename, file.data.rows, file.data.total)}>{words.exportCutFix(data?.exportRowCap ?? null)}</Notice>}
         </>
       )}

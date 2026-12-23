@@ -187,8 +187,8 @@ describe('writing them', () => {
 
 describe('failures', () => {
   it.each([
-    ['the limit in the words of the server', refused(429, { message: 'Limit reached (3 per day).' }), 'Limit reached (3 per day).'],
-    ['the limit when the server only sends a code', refused(429), 'No updates left for today. Your last insights are still here.'],
+    ['the limit of the day, never in the words of the server', refused(429, { message: 'Regeneration limit reached (3 per day).' }), 'No updates left for today. Try again tomorrow.'],
+    ['too many in an hour', refused(429, { error: { code: 'CHANNEL_INSIGHTS_RATE_LIMIT_EXCEEDED' } }), 'Too many updates in a short time. Try again in an hour.'],
     ['our words for anything else', refused(500, { message: 'ECONNRESET' }), 'Couldn’t update your insights. Your last ones are still here.'],
   ])('of an update: %s', async (_name, error, message) => {
     show();

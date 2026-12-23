@@ -1,11 +1,10 @@
 import React, { useState } from 'react';
 import { businessErrorBody } from '../../../../api/creatorBusiness';
 import { useRemovePassVideo } from '../../../../hooks/useCreatorBusiness';
-import { plainApiError } from '../../../../utils/plainApiError';
 import { hubPasses } from '../../../copy/hubPasses';
 import { Button, ConfirmDialog, Notice, toast } from '../../../ui';
-import { screenWords } from '../../business/businessFormat';
-import { removeAcknowledgement, removeConfirmLines } from '../../business/passActions';
+import { hubError } from '../../hubError';
+import { holdersText, removeAcknowledgement, removeConfirmLines } from '../../business/passActions';
 
 const words = hubPasses.remove;
 
@@ -22,8 +21,8 @@ export interface RemoveVideoProps {
 /** Asked before a video leaves a pass. When the number of holders moved in between, the new one is shown and agreed to again. */
 export function RemoveVideo({ passId, video, holders, onClose, onReplace }: RemoveVideoProps) {
   const { mutateAsync } = useRemovePassVideo();
-  const [corrected, setCorrected] = useState<{ holders: number; message: string }>();
-  const people = corrected?.holders ?? holders;
+  const [corrected, setCorrected] = useState<number>();
+  const people = corrected ?? holders;
 
   const remove = async () => {
     try {
@@ -32,7 +31,7 @@ export function RemoveVideo({ passId, video, holders, onClose, onReplace }: Remo
     } catch (error) {
       const body = businessErrorBody(error);
       if ((body?.code === 'REMOVAL_CONFIRMATION_STALE' || body?.code === 'REMOVAL_NOT_CONFIRMED') && body.buyersWithAccess !== undefined) {
-        setCorrected({ holders: body.buyersWithAccess, message: screenWords(body.message) });
+        setCorrected(body.buyersWithAccess);
       }
       throw error;
     }
@@ -47,9 +46,9 @@ export function RemoveVideo({ passId, video, holders, onClose, onReplace }: Remo
       action={words.action(people)}
       acknowledge={people > 0 ? removeAcknowledgement(people) : undefined}
       onConfirm={remove}
-      failed={(error) => screenWords(plainApiError(error, words.failed).message)}
+      failed={(error) => hubError(error, words.failed)}
     >
-      {corrected && <Notice tone="warning" role="alert">{corrected.message}</Notice>}
+      {corrected !== undefined && <Notice tone="warning" role="alert">{words.moved(holdersText(corrected))}</Notice>}
       <ul className="list-disc space-y-2 pl-4 text-ui-sm text-st-fg-2 marker:text-st-fg-3">
         {removeConfirmLines(people).map((line) => <li key={line}>{line}</li>)}
       </ul>

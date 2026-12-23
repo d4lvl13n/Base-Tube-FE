@@ -6,12 +6,9 @@ const words = hubAnalytics.insights;
 export const sourceNames = (keys: readonly string[]): string[] =>
   Array.from(new Set(keys.filter((key) => !/^\d+$/.test(key)).map((key) => words.sources[key] ?? key.replace(/_/g, ' '))));
 
-/**
- * Why a request for insights failed. When a limit is reached only the server knows which one, and
- * its answer says so. Anything else gets our words, never the browser's.
- */
+/** Why a request for insights failed, in our words: never the server's or the browser's. */
 export function failureMessage(error: Error, fallback: string): string {
-  const { response } = error as Error & { response?: { status?: number; data?: { message?: string; error?: { message?: string } } } };
+  const { response } = error as Error & { response?: { status?: number; data?: { error?: { code?: string } } } };
   if (response?.status !== 429) return fallback;
-  return response.data?.message ?? response.data?.error?.message ?? words.limit;
+  return response.data?.error?.code === 'CHANNEL_INSIGHTS_RATE_LIMIT_EXCEEDED' ? words.tooFast : words.limit;
 }

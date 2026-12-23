@@ -31,9 +31,10 @@ describe('a failed action', () => {
     expect(screen.queryByText(/ABORT_500/)).not.toBeInTheDocument();
   });
 
-  it('keeps a readable sentence of the server when the code is new', () => {
-    show({ actionError: { code: 'SOMETHING_NEW', message: 'The upload service is restarting.' } });
-    expect(screen.getByRole('alert')).toHaveTextContent('The upload service is restarting.');
+  it('has a sentence of ours for a code that is new', () => {
+    show({ actionError: { code: 'SOMETHING_NEW', message: 'Upload capabilities are unavailable' } });
+    expect(screen.getByRole('alert')).toHaveTextContent(uploadCopy.unknownFailure);
+    expect(screen.queryByText(/capabilities/)).not.toBeInTheDocument();
   });
 });
 

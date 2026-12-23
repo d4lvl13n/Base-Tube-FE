@@ -18,7 +18,7 @@ const answer = (keys: ApiKeyView[], over: object = {}) => ({
   scopes: [], defaultScopes: ['videos:upload', 'videos:read'],
   dailyUploads: { limit: 50, used: 3, remaining: 47, resetsAt: '2026-01-03T00:00:00.000Z' }, ...over,
 });
-const refusal = (status: number, message: string) => Object.assign(new Error('Request failed'), { isAxiosError: true, response: { status, data: { error: { message } } } });
+const refusal = (status: number, message: string, code?: string) => Object.assign(new Error('Request failed'), { isAxiosError: true, response: { status, data: { error: { message, code } } } });
 
 let client: QueryClient;
 const show = () => render(<QueryClientProvider client={client}><MemoryRouter><ApiKeysPage /></MemoryRouter></QueryClientProvider>);
@@ -149,13 +149,13 @@ describe('a new key', () => {
     expect(JSON.stringify(client.getQueryCache().getAll().map(({ state }) => state))).not.toContain(SECRET);
   });
 
-  it('keeps the form when the server refuses, with its reason', async () => {
-    (createApiKey as jest.Mock).mockRejectedValue(refusal(403, 'Verify your email address first.'));
+  it('keeps the form when the server refuses, and says what to do', async () => {
+    (createApiKey as jest.Mock).mockRejectedValue(refusal(409, 'An account can have at most 10 active keys.', 'API_KEY_LIMIT_REACHED'));
     show();
     const dialog = await openForm();
     fireEvent.change(within(dialog).getByLabelText('Name'), { target: { value: 'Export' } });
     submit(dialog);
-    expect(await within(dialog).findByText('Verify your email address first.')).toBeInTheDocument();
+    expect(await within(dialog).findByText('You have the most API keys allowed. Revoke one, then create another.')).toBeInTheDocument();
     expect(within(dialog).getByLabelText('Name')).toHaveValue('Export');
   });
 });

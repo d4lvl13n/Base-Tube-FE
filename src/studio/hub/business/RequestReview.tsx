@@ -1,10 +1,9 @@
 import React, { useState } from 'react';
 import { useRequestPassSalesReview } from '../../../hooks/useCreatorBusiness';
-import { plainApiError } from '../../../utils/plainApiError';
 import { common } from '../../copy/common';
 import { hubBusiness } from '../../copy/hubBusiness';
 import { Button, Dialog, Field, Notice, Textarea, toast } from '../../ui';
-import { screenWords } from './businessFormat';
+import { hubError } from '../hubError';
 
 const words = hubBusiness.readiness.review;
 /** The server refuses longer messages. */
@@ -19,7 +18,7 @@ export function RequestReview({ channelId }: { channelId: number }) {
   const show = (next: boolean) => { if (next) reset(); setOpen(next); };
   const send = () => mutate(
     { channelId, message: message.trim() || undefined },
-    { onSuccess: (answer) => { toast.success(screenWords(answer.message)); setOpen(false); } },
+    { onSuccess: () => { toast.success(words.sent); setOpen(false); } },
   );
   return (
     <>
@@ -35,7 +34,7 @@ export function RequestReview({ channelId }: { channelId: number }) {
           <Field label={words.message} info={words.info}>
             <Textarea rows={4} maxLength={MAX_MESSAGE} value={message} onChange={(event) => setMessage(event.target.value)} />
           </Field>
-          {Boolean(error) && <Notice tone="danger">{plainApiError(error, words.failed).message}</Notice>}
+          {Boolean(error) && <Notice tone="danger">{hubError(error, words.failed)}</Notice>}
         </div>
       </Dialog>
     </>

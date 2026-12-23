@@ -1,3 +1,5 @@
+import type { PurchaseBlockCode } from '../../types/creatorBusiness';
+
 /** The Creator Hub's business pages: earnings, customers, sources, payouts and how they are counted. */
 const count = (value: number) => value.toLocaleString('en-US');
 const plural = (value: number, one: string, many: string) => `${count(value)} ${value === 1 ? one : many}`;
@@ -71,7 +73,17 @@ export const hubBusiness = {
     pausedSubject: (title: string) => `Paused pass: ${title}`,
     paymentSubject: (title: string) => `Payment setup: ${title}`,
     paused: 'Sales paused',
-    pausedByYou: 'You paused the sales of this pass. Nobody new can buy it until you resume them. People who hold it keep their access.',
+    /** Why nobody can buy a pass, by the API's code. */
+    blocks: {
+      CONTENT_PASSES_DISABLED: 'Pass sales are off on Base.Tube. Nobody can buy this pass for now.',
+      PASS_CHANNEL_NOT_APPROVED: 'Your channel can’t sell passes yet. The Business page shows what’s missing.',
+      PASS_NOT_PUBLISHED: 'This pass isn’t published yet.',
+      PASS_NOT_ONCHAIN: 'This pass can’t take payments yet: its setup isn’t finished.',
+      PASS_CONTENT_INVALID: 'A video of this pass can’t be sold, or the pass has no video. The list of videos says which one and why.',
+      PASS_SALE_INACTIVE: 'You paused the sales of this pass. Nobody new can buy it until you resume them. People who hold it keep their access.',
+      PASS_SALE_PAUSED_BY_BASETUBE: 'Base.Tube paused the sales of this pass. Nobody new can buy it for now. People who hold it keep their access.',
+      PASS_SOLD_OUT: 'Every pass is sold.',
+    } as Record<PurchaseBlockCode, string>,
     pauseLines: [
       'New customers can’t buy this pass. Its page says that sales are paused.',
       'Everyone who holds this pass keeps access to every video.',
@@ -148,6 +160,7 @@ export const hubBusiness = {
       message: 'What changed since Base.Tube stopped your sales?',
       info: 'Optional. Base.Tube is told at once. You can send one request per week.',
       send: 'Send request',
+      sent: 'Request sent. Base.Tube will answer you by email.',
       failed: 'Couldn’t send your request. Try again in a moment.',
     },
     payout: {

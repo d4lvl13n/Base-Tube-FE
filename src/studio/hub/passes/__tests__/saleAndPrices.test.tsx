@@ -17,13 +17,13 @@ beforeEach(() => jest.clearAllMocks());
 
 describe('the control of a sale', () => {
   it('asks before pausing, and stays open when it fails', async () => {
-    (pausePassSale as jest.Mock).mockRejectedValue({ response: { status: 500, data: { error: { code: 'X', message: 'The sale could not be paused.' } } } });
+    (pausePassSale as jest.Mock).mockRejectedValue({ response: { status: 500, data: { error: { code: 'X', message: 'ER_LOCK_DEADLOCK: Deadlock found' } } } });
     show(<SaleControlButton pass={subject()} />);
     fireEvent.click(screen.getByRole('button', { name: 'Pause sales' }));
     const dialog = await screen.findByRole('dialog', { name: 'Pause sales of “Gold pass”?' });
     expect(pausePassSale).not.toHaveBeenCalled();
     fireEvent.click(screen.getAllByRole('button', { name: 'Pause sales' }).find((item) => dialog.contains(item))!);
-    expect(await screen.findByRole('alert')).toHaveTextContent('The sale could not be paused.');
+    expect(await screen.findByRole('alert')).toHaveTextContent(/^Couldn’t pause sales\. Try again\.$/);
     expect(dialog).toBeInTheDocument();
   });
 

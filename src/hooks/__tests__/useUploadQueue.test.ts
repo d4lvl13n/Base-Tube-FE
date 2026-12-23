@@ -187,7 +187,7 @@ describe('useUploadQueue metadata flush', () => {
     releaseCreate();
 
     await waitFor(() =>
-      expect(notify).toHaveBeenCalledWith('Saved to your video — edit it in Videos Management'),
+      expect(notify).toHaveBeenCalledWith('This video is uploaded. You can change its details in Videos.'),
     );
     await waitFor(() =>
       expect(result.current.entries.find((entry) => entry.localId === localId)?.videoId).toBe(55),
@@ -231,7 +231,7 @@ describe('useUploadQueue metadata flush', () => {
 
     await waitFor(() =>
       expect(notify).toHaveBeenCalledWith(
-        'Your latest changes could not be saved yet — we will keep trying.',
+        'Your last changes aren’t saved yet. We keep trying.',
       ),
     );
 

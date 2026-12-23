@@ -2,10 +2,10 @@ import React, { useState } from 'react';
 import { ExternalLink } from 'lucide-react';
 import type { ApiKeysResponse } from '../../../api/apiKeys';
 import { useApiKeys } from '../../../hooks/useApiKeys';
-import { plainApiError } from '../../../utils/plainApiError';
 import { hubApi as words } from '../../copy/hubApi';
 import { PageArea } from '../../shell/AppFrame';
 import { Button, buttonClass, EmptyState, LoadError, Notice, Page, PageHeader } from '../../ui';
+import { hubError } from '../hubError';
 import { DOCS_URL } from './addresses';
 import { CreateKeyDialog } from './CreateKeyDialog';
 import { KeyLists, KeysSkeleton } from './KeyLists';
@@ -33,7 +33,7 @@ export default function ApiKeysPage() {
           )}
         />
         {data ? <Keys data={data} atLimit={atLimit} create={create} />
-          : error ? <LoadError retrying={isFetching} onRetry={() => void refetch()}>{plainApiError(error, words.failed).message}</LoadError>
+          : error ? <LoadError retrying={isFetching} onRetry={() => void refetch()}>{hubError(error, words.failed)}</LoadError>
           : <KeysSkeleton />}
       </Page>
       {data && <CreateKeyDialog open={creating} onOpenChange={setCreating} defaultScopes={data.defaultScopes} />}

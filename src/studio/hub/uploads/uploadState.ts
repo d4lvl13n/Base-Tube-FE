@@ -1,4 +1,4 @@
-import { describeUploadError, uploadErrorCopyFor } from '../../../components/upload/uploadCopy';
+import { describeUploadError } from '../../../components/upload/uploadCopy';
 import { uploadPhase, type UploadPhase } from '../../../components/upload/uploadPhase';
 import type { UploadQueueViewEntry } from '../../../hooks/useUploadQueue';
 import { hubUploads } from '../../copy/hubUploads';
@@ -24,7 +24,7 @@ export function uploadState(entry: UploadQueueViewEntry, canceling: boolean): Up
   if (phase === 'ready') return told(words.ready);
   if (phase === 'processing') return told(words.processing);
   if (phase === 'failed') {
-    const reason = describeUploadError(entry.errorCode, entry.errorMessage);
+    const reason = describeUploadError(entry.errorCode);
     // Told before "canceled": the row is in that state because the cancellation did not take.
     if (entry.errorCode === 'UPLOAD_ABORT_FAILED') return told(words.notCanceled, reason);
     if (entry.status === 'aborted') return told(words.canceled);
@@ -39,8 +39,7 @@ export function uploadState(entry: UploadQueueViewEntry, canceling: boolean): Up
     case 'auth_required':
       return told(words.signIn, words.signInDetail);
     case 'retry_wait':
-      // The queue acts on its own: a cause it does not know must not ask for anything.
-      return told(words.retrying, uploadErrorCopyFor(entry.errorCode));
+      return told(words.retrying, describeUploadError(entry.errorCode, words.retryingDetail));
     case 'uploading':
       return told(words.uploading(entry.progress), null, entry.progress);
     default:

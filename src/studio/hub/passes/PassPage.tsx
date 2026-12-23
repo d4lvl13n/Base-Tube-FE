@@ -71,7 +71,7 @@ function PassContent({ pass, scope, query }: { pass: Pass; scope: BusinessScope;
         }
       />
       <div className="space-y-8">
-        {sales && !sales.salesEnabled ? <SalesOffNotice reason={sales.salesDisabledReason} /> : <SaleNotice state={state} pass={sales?.pass} />}
+        {sales && !sales.salesEnabled ? <SalesOffNotice /> : <SaleNotice state={state} pass={sales?.pass} />}
         {sells && <PassSales passId={pass.id} scope={scope} query={query} sales={sales} />}
         <PassVideos pass={pass} channelId={sells ? sales?.pass.channelId : undefined} stats={published ? sales?.videos : undefined} />
         <div className="grid items-start gap-8 lg:grid-cols-2">

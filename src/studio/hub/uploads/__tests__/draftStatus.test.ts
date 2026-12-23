@@ -38,7 +38,9 @@ it('says "canceling" until the server confirms, and never "canceled" when it did
 
 it('waits alone when the connection is lost, and offers to retry for any other cause', () => {
   expect(sending({ status: 'retry_wait', errorCode: 'NETWORK_ERROR' })).toMatchObject({ label: 'Offline', action: 'none' });
-  expect(sending({ status: 'retry_wait', errorCode: 'STORAGE_BUSY' })).toMatchObject({ label: 'Trying again soon', action: 'retry_now' });
+  // What the server says is never repeated, and nothing is asked: the upload starts again by itself.
+  expect(sending({ status: 'retry_wait', errorCode: 'INTERNAL_ERROR', errorMessage: 'UPLOAD_INTAKE_R2_ENDPOINT is required to use Upload V2 intake storage' }))
+    .toMatchObject({ label: 'Trying again soon', detail: 'Something went wrong on our side. The upload starts again by itself.', action: 'retry_now' });
 });
 
 it('leaves an upload to the tab that sends it', () => {

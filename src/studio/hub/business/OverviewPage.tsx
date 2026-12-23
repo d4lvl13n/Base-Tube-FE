@@ -69,7 +69,7 @@ export default function OverviewPage() {
   return (
     <BusinessPage title={hubBusiness.title} scope={scope} query={overview} what={words.failed} tools={failure && <Notice tone="danger">{failure}</Notice>} skeleton={<OverviewSkeleton />}>
       {(data) => {
-        const off = !data.salesEnabled && <SalesOffNotice reason={data.salesDisabledReason} />;
+        const off = !data.salesEnabled && <SalesOffNotice />;
         if (data.scope.passCount === 0) return <>{off}<NoPass /><SellingReadiness channelId={channelId} hasPass={false} /></>;
         // All time has nothing before it to compare with.
         const comparison = data.previous ? scope.period.comparisonLabel : null;

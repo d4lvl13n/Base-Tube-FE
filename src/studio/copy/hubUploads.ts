@@ -19,6 +19,8 @@ const file = {
   offline: 'Offline',
   offlineDetail: 'The upload continues when you’re back online.',
   retrying: 'Trying again soon',
+  /** For a cause we have no words for. */
+  retryingDetail: 'Something went wrong on our side. The upload starts again by itself.',
   signIn: 'Sign in again',
   signInDetail: 'Sign in again to continue. Your progress is kept.',
   needsFile: 'Needs its file',
@@ -227,6 +229,17 @@ export const serverBlockers: Partial<Record<string, string>> = {
   DRAFT_DELETED: 'This draft was deleted.',
 };
 export const unknownBlocker = (code: string) => `This video can’t be published yet. ${file.support(code)}`;
+
+/** Why the thumbnail isn’t saved, when we know it. */
+export const thumbnailProblems: Partial<Record<string, string>> = {
+  THUMBNAIL_FILE_MISSING: 'This browser didn’t keep the image. Choose it again.',
+  INVALID_THUMBNAIL: 'This image couldn’t be read. Choose a JPG or PNG.',
+  INVALID_DRAFT_ASSET: 'This image couldn’t be read. Choose a JPG or PNG.',
+  THUMBNAIL_TOO_LARGE: 'This image is over the 5 MB limit. Choose a smaller one.',
+  AUTH_REQUIRED: 'Sign in again, then retry.',
+  NETWORK_ERROR: 'The connection was lost. Try again in a moment.',
+};
+export const unknownThumbnailProblem = 'Something went wrong on our side. Try again in a moment.';
 
 export const fieldProblems: Record<DraftFieldProblem, string> = {
   TITLE_REQUIRED: 'Add a title.',

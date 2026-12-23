@@ -2,12 +2,11 @@ import React, { useMemo, useState } from 'react';
 import { useCheckPassVideo, useCreatorPassVideos, usePassVideoWatch } from '../../../../hooks/useCreatorBusiness';
 import type { CreatorPassVideo, PassVideoStat } from '../../../../types/creatorBusiness';
 import type { Pass } from '../../../../types/pass';
-import { plainApiError } from '../../../../utils/plainApiError';
 import { hubPasses } from '../../../copy/hubPasses';
 import { shortDay } from '../../../time';
 import { Button, EmptyState, InfoTip, LoadError, Panel, toast } from '../../../ui';
+import { hubError } from '../../hubError';
 import { ARRIVAL_CLASS } from '../../business/BusinessPage';
-import { screenWords } from '../../business/businessFormat';
 import { AddVideos } from './AddVideos';
 import { RemoveVideo } from './RemoveVideo';
 import { ReplaceVideo } from './ReplaceVideo';
@@ -46,11 +45,11 @@ export function PassVideos({ pass, channelId, stats }: PassVideosProps) {
   const onCheck = async ({ videoId }: CreatorPassVideo) => {
     setChecking(videoId);
     try {
-      const { outcome, message } = await check({ passId: pass.id, videoId });
-      // The server says what YouTube answered.
-      (outcome === 'ok' ? toast.success : outcome === 'problem' ? toast.warning : toast.info)(screenWords(message));
+      const { outcome, video } = await check({ passId: pass.id, videoId });
+      if (video.problem && (outcome === 'ok' || outcome === 'problem')) toast.warning(words.problems[video.problem]);
+      else (outcome === 'ok' ? toast.success : toast.info)(words.answers[outcome]);
     } catch (error) {
-      toast.error(plainApiError(error, words.checkFailed).message);
+      toast.error(hubError(error, words.checkFailed));
     }
     setChecking(undefined);
   };

@@ -1,6 +1,6 @@
 import type { DraftWorkspaceApi, WorkspaceDraft } from '../../../hooks/useDraftWorkspace';
 import { localBlockers, serverBlockers, unknownBlocker } from '../../copy/hubUploads';
-import { isPublished } from './draftStatus';
+import { isPublished, isThumbnailSaving } from './draftStatus';
 
 interface PublishState {
   can: boolean;
@@ -23,9 +23,12 @@ export function publishState(draft: WorkspaceDraft, workspace: DraftWorkspaceApi
   const can = !!server && server.canPublish && server.playbackReady && !isPublished(draft) && (ready || onlySaving) && !sending && !unsure;
 
   const sentences = blockers.map((blocker) => {
-    // Both are already said by the state of the save, or next to the field.
+    // These are already said by the state of the save, or next to the field.
     if (blocker.code === 'AUTH_REQUIRED' && runtime.save === 'auth_required') return undefined;
     if (blocker.code === 'TITLE_INVALID' && runtime.save === 'invalid') return undefined;
+    if (blocker.code === 'THUMBNAIL_UNSAVED' && isThumbnailSaving(draft)) return undefined;
+    // It comes with the video, or after the choice this device still holds: never a second thing to wait for.
+    if (blocker.code === 'THUMBNAIL_NOT_READY' && blockers.length > 1) return undefined;
     return blocker.source === 'local' ? localBlockers[blocker.code] : serverBlockers[blocker.code] ?? unknownBlocker(blocker.code);
   });
   const missing = can || isPublished(draft) || sending || unsure ? [] : Array.from(new Set(sentences.filter((sentence): sentence is string => !!sentence)));

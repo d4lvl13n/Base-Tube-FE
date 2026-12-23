@@ -2,16 +2,17 @@ import React from 'react';
 import type { DraftWorkspaceApi, WorkspaceDraft } from '../../../hooks/useDraftWorkspace';
 import { common } from '../../copy/common';
 import { hubAssist } from '../../copy/hubAssist';
-import { hubUploads } from '../../copy/hubUploads';
+import { hubUploads, thumbnailProblems, unknownThumbnailProblem } from '../../copy/hubUploads';
 import { Button, InfoTip, Notice, Working } from '../../ui';
-import { displayTitle } from './draftStatus';
+import { displayTitle, isThumbnailSaving } from './draftStatus';
 import { useDraftPreview } from './useDraftPreview';
 import { IMAGE_FILES, useFilePicker } from './useFilePicker';
 import { useVideoFrame } from './videoFrame';
 import { VideoStage } from './VideoStage';
 
 const text = hubUploads.draft;
-const SAVING = ['pending_upload', 'uploading', 'uploaded', 'selecting'];
+/** The image itself is refused or gone: only a new choice can help. */
+const NEEDS_ANOTHER = ['THUMBNAIL_FILE_MISSING', 'INVALID_THUMBNAIL', 'INVALID_DRAFT_ASSET', 'THUMBNAIL_TOO_LARGE'];
 
 interface ThumbnailFieldProps {
   draft: WorkspaceDraft;
@@ -34,8 +35,9 @@ export function ThumbnailField({ draft, workspace, message, onMessage, onCreate 
   }, { accept: IMAGE_FILES });
 
   const own = choice ? choice.kind === 'custom' : record.server?.thumbnail.source === 'custom';
-  const saving = !!choice && SAVING.includes(choice.status);
+  const saving = isThumbnailSaving(draft);
   const failed = choice?.status === 'failed';
+  const problem = choice?.errorCode ?? '';
   const lostOnReload = !!choice && !choice.blobPersisted && !failed && choice.status !== 'selected';
   const warning = message ?? (lostOnReload ? text.thumbnailNotKept : null);
   const automatic = () => { onMessage(null); workspace.chooseAutomaticThumbnail(key); };
@@ -59,10 +61,9 @@ export function ThumbnailField({ draft, workspace, message, onMessage, onCreate 
           <Notice
             tone="danger"
             title={text.thumbnailFailed}
-            // The image itself is gone: only a new choice can help.
-            action={choice.errorCode !== 'THUMBNAIL_FILE_MISSING' && <Button size="sm" onClick={() => workspace.retryThumbnail(key)}>{common.retry}</Button>}
+            action={!NEEDS_ANOTHER.includes(problem) && <Button size="sm" onClick={() => workspace.retryThumbnail(key)}>{common.retry}</Button>}
           >
-            {choice.errorMessage}
+            {thumbnailProblems[problem] ?? unknownThumbnailProblem}
           </Notice>
         )}
         {warning && <p role="alert" className="text-st-warning-fg">{warning}</p>}

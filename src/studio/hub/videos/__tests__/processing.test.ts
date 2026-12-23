@@ -20,8 +20,8 @@ it('takes a video kept as it came for ready, though no version was made of it', 
   expect(verdictOf(undefined)).toBeNull();
 });
 
-it('gives the reason of a failure when a person can read it', () => {
-  expect(failureReason(row({ status: 'failed', error: { message: 'Unsupported codec' } }))).toBe('Unsupported codec');
+it('gives the reason of a failure when we have words for it, never those of the server', () => {
+  expect(failureReason(row({ status: 'failed', error: { message: 'Unsupported codec' } }))).toBe(FAILED);
   expect(failureReason(row({ status: 'failed', error: { code: 'MEDIA_VALIDATION_FAILED', message: 'probe failed' } }))).toBe(uploadCopy.unplayableFile);
   expect(failureReason(row({ status: 'failed' }))).toBe(FAILED);
   expect(failureReason(row({ status: 'failed', error: { message: '{"err":"ffmpeg exited 1","stack":"at run (transcode.ts:88:5)"}' } }))).toBe(FAILED);

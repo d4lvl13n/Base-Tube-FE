@@ -2,10 +2,11 @@ import React, { useState } from 'react';
 import { Pause, Play } from 'lucide-react';
 import { businessErrorBody } from '../../../api/creatorBusiness';
 import { useSaleAction } from '../../../hooks/useCreatorBusiness';
-import { plainApiError } from '../../../utils/plainApiError';
+import { hubErrors } from '../../copy/hubErrors';
 import { hubPasses } from '../../copy/hubPasses';
 import { Button, ConfirmDialog, Dialog, toast } from '../../ui';
-import { screenWords } from '../business/businessFormat';
+import { hubError } from '../hubError';
+import { blockReason } from '../business/businessFormat';
 import { PAUSE_CONFIRM_LINES, resumeRefusalLines, saleControl, type SaleControl, type SaleSubject } from '../business/passActions';
 
 const words = hubPasses.sale;
@@ -15,8 +16,8 @@ interface Refusal { title: string; lines: string[] }
 /** Why sales could not resume: what to fix first, or what went wrong. */
 function refusalOf(error: unknown): Refusal {
   const body = businessErrorBody(error);
-  if (body?.code === 'SALE_CANNOT_RESUME') return { title: words.stillPaused, lines: resumeRefusalLines(body).map(screenWords) };
-  return { title: words.resumeFailed, lines: [plainApiError(error, words.tryAgain).message] };
+  if (body?.code === 'SALE_CANNOT_RESUME') return { title: words.stillPaused, lines: resumeRefusalLines(body) };
+  return { title: words.resumeFailed, lines: [hubError(error, hubErrors.ourSide)] };
 }
 
 const Lines = ({ lines }: { lines: readonly string[] }) => (
@@ -45,10 +46,10 @@ export function useSaleActionFlow(pass: SaleSubject | null | undefined) {
   const resume = async () => {
     if (!pass || isPending) return;
     try {
-      const { pass: now, message } = await mutateAsync({ passId: pass.passId, action: 'resume' });
-      // Resumed, and still blocked by something else: the server says what.
+      const { pass: now } = await mutateAsync({ passId: pass.passId, action: 'resume' });
+      // Resumed, and still blocked by something else.
       if (now.purchaseBlock.canPurchase) toast.success(words.resumed);
-      else toast.warning(screenWords(message));
+      else toast.warning(words.resumedBlocked(blockReason(now.purchaseBlock.code)));
     } catch (error) {
       setRefusal(refusalOf(error));
       setRefused(true);
@@ -63,7 +64,7 @@ export function useSaleActionFlow(pass: SaleSubject | null | undefined) {
         title={words.pauseTitle(pass.title)}
         action={words.pause}
         onConfirm={pause}
-        failed={(error) => plainApiError(error, words.pauseFailed).message}
+        failed={(error) => hubError(error, words.pauseFailed)}
       >
         <Lines lines={PAUSE_CONFIRM_LINES} />
       </ConfirmDialog>

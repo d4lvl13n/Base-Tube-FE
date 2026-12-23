@@ -4,6 +4,7 @@
 // they change at once. No React here: unit-tested on its own.
 
 import { hubBusiness } from '../../copy/hubBusiness';
+import { blockReason } from './saleState';
 import type {
   CreatorBusinessErrorBody,
   PassRow,
@@ -53,12 +54,9 @@ export const removeConfirmLines = (holders: number): string[] => [
 /** The checkbox the creator ticks before removing a video people paid for. */
 export const removeAcknowledgement = (holders: number): string => removeVideo.acknowledge(holdersText(holders));
 
-/** The words of a refused resume: the server's sentence, then each thing to fix. */
-export function resumeRefusalLines(error: CreatorBusinessErrorBody | null): string[] {
-  if (!error) return [];
-  if (error.code === 'SALE_CANNOT_RESUME' && error.blockers?.length) return error.blockers.map((b) => b.reason);
-  return [error.message];
-}
+/** What to fix before sales can resume, one line each. */
+export const resumeRefusalLines = ({ blockers }: Pick<CreatorBusinessErrorBody, 'blockers'>): string[] =>
+  blockers?.length ? blockers.map(({ code }) => blockReason(code)) : [blockReason(null)];
 
 // --- Writing an answer into the cached screens ----------------------------------------
 
@@ -111,7 +109,7 @@ export function optimisticPaused(summary: PassSummary, now: Date = new Date()): 
     ...summary,
     status: 'paused',
     statusLabel: sale.paused,
-    purchaseBlock: { canPurchase: false, code: 'PASS_SALE_INACTIVE', reason: sale.pausedByYou },
+    purchaseBlock: { canPurchase: false, code: 'PASS_SALE_INACTIVE', reason: sale.blocks.PASS_SALE_INACTIVE },
     salePause,
   };
 }

@@ -103,10 +103,10 @@ describe('what to do next', () => {
   });
 
   it('says so when sales are off everywhere, and does not call the creator ready', async () => {
-    api.overview.mockResolvedValue(overview({ salesEnabled: false, salesDisabledReason: 'Pass sales are switched off.' }));
+    api.overview.mockResolvedValue(overview({ salesEnabled: false, salesDisabledReason: 'CONTENT_PASSES_ENABLED is not true.' }));
     api.readiness.mockResolvedValue(readiness(undefined, { salesEnabled: false }));
     show();
-    expect(await screen.findByText('Pass sales are switched off.')).toBeInTheDocument();
+    expect(await screen.findByText('Pass sales are off. Nobody can buy a pass for now.')).toBeInTheDocument();
     await waitFor(() => expect(api.readiness).toHaveBeenCalled());
     expect(screen.queryByText('Ready to sell')).not.toBeInTheDocument();
   });

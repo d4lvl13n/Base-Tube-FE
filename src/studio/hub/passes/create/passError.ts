@@ -1,6 +1,8 @@
 import { PassApiError } from '../../../../api/pass';
 import type { PassErrorAction } from '../../../../utils/passErrorMessages';
 import { hubCreatePass as words } from '../../../copy/hubCreatePass';
+import { hubErrors } from '../../../copy/hubErrors';
+import { hubError } from '../../hubError';
 
 export interface PassProblem {
   code: string | null;
@@ -18,9 +20,7 @@ const FROZEN = ['PASS_TERMS_FROZEN', 'PASS_NOT_DRAFT'];
 
 /** `src/api/pass` has already read the answer: its code is on the error, and reading it twice would lose it. */
 export function passProblem(error: unknown): PassProblem {
-  const { code, message, action } = error instanceof PassApiError ? error : { code: null, message: '', action: null };
-  // A refusal without words of our own: the server's sentence says more than a general one.
-  const known = code ? words.errors[code] ?? (code === 'UNKNOWN' ? undefined : message) : undefined;
+  const { code, action } = error instanceof PassApiError ? error : { code: null, action: null };
   const among = (codes: string[]) => code !== null && codes.includes(code);
-  return { code, message: known || words.tryAgain, action, videos: among(ABOUT_VIDEOS), frozen: among(FROZEN) };
+  return { code, message: (code && words.errors[code]) || hubError(error, code ? hubErrors.ourSide : words.tryAgain), action, videos: among(ABOUT_VIDEOS), frozen: among(FROZEN) };
 }

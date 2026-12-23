@@ -46,7 +46,7 @@ export interface StatusContext {
   online: boolean;
 }
 
-const NETWORK_CODES = ['NETWORK_ERROR', 'UPLOAD_INTERRUPTED', 'UPLOAD_INITIALIZATION_TIMEOUT'];
+const NETWORK_CODES = ['NETWORK_ERROR', 'STORAGE_NETWORK_ERROR', 'UPLOAD_INTERRUPTED', 'UPLOAD_INITIALIZATION_TIMEOUT'];
 
 function state(key: string, label: string, tone: TechnicalTone, action: TechnicalAction, extra: Partial<TechnicalState> = {}): TechnicalState {
   return { key, label, detail: null, tone, action, percent: null, transferring: false, ...extra };
@@ -133,7 +133,7 @@ function transferState(entry: NonNullable<WorkspaceDraft['entry']>, context: Sta
     case 'retry_wait':
       return !context.online || NETWORK_CODES.includes(entry.errorCode ?? '')
         ? state('offline', words.offline, 'waiting', 'none', { detail: words.offlineDetail, transferring: true })
-        : state('retrying', words.retrying, 'waiting', 'retry_now', { detail: describeUploadError(entry.errorCode, entry.errorMessage), transferring: true });
+        : state('retrying', words.retrying, 'waiting', 'retry_now', { detail: describeUploadError(entry.errorCode, words.retryingDetail), transferring: true });
     case 'uploaded':
       return state('confirming', words.checking, 'waiting', 'none');
     case 'held':
@@ -141,7 +141,7 @@ function transferState(entry: NonNullable<WorkspaceDraft['entry']>, context: Sta
     case 'failed':
       return entry.errorCode === 'UPLOAD_EXPIRED'
         ? expired()
-        : state('transfer-failed', words.failed, 'attention', 'send_again', { detail: describeUploadError(entry.errorCode, entry.errorMessage) });
+        : state('transfer-failed', words.failed, 'attention', 'send_again', { detail: describeUploadError(entry.errorCode) });
     default:
       return null;
   }
@@ -149,6 +149,11 @@ function transferState(entry: NonNullable<WorkspaceDraft['entry']>, context: Sta
 
 export function isPublished(draft: WorkspaceDraft): boolean {
   return draft.record.server?.publicationState === 'published';
+}
+
+/** The chosen thumbnail is on its way: neither saved nor refused. */
+export function isThumbnailSaving({ record: { thumbnail } }: WorkspaceDraft): boolean {
+  return !!thumbnail && thumbnail.status !== 'selected' && thumbnail.status !== 'failed';
 }
 
 /** The title to show for a draft in a list, never empty. */

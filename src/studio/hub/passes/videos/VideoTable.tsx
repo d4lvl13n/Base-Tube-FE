@@ -6,7 +6,7 @@ import type { PassVideo } from '../../../../types/pass';
 import { common } from '../../../copy/common';
 import { hubPasses } from '../../../copy/hubPasses';
 import { Button, IconButton, Menu, MenuItem, Table, Thumb, type TableColumn } from '../../../ui';
-import { formatRatio, screenWords } from '../../business/businessFormat';
+import { formatRatio } from '../../business/businessFormat';
 import { formatDuration } from '../passHelpers';
 
 const words = hubPasses.videos;
@@ -66,8 +66,8 @@ function VideoName({ line, onReplace }: { line: VideoLine; onReplace: (line: Vid
         <span className="block text-ui-sm tabular-nums text-st-fg-2">{formatDuration(line.seconds)}</span>
         {own?.problem && (
           <span className="mt-1 block text-ui-sm">
-            <span className="block text-st-warning-fg">{screenWords(own.problemReason ?? '')}</span>
-            {!own.canRemove && own.removeBlockedReason && <span className="mt-1 block text-st-fg-2">{screenWords(own.removeBlockedReason)}</span>}
+            <span className="block text-st-warning-fg">{words.problems[own.problem]}</span>
+            {!own.canRemove && <span className="mt-1 block text-st-fg-2">{words.onlyOne}</span>}
             {own.canReplace && <Button size="sm" className="mt-2" onClick={() => onReplace(line)}>{words.replace}</Button>}
           </span>
         )}

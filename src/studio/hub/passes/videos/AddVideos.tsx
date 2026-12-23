@@ -2,12 +2,18 @@ import React, { useEffect, useState } from 'react';
 import { useAddVideoToPass } from '../../../../hooks/usePass';
 import { plainApiError } from '../../../../utils/plainApiError';
 import { common } from '../../../copy/common';
+import { hubErrors } from '../../../copy/hubErrors';
 import { hubPasses } from '../../../copy/hubPasses';
 import { Button, Notice, Sheet, toast } from '../../../ui';
+import { hubError } from '../../hubError';
 import { VideoPicker } from './VideoPicker';
 import type { ChosenVideo } from './youtube';
 
 const words = hubPasses.add;
+
+/** A video that is already there is refused without a code: only the status (409) says it. */
+const refusal = (error: unknown) =>
+  plainApiError(error).status === 409 ? hubPasses.picker.alreadyIn : hubError(error, hubErrors.ourSide);
 
 export interface AddVideosProps {
   open: boolean;
@@ -35,7 +41,7 @@ export function AddVideos({ open, onClose, passId, holders, taken }: AddVideosPr
       try {
         await mutateAsync({ passId, data: { src_url: video.url, ...(title && { title }) } });
       } catch (reason) {
-        setError(words.failed(title || video.url, plainApiError(reason, words.tryAgain).message));
+        setError(words.failed(title || video.url, refusal(reason)));
         break;
       }
       added += 1;

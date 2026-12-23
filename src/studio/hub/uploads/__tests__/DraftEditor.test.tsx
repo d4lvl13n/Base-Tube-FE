@@ -155,14 +155,20 @@ describe('publishing', () => {
     expect(publish()).toHaveAccessibleDescription('You can publish once the video is processed. The thumbnail isn’t saved yet.');
   });
 
+  it('waits for one thumbnail, not two', async () => {
+    const waiting = { readiness: () => ({ ready: false, blockers: [{ source: 'local', code: 'PLAYBACK_UNAVAILABLE' }, { source: 'local', code: 'THUMBNAIL_UNSAVED' }, { source: 'server', code: 'VIDEO_NOT_READY' }, { source: 'server', code: 'THUMBNAIL_NOT_READY' }] }) };
+    await show({ draft: draft({ record: processing }), workspace: waiting as never });
+    expect(publish()).toHaveAccessibleDescription('You can publish once the video is processed. The thumbnail isn’t saved yet.');
+  });
+
   it('keeps a reason it does not know for support', async () => {
     await show({ draft: draft({ record: { server: server({ canPublish: false }) } }), workspace: byServer('NEW_RULE_7') });
     expect(publish()).toHaveAccessibleDescription('This video can’t be published yet. Give this reference to support: NEW_RULE_7');
   });
 
   it('shows why it failed and can be pressed again', async () => {
-    await show({ draft: draft({ runtime: { publish: 'failed', publishError: 'The upload service is restarting.' } }) });
-    expect(screen.getByRole('alert')).toHaveTextContent('The upload service is restarting.');
+    await show({ draft: draft({ runtime: { publish: 'failed', publishError: 'The connection was lost.' } }) });
+    expect(screen.getByRole('alert')).toHaveTextContent('The connection was lost.');
     expect(publish()).toBeEnabled();
   });
 
@@ -228,7 +234,7 @@ describe('the file', () => {
 });
 
 describe('the thumbnail', () => {
-  const choice = (over: object) => draft({ record: { thumbnail: { seq: 1, kind: 'custom', source: 'import', clientAssetId: 'c', blobKey: 'b', blobPersisted: true, filename: 'cover.png', assetId: null, status: 'selected', errorCode: null, errorMessage: null, ...over } as never } });
+  const choice = (over: object) => draft({ record: { thumbnail: { seq: 1, kind: 'custom', source: 'import', clientAssetId: 'c', blobKey: 'b', blobPersisted: true, filename: 'cover.png', assetId: null, status: 'selected', errorCode: null, ...over } as never } });
 
   it('can be an image of the creator, and says why one is refused', async () => {
     const chooseThumbnailFile = jest.fn(async () => ({ ok: false, message: 'This image is over the 5 MB limit.' }));
@@ -248,13 +254,32 @@ describe('the thumbnail', () => {
   });
 
   it('is retried when it was not saved, unless the image itself is gone', async () => {
-    const { api, change } = await show({ draft: choice({ status: 'failed', errorMessage: 'The connection was lost.' }) });
+    const { api, change } = await show({ draft: choice({ status: 'failed', errorCode: 'NETWORK_ERROR' }) });
     const notice = screen.getByRole('alert');
-    expect(notice).toHaveTextContent('The thumbnail isn’t saved.The connection was lost.');
+    expect(notice).toHaveTextContent('The thumbnail isn’t saved.The connection was lost. Try again in a moment.');
     fireEvent.click(within(notice).getByRole('button', { name: 'Retry' }));
     expect(api.retryThumbnail).toHaveBeenCalledWith('k1');
-    change(choice({ status: 'failed', errorCode: 'THUMBNAIL_FILE_MISSING' }));
-    expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument();
+    for (const errorCode of ['THUMBNAIL_FILE_MISSING', 'INVALID_THUMBNAIL', 'THUMBNAIL_TOO_LARGE']) {
+      change(choice({ status: 'failed', errorCode }));
+      expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument();
+    }
+  });
+
+  it('never repeats what the server said, even kept in the browser by an older version', async () => {
+    await show({ draft: choice({ status: 'failed', errorCode: 'INTERNAL_ERROR', errorMessage: 'Private draft media storage unavailable' }) });
+    expect(screen.getByRole('alert')).toHaveTextContent('The thumbnail isn’t saved.Something went wrong on our side. Try again in a moment.');
+    expect(screen.queryByText(/storage/)).not.toBeInTheDocument();
+  });
+
+  it('is part of what is saved: "Saved" waits for it', async () => {
+    const { change } = await show({ draft: choice({ status: 'uploading' }), workspace: local('THUMBNAIL_UNSAVED') });
+    expect(screen.queryByText('Saved')).not.toBeInTheDocument();
+    expect(publish()).toBeDisabled();
+    expect(screen.queryByText('The thumbnail isn’t saved yet.')).not.toBeInTheDocument();
+    change(choice({ status: 'failed' }));
+    expect(screen.queryByText('Saved')).not.toBeInTheDocument();
+    change(choice({}));
+    expect(screen.getByText('Saved')).toBeInTheDocument();
   });
 
   it('is created with AI from what is known of the video', async () => {

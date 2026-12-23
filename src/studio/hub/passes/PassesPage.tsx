@@ -67,7 +67,7 @@ export default function PassesPage() {
         <PageHeader title={hubPasses.title} actions={PASSES_OPEN && !none && <CreatePass />} />
         {PASSES_OPEN && (
           <div className="mb-8 space-y-4 empty:hidden">
-            {sales.data && !sales.data.salesEnabled && <SalesOffNotice reason={sales.data.salesDisabledReason} />}
+            {sales.data && !sales.data.salesEnabled && <SalesOffNotice />}
             {sales.isError && sales.data && <StaleNotice retrying={sales.isFetching} onRetry={() => void sales.refetch()} />}
             <StripeAccount channelId={channelId ?? undefined} returnTo="passes" />
             {!byChannel && !none && figures === 'failed' && <LoadError retrying={sales.isFetching} onRetry={() => void sales.refetch()}>{words.failedFigures}</LoadError>}

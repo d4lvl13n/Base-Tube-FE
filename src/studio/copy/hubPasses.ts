@@ -1,3 +1,5 @@
+import type { PassVideoProblem, VideoCheckOutcome } from '../../types/creatorBusiness';
+
 /** The Creator Hub's passes: the list, and one pass. */
 const count = (value: number) => value.toLocaleString('en-US');
 const videos = (value: number) => `${count(value)} ${value === 1 ? 'video' : 'videos'}`;
@@ -53,7 +55,7 @@ export const hubPasses = {
     pauseFailed: 'Couldn’t pause sales. Try again.',
     stillPaused: 'Sales stay paused until this is fixed',
     resumeFailed: 'Couldn’t resume sales',
-    tryAgain: 'Check your connection, then try again.',
+    resumedBlocked: (reason: string) => `Sales resumed, but nobody can buy this pass yet. ${reason}`,
   },
   page: {
     copyLink: 'Copy link',
@@ -99,6 +101,23 @@ export const hubPasses = {
     empty: 'No videos yet',
     check: 'Check on YouTube',
     checkFailed: 'Couldn’t ask YouTube. Try again.',
+    /** What YouTube answered when the video has no problem. */
+    answers: {
+      ok: 'YouTube confirms that this video can be sold.',
+      problem: 'This video can’t be sold.',
+      not_youtube: 'This isn’t a YouTube video. Only YouTube videos can be in a pass.',
+      youtube_not_connected: 'Your YouTube channel isn’t connected anymore. Connect it, then check again.',
+      failed: 'YouTube didn’t answer. Try again in a few minutes.',
+    } as Record<VideoCheckOutcome, string>,
+    /** Why a video can't be sold. */
+    problems: {
+      not_youtube: 'This isn’t a YouTube video. Only YouTube videos can be in a pass.',
+      youtube_not_found: 'YouTube can’t find this video. It was deleted, or it’s private on another channel.',
+      youtube_private: 'This video is private on YouTube, so your customers can’t watch it. Set it to unlisted on YouTube.',
+      youtube_public: 'This video is public on YouTube, so anyone can watch it for free. Set it to unlisted on YouTube.',
+      youtube_not_owned: 'This video isn’t on the YouTube channel you connected. Only your own videos can be sold.',
+    } as Record<PassVideoProblem, string>,
+    onlyOne: 'It’s the only video of this pass, so it can’t be removed.',
     replace: 'Replace video',
     remove: 'Remove from pass',
   },
@@ -109,7 +128,6 @@ export const hubPasses = {
     added: (value: number) => `${videos(value)} added`,
     promise: (value: number) => `${value === 1 ? '1 person holds' : `${count(value)} people hold`} this pass. They get the videos you add, and a video that works can’t be removed later.`,
     failed: (title: string, reason: string) => `“${title}” wasn’t added. ${reason}`,
-    tryAgain: 'Check your connection, then try again.',
   },
   replace: {
     title: (title: string) => `Replace “${title}”`,
@@ -123,6 +141,7 @@ export const hubPasses = {
     done: 'Video removed',
     failed: 'Couldn’t remove the video. Try again.',
     replaceInstead: 'Replace it instead',
+    moved: (holders: string) => `The number of holders changed: ${holders} this pass now. Check it, then confirm again.`,
   },
   picker: {
     search: 'Search your unlisted videos',

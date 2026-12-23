@@ -27,9 +27,8 @@ export function processingStep(row: ProcessingVideo | undefined): string | null 
   return done > 0 ? words.made(done, renditions.length) : words.waiting;
 }
 
-/** Why the processing failed. What the server says can be a machine's text: only a known or readable reason is shown. */
+/** Why the processing failed: a reason we know, or that it failed. */
 export function failureReason(row: ProcessingVideo | undefined): string {
-  if (!row?.error) return words.failed;
-  const reason = describeUploadError(row.error.code, row.error.message);
+  const reason = describeUploadError(row?.error?.code, words.failed);
   return reason === uploadCopy.unknownFailure || reason === uploadCopy.processingFailed ? words.failed : reason;
 }

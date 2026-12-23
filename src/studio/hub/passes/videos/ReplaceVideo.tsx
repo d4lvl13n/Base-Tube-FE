@@ -1,9 +1,9 @@
 import React, { useState } from 'react';
 import { useReplacePassVideo } from '../../../../hooks/useCreatorBusiness';
-import { plainApiError } from '../../../../utils/plainApiError';
 import { common } from '../../../copy/common';
 import { hubPasses } from '../../../copy/hubPasses';
 import { Button, Notice, Sheet, toast } from '../../../ui';
+import { hubError } from '../../hubError';
 import { VideoPicker } from './VideoPicker';
 import type { ChosenVideo } from './youtube';
 
@@ -37,7 +37,7 @@ export function ReplaceVideo({ passId, video, taken, onClose }: ReplaceVideoProp
         </>
       }
     >
-      {replace.isError && <Notice tone="danger" className="mb-5">{plainApiError(replace.error, words.failed).message}</Notice>}
+      {replace.isError && <Notice tone="danger" className="mb-5">{hubError(replace.error, words.failed)}</Notice>}
       <VideoPicker one chosen={next ? [next] : []} onChange={setChosen} taken={taken} />
     </Sheet>
   );

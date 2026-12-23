@@ -89,16 +89,13 @@ describe('confirmations', () => {
   it('lists what blocks a resume', () => {
     expect(
       resumeRefusalLines({
-        code: 'SALE_CANNOT_RESUME',
-        message: 'Sales stay paused until this is fixed: a b',
         blockers: [
           { code: 'PASS_CONTENT_INVALID', reason: 'a' },
           { code: 'PASS_SOLD_OUT', reason: 'b' },
         ],
       }),
-    ).toEqual(['a', 'b']);
-    expect(resumeRefusalLines({ code: 'SALE_PAUSED_BY_BASETUBE', message: 'Only BaseTube.' })).toEqual(['Only BaseTube.']);
-    expect(resumeRefusalLines(null)).toEqual([]);
+    ).toEqual([expect.stringMatching(/^A video of this pass can’t be sold/), 'Every pass is sold.']);
+    expect(resumeRefusalLines({})).toEqual(['Can’t be bought right now']);
   });
 });
 

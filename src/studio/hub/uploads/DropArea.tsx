@@ -17,7 +17,7 @@ export function DropArea({ whole, onChoose }: { whole: boolean; onChoose: () => 
     >
       {/* Nothing is dropped with a finger. */}
       <p className="mb-5 text-heading font-semibold text-st-fg coarse:hidden">{text.drop}</p>
-      <Button variant="primary" size="lg" onClick={onChoose}>{text.choose}</Button>
+      <Button variant="solid" onClick={onChoose}>{text.choose}</Button>
       <p className="mt-4 text-ui-sm text-st-fg-2">{text.limits}</p>
       <Destination className="mt-8" />
     </section>

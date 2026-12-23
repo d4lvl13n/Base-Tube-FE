@@ -70,7 +70,7 @@ export default function UploadQueue({ queue }: { queue: UploadQueueApi }) {
         <div className="max-h-[min(22rem,60dvh)] overflow-y-auto overscroll-contain pb-1">
           <div className="space-y-2 px-2 empty:hidden">
             {queue.persistenceError && <Notice tone="warning">{queue.persistenceError}</Notice>}
-            {queue.actionError && <Notice tone="danger">{describeUploadError(queue.actionError.code, queue.actionError.message)}</Notice>}
+            {queue.actionError && <Notice tone="danger">{describeUploadError(queue.actionError.code)}</Notice>}
             {needsFiles && <Notice tone="warning" action={<Button size="sm" onClick={picker.choose}>{hubUploads.file.choose}</Button>}>{hubUploads.file.reselect}</Notice>}
           </div>
           {queue.selectionNotice && <p role="status" className="px-4 py-2 text-ui-xs text-st-fg-2">{queue.selectionNotice}</p>}

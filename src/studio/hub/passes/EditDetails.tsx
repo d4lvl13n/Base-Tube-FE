@@ -2,10 +2,10 @@ import React, { useEffect, useId, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { passApi } from '../../../api/pass';
 import type { Pass } from '../../../types/pass';
-import { plainApiError } from '../../../utils/plainApiError';
 import { common } from '../../copy/common';
 import { hubPasses } from '../../copy/hubPasses';
 import { Button, Dialog, Field, Input, Notice, RichTextField, toast } from '../../ui';
+import { hubError } from '../hubError';
 
 const words = hubPasses.details;
 const TITLE_MAX = 120;
@@ -59,7 +59,7 @@ export function EditDetails({ open, onClose, pass }: { open: boolean; onClose: (
       <form id={form} noValidate onSubmit={submit} className="space-y-5">
         <Field label={words.name} info={words.info} error={problem}><Input value={title} onChange={(event) => setTitle(event.target.value)} /></Field>
         <RichTextField label={words.description} value={description} onChange={setDescription} placeholder={words.placeholder} disabled={save.isPending} />
-        {save.isError && <Notice tone="danger">{plainApiError(save.error, words.failed).message}</Notice>}
+        {save.isError && <Notice tone="danger">{hubError(save.error, words.failed)}</Notice>}
       </form>
     </Dialog>
   );

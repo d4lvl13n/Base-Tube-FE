@@ -2,10 +2,10 @@ import React, { useEffect, useId, useRef, useState } from 'react';
 import type { ApiKeyScope, IssuedApiKey } from '../../../api/apiKeys';
 import { useChannelSelection } from '../../../contexts/ChannelSelectionContext';
 import { useCreateApiKey } from '../../../hooks/useApiKeys';
-import { plainApiError } from '../../../utils/plainApiError';
 import { common } from '../../copy/common';
 import { hubApi as words } from '../../copy/hubApi';
 import { Button, Checkbox, CopyField, Dialog, Field, Input, Notice, Select } from '../../ui';
+import { hubError } from '../hubError';
 
 const SCOPES = Object.keys(words.scopes) as ApiKeyScope[];
 const EVERY_CHANNEL = 'all';
@@ -112,7 +112,7 @@ export function CreateKeyDialog({ open, onOpenChange, defaultScopes }: CreateKey
             ))}
           </div>
         </fieldset>
-        {create.isError && <Notice tone="danger">{plainApiError(create.error, words.form.failed).message}</Notice>}
+        {create.isError && <Notice tone="danger">{hubError(create.error, words.form.failed)}</Notice>}
       </form>
     </Dialog>
   );

@@ -5,17 +5,16 @@ import { common } from '../../copy/common';
 import { hubBusiness } from '../../copy/hubBusiness';
 import { plainApiError } from '../../../utils/plainApiError';
 import { Badge, Button, buttonClass, ButtonLink, Notice, Select, type Tone } from '../../ui';
+import { hubError } from '../hubError';
 import { ResumeSaleButton } from '../passes/SaleControls';
-import { screenWords, type SaleState, type SaleTone } from './businessFormat';
+import type { SaleState, SaleTone } from './businessFormat';
 import type { SaleSubject } from './passActions';
 import type { BusinessScope } from './useBusinessScope';
 
 export { PeriodFilter } from './PeriodFilter';
 
-/** Pass sales are switched off on the whole platform: every page that sells says so, with the server's reason. */
-export const SalesOffNotice = ({ reason }: { reason: string | null }) => (
-  <Notice tone="warning">{reason ? screenWords(reason) : hub.sales.off}</Notice>
-);
+/** Pass sales are switched off on the whole platform: every page that sells says so. */
+export const SalesOffNotice = () => <Notice tone="warning">{hub.sales.off}</Notice>;
 
 const ALL = 'all';
 
@@ -83,13 +82,13 @@ interface ScopedErrorProps {
 
 /** A page that could not be read. When the address itself is wrong, the button changes it: trying again would not help. */
 export function ScopedError({ error, onRetry, retrying, scope, what = hubBusiness.error.numbers }: ScopedErrorProps) {
-  const { message, code } = plainApiError(error, hubBusiness.error.tryAgain);
+  const { code } = plainApiError(error);
   const problem: Problem =
     code === 'CHANNEL_NOT_FOUND' || code === 'INVALID_CHANNEL_ID'
       ? { title: hubBusiness.error.notYourChannel, action: { label: hubBusiness.channel.showAll, run: () => scope.setChannel(null) } }
       : code === 'INVALID_DATE' || code === 'INVALID_DATE_RANGE'
-        ? { title: hubBusiness.error.badDates, children: message, action: { label: hubBusiness.period.showDefault, run: () => scope.setPreset('30d') } }
-        : { title: hubBusiness.error.failed(what), children: message, action: { label: common.retry, run: onRetry } };
+        ? { title: hubBusiness.error.badDates, action: { label: hubBusiness.period.showDefault, run: () => scope.setPreset('30d') } }
+        : { title: hubBusiness.error.failed(what), children: hubError(error, hubBusiness.error.tryAgain), action: { label: common.retry, run: onRetry } };
   return (
     <Notice tone="danger" title={problem.title} action={<Button size="sm" loading={retrying} onClick={problem.action.run}>{problem.action.label}</Button>}>
       {problem.children}

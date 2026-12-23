@@ -57,6 +57,8 @@ export const hubAssist = {
     credits: 'You don’t have enough credits for this.',
     limit: 'You’ve reached today’s limit for thumbnails.',
     limitUntil: (time: string) => `You’ve reached today’s limit for thumbnails. You can create more after ${time}.`,
+    photoTooLarge: 'This photo is too large. Choose a smaller one.',
+    refused: 'No thumbnail can be made from this. Change the idea or the photo, then try again.',
     busy: 'Too many thumbnails are being created right now. Try again in a minute.',
     offline: `The thumbnails couldn’t be created. ${common.tryAgainLater}`,
     failed: 'The thumbnails couldn’t be created. Try again.',

@@ -5,16 +5,12 @@
  *
  *   1. A message says what happened AND what to do next. "Failed" is not a
  *      message; "This file is over the 2 GB limit" is.
- *   2. A code never reaches the screen. `UPLOAD_INITIALIZATION_UNKNOWN` is a
- *      fact about our servers, not something a creator can act on, so every
- *      code the upload path can produce is translated here.
+ *   2. Nothing the server says reaches the screen, neither its code nor its
+ *      message: both are written for us ("Upload capabilities are unavailable").
+ *      A code is translated here, and an unknown one gets a sentence of ours.
  *
- * Style: sentence case, no exclamation marks, no emoji, ≤ 120 characters where
- * the sentence can honestly fit in that.
- *
- * `uploadPhase.ts` and `UploadQueuePanel.tsx` read from here, and
- * `src/utils/videoErrorMessages.ts` imports the same strings so the legacy
- * upload/edit paths cannot drift from the queue.
+ * Style: sentence case, no exclamation marks, no emoji, ≤ 120 characters, words
+ * a creator uses. No "slot", "in flight", "storage" or "service".
  */
 
 export const uploadCopy = {
@@ -24,49 +20,46 @@ export const uploadCopy = {
    * is the part worth saying, because "reselect" otherwise reads as "start over".
    */
   reselectRequired:
-    'Your browser let go of this file when the page reloaded. ' +
-    'Choose the same file again to resume — only the missing parts are sent.',
+    'The page was reloaded. Choose the same file again: only the missing parts are uploaded.',
 
   /** A transient network failure the queue will retry on its own. */
-  retryWait: 'Connection hiccup — retrying in a moment.',
+  retryWait: 'The connection was lost. The upload starts again by itself.',
 
   /** The server's concurrency verdict: 8 unfinished uploads per creator. */
-  admissionBusy: 'Waiting for an upload slot — you can have 8 in flight at once.',
+  admissionBusy: 'You can upload 8 videos at once. This one starts when another is done.',
 
   /**
    * The server answered the initialization ambiguously, so we cannot tell
    * whether an upload exists. Retrying could duplicate it; removing cannot.
    */
   unconfirmedStart:
-    "We couldn't confirm this upload started. Remove it and add the file again.",
+    'We couldn’t confirm that this upload started. Remove it, then add the file again.',
 
   fileTooLarge: 'This file is over the 2 GB limit.',
   unsupportedType: 'We accept MP4, MOV and AVI files.',
 
   /** The bytes arrived but no decoder could make a video out of them. */
-  unplayableFile:
-    "This file isn't a video we can play — it may be corrupted or use an " +
-    'unsupported format. Try re-exporting it as MP4 (H.264).',
+  unplayableFile: 'We can’t read this video. The file may be damaged. Export it again as MP4, then add it.',
 
   /** The file on disk changed underneath an in-flight upload. */
-  fileChanged: 'The file changed during upload. Add it again.',
+  fileChanged: 'The file changed during the upload. Add it again.',
 
   /** Transcoding gave up after its retries. Our fault, and it is retryable. */
   processingFailed:
-    'Processing failed on our side. Try again from your videos, or add the file again.',
+    'We couldn’t process this video. Try again from your videos, or add the file again.',
 
-  intakePaused: 'Uploads are paused for maintenance — try again shortly.',
-  storageBusy: 'Our storage is busy — retrying automatically.',
+  intakePaused: 'Uploads are paused for maintenance. Try again in a few minutes.',
+  storageBusy: 'Our servers are busy. The upload starts again by itself.',
   wrongChannel: 'Choose one of your own channels.',
 
   /** Parts are in storage; the server has not acknowledged all of them yet. */
-  confirmingParts: 'Confirming the last parts — retrying in a moment.',
+  confirmingParts: 'Almost done. We’re checking that the whole file arrived.',
 
   /** The same file is already on its way up under another queue entry. */
   duplicateAttempt: 'This file is already uploading. Check the queue before adding it again.',
 
   /** Cancel was requested but the transfer did not stop. */
-  abortFailed: "We couldn't stop this upload. It may still finish.",
+  abortFailed: 'We couldn’t stop this upload. It may still finish.',
 
   signInRequired: 'Sign in to continue.',
   /** The session expired mid-upload; one silent renewal did not help. Nothing is lost. */
@@ -112,6 +105,8 @@ const ERROR_COPY: Record<string, string> = {
   // ── SDK transfer ────────────────────────────────────────────────────────
   FILE_RESELECT_REQUIRED: uploadCopy.reselectRequired,
   PART_CONFIRMATION_PENDING: uploadCopy.confirmingParts,
+  NETWORK_ERROR: uploadCopy.retryWait,
+  STORAGE_NETWORK_ERROR: uploadCopy.retryWait,
   UPLOAD_INTERRUPTED: uploadCopy.retryWait,
   UPLOAD_INITIALIZATION_TIMEOUT: uploadCopy.retryWait,
   SIGNED_LENGTH_MISMATCH: uploadCopy.fileChanged,
@@ -132,14 +127,14 @@ const ERROR_COPY: Record<string, string> = {
   AUTH_REQUIRED: uploadCopy.sessionExpired,
 
   // ── creator drafts (base-be/docs/CREATOR_DRAFTS_API.md) ─────────────────
-  UPLOAD_EXPIRED: 'This upload expired. Your details are kept — send the file again.',
-  DRAFT_UPLOAD_ACTIVE: 'This video is still sending. Wait for it to finish or cancel it first.',
-  DRAFT_VIDEO_REPLACEMENT_UNSUPPORTED: "This video's file can no longer be replaced.",
+  UPLOAD_EXPIRED: 'This upload expired. Your details are kept. Choose the file again.',
+  DRAFT_UPLOAD_ACTIVE: 'This video is still uploading. Wait for it to finish, or cancel it first.',
+  DRAFT_VIDEO_REPLACEMENT_UNSUPPORTED: 'The file of this video can’t be replaced anymore.',
   DRAFT_DELETED: 'This draft was deleted.',
   DRAFT_NOT_FOUND: 'This draft no longer exists.',
   INVALID_DRAFT_METADATA: 'Check the title, description and tags, then try again.',
-  INVALID_THUMBNAIL: 'This image could not be read. Choose a JPG or PNG.',
-  INVALID_DRAFT_ASSET: 'This image could not be read. Choose a JPG or PNG.',
+  INVALID_THUMBNAIL: 'This image couldn’t be read. Choose a JPG or PNG.',
+  INVALID_DRAFT_ASSET: 'This image couldn’t be read. Choose a JPG or PNG.',
   THUMBNAIL_TOO_LARGE: 'This image is over the 5 MB limit.',
   DRAFT_ASSET_NOT_READY: 'The thumbnail is still being saved. Try again in a moment.',
   ASSET_STATE_CONFLICT: 'The thumbnail is still being saved. Try again in a moment.',
@@ -170,8 +165,8 @@ export function isReadableServerMessage(message: unknown): message is string {
   if (/\bat\s+\S+\s*\(|\.[jt]sx?:\d+|\bError:\s/.test(trimmed)) return false;
   // Axios's own filler, which says nothing a creator can use.
   if (/^Request failed with status code/i.test(trimmed)) return false;
-  // A bare code shouted at the user (`UPLOAD_STATE_INVALID`).
-  if (/^[A-Z][A-Z0-9]*(_[A-Z0-9]+)+$/.test(trimmed)) return false;
+  // A name from the code: `UPLOAD_STATE_INVALID`, `declared_size`, `declaredSizeBytes`.
+  if (/\b[A-Za-z0-9]+_[A-Za-z0-9_]+\b|\b[a-z]+[A-Z]\w*/.test(trimmed)) return false;
   return true;
 }
 
@@ -181,18 +176,9 @@ export function uploadErrorCopyFor(code: string | null | undefined): string | nu
 }
 
 /**
- * The sentence for an upload error.
- *
- * A known code always wins: it is the one thing we can translate exactly. A
- * readable server message is the next best thing — new backend errors get a
- * useful sentence before this file learns their code. Everything else falls
- * back to a message that still tells the creator what to do.
+ * The sentence for an upload error. `unknown` is what the screen says of a code it does not
+ * know, when "add the file again" is not the thing to do there. It is ours, never the server's.
  */
-export function describeUploadError(
-  code: string | null | undefined,
-  fallbackMessage?: string | null,
-): string {
-  if (code && ERROR_COPY[code]) return ERROR_COPY[code];
-  if (isReadableServerMessage(fallbackMessage)) return fallbackMessage.trim();
-  return uploadCopy.unknownFailure;
+export function describeUploadError(code: string | null | undefined, unknown: string = uploadCopy.unknownFailure): string {
+  return uploadErrorCopyFor(code) ?? unknown;
 }

@@ -165,7 +165,7 @@ describe('saleState', () => {
 
   it('gives the reason and the fix the creator can do', () => {
     const draft = saleState(pass('draft', 'Draft', block('PASS_NOT_PUBLISHED')));
-    expect(draft).toMatchObject({ onSale: false, label: 'Draft', reason: 'reason PASS_NOT_PUBLISHED' });
+    expect(draft).toMatchObject({ onSale: false, label: 'Draft', reason: 'This pass isn’t published yet.' });
     expect(draft.fix).toEqual({ kind: 'link', label: 'Finish publishing', href: '/creator-hub/create-content-pass?draft=p1', external: false });
     expect(saleState(pass('not_available', 'Cannot be bought yet', block('PASS_CONTENT_INVALID')), { videoCount: 0 }).fix).toMatchObject({
       label: 'Add a YouTube video',
@@ -209,7 +209,7 @@ describe('saleState', () => {
       onSale: false,
       tone: 'blocked',
       fix: null,
-      reason: 'reason CONTENT_PASSES_DISABLED',
+      reason: 'Pass sales are off on Base.Tube. Nobody can buy this pass for now.',
     });
   });
 });

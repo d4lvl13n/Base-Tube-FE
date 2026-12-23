@@ -16,7 +16,7 @@ describe('the list of drafts, when it could not be read', () => {
   it('is read again on request, and the error goes away', async () => {
     const list = jest.fn().mockRejectedValueOnce(new Error('offline')).mockResolvedValue(page(null));
     const { result } = open(list);
-    await waitFor(() => expect(result.current.listError).toBe('Your saved drafts could not be loaded. What is on this device is shown.'));
+    await waitFor(() => expect(result.current.listError).toBe('Your drafts couldn’t be loaded. You only see the ones kept on this device.'));
     await act(() => result.current.retryList());
     expect(result.current.listError).toBeNull();
     expect(list).toHaveBeenCalledTimes(2);
@@ -27,7 +27,7 @@ describe('the list of drafts, when it could not be read', () => {
     const { result } = open(list);
     await waitFor(() => expect(result.current.hasMore).toBe(true));
     await act(() => result.current.loadMore());
-    expect(result.current.listError).toBe('More drafts could not be loaded.');
+    expect(result.current.listError).toBe('More drafts couldn’t be loaded.');
     await act(() => result.current.retryList());
     expect(list).toHaveBeenLastCalledWith(expect.objectContaining({ cursor: 'second' }));
     expect(result.current.listError).toBeNull();

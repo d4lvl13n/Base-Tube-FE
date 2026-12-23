@@ -2,10 +2,10 @@ import React, { useState } from 'react';
 import type { ApiKeyView } from '../../../api/apiKeys';
 import { useChannelSelection } from '../../../contexts/ChannelSelectionContext';
 import { useRevokeApiKey } from '../../../hooks/useApiKeys';
-import { plainApiError } from '../../../utils/plainApiError';
 import { hubApi as words } from '../../copy/hubApi';
 import { timeAgo } from '../../time';
 import { Badge, Button, ConfirmDialog, Disclosure, Table, type TableColumn } from '../../ui';
+import { hubError } from '../hubError';
 
 const permissions = ({ scopes }: ApiKeyView) => scopes.map((scope) => words.scopes[scope]?.short ?? scope).join(', ');
 
@@ -62,7 +62,7 @@ export function KeyLists({ keys }: { keys: readonly ApiKeyView[] }) {
         description={words.revokeWarning}
         action={words.revokeAction}
         onConfirm={() => revoke.mutateAsync(revoking!.id)}
-        failed={(error) => plainApiError(error, words.revokeFailed).message}
+        failed={(error) => hubError(error, words.revokeFailed)}
       />
     </>
   );

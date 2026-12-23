@@ -60,7 +60,7 @@ const PROGRESS_POLL_JITTER_MS = 1_000;
 const HIDDEN_POLL_MULTIPLIER = 3;
 /** A finished row stays visible for a day so the creator sees the outcome. */
 const FINISHED_ROW_TTL_MS = 24 * 60 * 60 * 1_000;
-const PERSISTENCE_WARNING = 'This queue is running without reliable reload recovery.';
+const PERSISTENCE_WARNING = 'This browser can’t keep your uploads after a reload. Stay on this page until they’re done.';
 /** How long a keystroke waits before it becomes a draft-metadata PATCH. */
 const METADATA_DEBOUNCE_MS = 800;
 /** Backoff for a failed post-completion video update, then it waits for the next flush. */
@@ -70,15 +70,15 @@ const VIDEO_PATCH_RETRY_DELAYS_MS = [5_000, 15_000, 45_000] as const;
  * `UPLOAD_STATE_CONFLICT` once the row has produced a `Video`, and from then on
  * the video row — not the upload draft — is what edits apply to.
  */
-const METADATA_MOVED_NOTICE = 'Saved to your video — edit it in Videos Management';
-const THUMBNAIL_FAILED_NOTICE = 'The video is uploading, but the thumbnail could not be saved.';
+const METADATA_MOVED_NOTICE = 'This video is uploaded. You can change its details in Videos.';
+const THUMBNAIL_FAILED_NOTICE = 'The video is uploading, but its thumbnail couldn’t be saved.';
 /**
  * Shown when neither the draft PATCH nor the video update took the edit. The
  * pending fields stay queued for the next flush, so this is a warning, not an
  * epitaph — but the creator has to know their last keystrokes are not saved.
  */
 const METADATA_SAVE_FAILED_NOTICE =
-  'Your latest changes could not be saved yet — we will keep trying.';
+  'Your last changes aren’t saved yet. We keep trying.';
 
 /** The 409 the control plane raises once `video_uploads.video_id` is set. */
 function conflictVideoId(error: unknown): number | null {
@@ -89,11 +89,8 @@ function conflictVideoId(error: unknown): number | null {
 }
 
 /**
- * A failed queue action, in the two pieces the UI needs.
- *
- * The code is what `describeUploadError` can translate exactly; the message is
- * whatever the server said, and is only ever shown after that sanitizer has
- * decided it reads as a sentence. Nothing here reaches a creator raw.
+ * A failed queue action. `describeUploadError` turns the code into words; the
+ * message is for us, and never reaches a creator.
  */
 export interface UploadActionError {
   code: string | null;
@@ -556,7 +553,7 @@ export function useUploadQueue(options: UseUploadQueueOptions = {}): UploadQueue
         }
       })
       .catch(() => {
-        if (!cancelled) setPersistenceError('Upload resume storage is unavailable in this browser session.');
+        if (!cancelled) setPersistenceError(PERSISTENCE_WARNING);
       })
       .finally(() => {
         if (!cancelled) setHydrated(true);

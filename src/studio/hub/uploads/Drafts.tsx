@@ -93,7 +93,7 @@ export function Drafts({ workspace, queue, channelId }: DraftsProps) {
   return (
     <>
       {always}
-      <PageHeader title={hubUploads.title} actions={canAddHere && <><Destination /><Button variant={inPlace ? 'secondary' : 'primary'} onClick={addPicker.choose}><Plus aria-hidden="true" />{hubUploads.title}</Button></>} />
+      <PageHeader title={hubUploads.title} actions={canAddHere && <><Destination /><Button variant={inPlace ? 'secondary' : 'solid'} onClick={addPicker.choose}><Plus aria-hidden="true" />{hubUploads.title}</Button></>} />
       {notices}
       {beside ? (
         <div className="grid grid-cols-[18rem_minmax(0,1fr)] items-start gap-x-8">

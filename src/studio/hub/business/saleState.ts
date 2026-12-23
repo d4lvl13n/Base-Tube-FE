@@ -1,6 +1,6 @@
 /** Can this pass be bought, and what fixes it when it cannot. */
 import { hubBusiness } from '../../copy/hubBusiness';
-import type { PassRow } from '../../../types/creatorBusiness';
+import type { PassRow, PurchaseBlockCode } from '../../../types/creatorBusiness';
 import { screenWords } from './earnings';
 
 const words = hubBusiness.sale;
@@ -24,13 +24,16 @@ export interface SaleState {
   label: string;
   onSale: boolean;
   tone: SaleTone;
-  /** Why nobody can buy it, in the API's plain words; null when it is on sale. */
+  /** Why nobody can buy it; null when it is on sale. */
   reason: string | null;
   /** BaseTube's own reason when BaseTube paused the sales and wrote one. */
   basetubeReason: string | null;
   /** What fixes it, when there is something to do; null otherwise. */
   fix: SaleFix | null;
 }
+
+/** Why nobody can buy a pass, in our words: the API only gives the code. */
+export const blockReason = (code: PurchaseBlockCode | null): string => (code && words.blocks[code]) || words.cannotBuy;
 
 /** A mail to BaseTube with its subject filled in. */
 export const contactHref = (subject: string): string => `mailto:${BASETUBE_CONTACT_EMAIL}?subject=${encodeURIComponent(subject)}`;
@@ -78,7 +81,7 @@ function fixFor(pass: Subject, videoCount: number | undefined): SaleFix | null {
 
 /**
  * The real state of a pass from the business API: "On sale" only when someone can buy it right
- * now (`purchaseBlock.canPurchase`), else the API's reason and the action that fixes it. A contact
+ * now (`purchaseBlock.canPurchase`), else the reason and the action that fixes it. A contact
  * link to BaseTube is left only for what truly needs BaseTube (its own pause, an unfinished
  * payment setup); everything else has a real action.
  */
@@ -91,7 +94,7 @@ export function saleState(pass: Subject, options: { videoCount?: number } = {}):
     label: !onSale && pass.status === 'on_sale' ? words.cannotBuy : screenWords(pass.statusLabel),
     onSale,
     tone: !onSale && tone === 'on_sale' ? 'blocked' : tone,
-    reason: onSale ? null : block.reason,
+    reason: onSale || !block.code ? null : blockReason(block.code),
     basetubeReason: pass.salePause?.by === 'basetube' ? pass.salePause.reason : null,
     fix: onSale ? null : fixFor(pass, options.videoCount),
   };

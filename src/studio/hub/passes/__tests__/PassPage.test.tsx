@@ -149,9 +149,9 @@ describe('the pass', () => {
   });
 
   it('says why it cannot be bought, and what fixes it', async () => {
-    (getBusinessPass as jest.Mock).mockResolvedValue(sales({ pass: summary({ status: 'blocked', statusLabel: 'Not on sale', purchaseBlock: { canPurchase: false, code: 'PASS_CONTENT_INVALID', reason: 'A video of this pass can’t be played.' } }) }));
+    (getBusinessPass as jest.Mock).mockResolvedValue(sales({ pass: summary({ status: 'blocked', statusLabel: 'Not on sale', purchaseBlock: { canPurchase: false, code: 'PASS_CONTENT_INVALID', reason: 'PassVideos check failed' } }) }));
     show();
-    expect(await screen.findByText('A video of this pass can’t be played.')).toBeInTheDocument();
+    expect(await screen.findByText('A video of this pass can’t be sold, or the pass has no video. The list of videos says which one and why.')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /videos/i })).toHaveAttribute('href', expect.stringContaining('#pass-videos'));
   });
 
@@ -180,7 +180,7 @@ describe('the pass', () => {
   });
 
   it('changes the title and the description only', async () => {
-    (passApi.updateDraftPass as jest.Mock).mockRejectedValueOnce(refused(400, 'INVALID', 'This title is already used.')).mockResolvedValue({});
+    (passApi.updateDraftPass as jest.Mock).mockRejectedValueOnce(refused(400, 'INVALID', 'title: must match /^.{1,120}$/')).mockResolvedValue({});
     show();
     fireEvent.click(await screen.findByRole('button', { name: 'Edit title and description' }));
     const dialog = await screen.findByRole('dialog', { name: 'Edit title and description' });
@@ -192,7 +192,7 @@ describe('the pass', () => {
     expect(save).toBeDisabled();
     fireEvent.change(title, { target: { value: ' Platinum pass ' } });
     fireEvent.click(save);
-    expect(await within(dialog).findByRole('alert')).toHaveTextContent('This title is already used.');
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(/^Couldn’t save the details\. Try again\.$/);
     expect(title).toHaveValue(' Platinum pass ');
     fireEvent.click(save);
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
@@ -223,10 +223,10 @@ describe('its videos', () => {
 
   it('asks YouTube again and says what it answered', async () => {
     const warning = jest.spyOn(toast, 'warning');
-    (checkCreatorPassVideo as jest.Mock).mockResolvedValue({ ...videos(), outcome: 'problem', message: 'Still private on YouTube.' });
+    (checkCreatorPassVideo as jest.Mock).mockResolvedValue({ ...videos(), outcome: 'problem', message: 'YouTube answered: privacyStatus=private', video: { problem: 'youtube_private' } });
     show();
     await choose('Second episode', 'Check on YouTube');
-    await waitFor(() => expect(warning).toHaveBeenCalledWith('Still private on YouTube.'));
+    await waitFor(() => expect(warning).toHaveBeenCalledWith('This video is private on YouTube, so your customers can’t watch it. Set it to unlisted on YouTube.'));
     expect(checkCreatorPassVideo).toHaveBeenCalledWith('gold', 'v2');
   });
 
@@ -239,7 +239,7 @@ describe('its videos', () => {
 
   it('removes a video for the exact number of holders that was agreed to', async () => {
     (removeCreatorPassVideo as jest.Mock)
-      .mockRejectedValueOnce(refused(409, 'REMOVAL_CONFIRMATION_STALE', 'More people hold this pass now.', { buyersWithAccess: 22 }))
+      .mockRejectedValueOnce(refused(409, 'REMOVAL_CONFIRMATION_STALE', 'confirmBuyersWithAccess is stale', { buyersWithAccess: 22 }))
       .mockResolvedValue({ ...videos(), removedVideoId: 'v2' });
     show();
     await choose('Second episode', 'Remove from pass');
@@ -249,7 +249,7 @@ describe('its videos', () => {
     fireEvent.click(remove);
     // The number moved: it is asked again, with nothing agreed to yet.
     const again = await screen.findByRole('button', { name: 'Remove for 22 holders' });
-    expect(screen.getByText('More people hold this pass now.')).toBeInTheDocument();
+    expect(screen.getByText('The number of holders changed: 22 people hold this pass now. Check it, then confirm again.')).toBeInTheDocument();
     expect(screen.getByRole('checkbox')).not.toBeChecked();
     expect(again).toBeDisabled();
     fireEvent.click(screen.getByRole('checkbox'));
@@ -274,7 +274,7 @@ describe('its videos', () => {
   });
 
   it('adds several videos, and never sends again one that was added', async () => {
-    (passApi.addVideoToPass as jest.Mock).mockResolvedValueOnce({}).mockRejectedValueOnce(refused(400, 'VIDEO_NOT_UNLISTED', 'This video must be unlisted.')).mockResolvedValue({});
+    (passApi.addVideoToPass as jest.Mock).mockResolvedValueOnce({}).mockRejectedValueOnce(refused(403, 'VIDEO_OWNERSHIP_VERIFICATION_FAILED', 'Unable to retrieve video metadata')).mockResolvedValue({});
     show();
     await screen.findByText('5 of 8');
     press('Add videos');
@@ -284,7 +284,7 @@ describe('its videos', () => {
     fireEvent.click(within(sheet).getByRole('checkbox', { name: /Third episode/ }));
     fireEvent.click(within(sheet).getByRole('checkbox', { name: /Fourth episode/ }));
     fireEvent.click(within(sheet).getByRole('button', { name: 'Add 2 videos' }));
-    expect(await within(sheet).findByRole('alert')).toHaveTextContent('“Fourth episode” wasn’t added. This video must be unlisted.');
+    expect(await within(sheet).findByRole('alert')).toHaveTextContent('“Fourth episode” wasn’t added. YouTube couldn’t confirm this video. It must be unlisted, on the channel you connected.');
     fireEvent.click(within(sheet).getByRole('button', { name: 'Add 1 video' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect((passApi.addVideoToPass as jest.Mock).mock.calls.map(([, data]) => data.title)).toEqual(['Third episode', 'Fourth episode', 'Fourth episode']);
