@@ -5,14 +5,10 @@ import { queryKeys } from '../utils/queryKeys';
 import type {
   OnchainPurchaseStatusResponse,
   OnchainAccessResponse,
-  OnchainAccessListResponse,
   OnchainClaimRequest,
   OnchainClaimResponse,
   OnchainPurchaseStatus,
   CryptoPurchasePhase,
-  PendingPurchasesResponse,
-  MintPendingResponse,
-  MintPendingRequest,
 } from '../types/onchainPass';
 import type { CryptoQuote } from '../types/onchainPass';
 import {
@@ -92,20 +88,6 @@ export const useAccess = (
   });
 };
 
-export const useAccessList = (options: { enabled?: boolean; staleTimeMs?: number } = {}) => {
-  const { enabled = true, staleTimeMs = 60_000 } = options;
-
-  return useQuery<OnchainAccessListResponse>({
-    queryKey: queryKeys.onchainPass.accessList(),
-    queryFn: () => {
-      trackOnchainEvent('onchain.access.list');
-      return onchainPassApi.getAccessList();
-    },
-    enabled,
-    staleTime: staleTimeMs,
-  });
-};
-
 export const useClaim = () => {
   const queryClient = useQueryClient();
 
@@ -122,8 +104,6 @@ export const useClaim = () => {
       });
       // Invalidate purchase status to reflect claiming
       queryClient.invalidateQueries({ queryKey: queryKeys.onchainPass.purchaseStatus(variables.purchaseId) });
-      // Access list may change after claim
-      queryClient.invalidateQueries({ queryKey: queryKeys.onchainPass.accessList() });
       if (data?.data?.passId) {
         queryClient.invalidateQueries({ queryKey: queryKeys.onchainPass.access(data.data.passId) });
         queryClient.invalidateQueries({ queryKey: ['pass', data.data.passId] });
@@ -268,7 +248,6 @@ export const useCryptoDirectBuy = (passId?: string | null): CryptoDirectBuyResul
 
       setPhase('completed');
       clearCryptoCheckoutContext();
-      client.invalidateQueries({ queryKey: queryKeys.onchainPass.accessList() });
       if (passId) {
         client.invalidateQueries({ queryKey: queryKeys.onchainPass.access(passId) });
         client.invalidateQueries({ queryKey: ['pass', passId] });
@@ -622,7 +601,6 @@ export const useCryptoDirectBuy = (passId?: string | null): CryptoDirectBuyResul
       }
     },
     onSuccess: () => {
-      client.invalidateQueries({ queryKey: queryKeys.onchainPass.accessList() });
       if (passId) {
         client.invalidateQueries({ queryKey: queryKeys.onchainPass.access(passId) });
         client.invalidateQueries({ queryKey: ['pass', passId] });
@@ -683,7 +661,6 @@ export const useCryptoResumeConfirm = () => {
           status: resp?.data?.status,
         });
         clearCryptoCheckoutContext();
-        queryClient.invalidateQueries({ queryKey: queryKeys.onchainPass.accessList() });
         queryClient.invalidateQueries({ queryKey: queryKeys.onchainPass.access(ctx.passId) });
         queryClient.invalidateQueries({ queryKey: queryKeys.onchainPass.purchaseStatus(ctx.purchaseId) });
         queryClient.invalidateQueries({ queryKey: ['pass', ctx.passId] });
@@ -740,113 +717,4 @@ export const useCryptoResumeConfirm = () => {
 const CHAIN_BY_ID: Record<number, (Chain & { id: typeof base.id | typeof baseSepolia.id }) | undefined> = {
   [base.id]: base,
   [baseSepolia.id]: baseSepolia,
-};
-
-// ============================================================================
-// PENDING PURCHASES HOOKS
-// ============================================================================
-
-/**
- * Fetch pending purchases awaiting wallet connection for minting
- * These are Stripe purchases that have been paid but not yet minted to a wallet
- */
-export const usePendingPurchases = (options: { enabled?: boolean } = {}) => {
-  const { enabled = true } = options;
-
-  return useQuery<PendingPurchasesResponse>({
-    queryKey: queryKeys.onchainPass.pendingPurchases(),
-    queryFn: () => {
-      trackOnchainEvent('onchain.pending.fetch');
-      return onchainPassApi.getPendingPurchases();
-    },
-    enabled,
-    staleTime: 30_000, // 30 seconds
-    refetchOnWindowFocus: true, // Refetch when user returns to tab
-  });
-};
-
-/**
- * Mint all pending purchases to the connected wallet
- * Invalidates related queries on success
- */
-export const useMintPending = () => {
-  const queryClient = useQueryClient();
-  const { address } = useAccount();
-
-  return useMutation<MintPendingResponse, Error, MintPendingRequest | void>({
-    mutationFn: (payload) => {
-      const walletAddress = (payload as MintPendingRequest)?.walletAddress || address;
-      if (!walletAddress) throw new Error('Wallet not connected');
-
-      trackOnchainEvent('onchain.mint.pending.start', { walletAddress });
-      return onchainPassApi.mintPendingPurchases({ walletAddress });
-    },
-    onSuccess: (data) => {
-      const summary = data?.data?.summary;
-      trackOnchainEvent('onchain.mint.pending.complete', {
-        total: summary?.total,
-        successful: summary?.successful,
-        failed: summary?.failed
-      });
-
-      // Invalidate pending purchases query
-      queryClient.invalidateQueries({ queryKey: queryKeys.onchainPass.pendingPurchases() });
-      // Invalidate access list as user now has new passes
-      queryClient.invalidateQueries({ queryKey: queryKeys.onchainPass.accessList() });
-      // Invalidate purchased passes
-      queryClient.invalidateQueries({ queryKey: ['purchased-passes'] });
-    },
-    onError: (error) => {
-      trackOnchainEvent('onchain.mint.pending.error', { error: error.message });
-    }
-  });
-};
-
-export const useClaimPendingPurchases = () => {
-  const queryClient = useQueryClient();
-  const { address } = useAccount();
-
-  return useMutation<
-    MintPendingResponse,
-    Error,
-    { purchaseIds: string[]; walletAddress?: string }
-  >({
-    mutationFn: async ({ purchaseIds, walletAddress }) => {
-      const resolvedWallet = walletAddress || address;
-      if (!resolvedWallet) throw new Error('Wallet not connected');
-
-      const minted = await Promise.all(
-        purchaseIds.map(async (purchaseId) => {
-          const response = await onchainPassApi.claim({ purchaseId, walletAddress: resolvedWallet });
-          return {
-            purchaseId,
-            passId: response?.data?.passId || '',
-            status: response?.data?.status || 'failed',
-            txHash: response?.data?.txHash || undefined,
-          };
-        })
-      );
-
-      return {
-        success: true,
-        data: {
-          minted,
-          summary: {
-            total: minted.length,
-            successful: minted.filter((item) => item.status === 'success').length,
-            failed: minted.filter((item) => item.status === 'failed').length,
-            alreadyMinted: minted.filter((item) => item.status === 'already_minted').length,
-          },
-        },
-      };
-    },
-    onSuccess: (_data, variables) => {
-      variables.purchaseIds.forEach((purchaseId) => {
-        queryClient.invalidateQueries({ queryKey: queryKeys.onchainPass.purchaseStatus(purchaseId) });
-      });
-      queryClient.invalidateQueries({ queryKey: queryKeys.onchainPass.pendingPurchases() });
-      queryClient.invalidateQueries({ queryKey: queryKeys.onchainPass.accessList() });
-      queryClient.invalidateQueries({ queryKey: ['purchased-passes'] });
-    },
-  });
 };

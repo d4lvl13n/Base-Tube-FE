@@ -70,7 +70,7 @@ const PointsExplainer: React.FC = () => {
             <p className="text-white/70">
               XP is visible first. Reputation, credits, quests, and rewards can stay hidden until the backend enables them for the active phase.
             </p>
-            <Link to="/profile" className="inline-flex mt-4 text-[#fa7517] hover:text-[#ff8c3a] font-medium">
+            <Link to="/profile/points" className="inline-flex mt-4 text-[#fa7517] hover:text-[#ff8c3a] font-medium">
               View your growth dashboard
             </Link>
           </div>

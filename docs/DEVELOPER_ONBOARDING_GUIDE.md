@@ -158,7 +158,7 @@ const {
 **Authentication Hooks:**
 ```typescript
 // Traditional auth
-const { user, isSignedIn } = useCurrentUser();
+const { user, isSignedIn } = useUser(); // Clerk
 
 // Web3 auth
 const { isAuthenticated, address } = useWeb3Auth();
@@ -282,7 +282,7 @@ test('renders video title', () => {
 // Check auth state
 console.log('Auth state:', {
   isAuthenticated: useAuth().isAuthenticated,
-  user: useCurrentUser().user
+  profile: useMyProfile().data
 });
 ```
 

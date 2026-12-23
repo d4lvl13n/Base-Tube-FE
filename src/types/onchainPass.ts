@@ -57,8 +57,6 @@ export interface OnchainAccessData {
 }
 
 export type OnchainAccessResponse = StandardApiResponse<OnchainAccessData>;
-export type OnchainAccessListResponse = StandardApiResponse<OnchainAccessData[]>;
-
 export interface OnchainClaimRequest {
   purchaseId: string;
   walletAddress: string;
@@ -156,27 +154,3 @@ export interface PendingPurchasesData {
 }
 
 export type PendingPurchasesResponse = StandardApiResponse<PendingPurchasesData>;
-
-export interface MintPendingRequest {
-  walletAddress: string;
-}
-
-export interface MintResult {
-  purchaseId: string;
-  passId: string;
-  status: 'success' | 'failed' | 'already_minted';
-  txHash?: string;
-  error?: string;
-}
-
-export interface MintPendingData {
-  minted: MintResult[];
-  summary: {
-    total: number;
-    successful: number;
-    failed: number;
-    alreadyMinted: number;
-  };
-}
-
-export type MintPendingResponse = StandardApiResponse<MintPendingData>

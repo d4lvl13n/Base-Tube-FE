@@ -90,27 +90,20 @@ Routes for sign-in and registration:
 Routes requiring authentication:
 
 ```typescript
-// User profile and settings
-<Route path="/profile" element={
-  <ProtectedRoute>
-    <UserProfileWallet />
-  </ProtectedRoute>
-} />
-<Route path="/profile/settings" element={
-  <ProtectedRoute>
-    <ProfileSettings />
-  </ProtectedRoute>
-} />
+// One frame (src/studio/profile/ProfileFrame.tsx) for a person's own pages: the menu stays
+<Route path="/profile" element={<ProtectedRoute><ProfileFrame /></ProtectedRoute>}>
+  <Route index element={<ProfilePage />} />
+  <Route path="passes" element={<MyPassesPage />} /> {/* /my-passes leads here */}
+  <Route path="history" element={<HistoryPage />} />
+  <Route path="points" element={<PointsPage />} />
+  <Route path="invite" element={<InvitePage />} />
+  <Route path="settings" element={<SecurityPage />} />
+</Route>
 
 // User content management
 <Route path="/subscribed" element={
   <ProtectedRoute>
     <SubscribedChannelPage />
-  </ProtectedRoute>
-} />
-<Route path="/my-passes" element={
-  <ProtectedRoute>
-    <MyPasses />
   </ProtectedRoute>
 } />
 
@@ -176,7 +169,8 @@ Specialized layout for creator-focused features:
 
 `src/studio/hub/HubFrame.tsx`: a menu beside the page (bars at the top and bottom on a phone), the
 channel switcher and the account. It shares `src/studio/shell/AppFrame.tsx` with the AI thumbnail
-Studio, and follows `DESIGN.md`. There is no site header inside it.
+Studio, and follows `DESIGN.md`. There is no site header inside it. The profile
+(`src/studio/profile/ProfileFrame.tsx`) is built the same way.
 
 ### 3. Monitoring Layout
 Simplified layout for system monitoring:
@@ -296,6 +290,7 @@ Each major route has its own page component:
 #### 2. Feature-Based Organization
 Related components grouped by feature:
 - `src/studio/hub/` - The Creator Hub, one folder per page (`analytics`, `videos`, `uploads`, `channels`, `business`, `passes`…)
+- `src/studio/profile/` - A person's own pages (`account`, `passes`, `points`, `invite`…)
 - `Authentication/` - Auth-related components
 
 #### 3. Shared Components

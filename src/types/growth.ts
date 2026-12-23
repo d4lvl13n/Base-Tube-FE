@@ -2,7 +2,6 @@ export type GrowthLeaderboardMode = 'xp' | 'reputation' | 'credits';
 export type GrowthRewardLayer = 'xp' | 'reputation' | 'credits';
 export type GrowthProgressStatus = 'not_started' | 'in_progress' | 'completed' | 'claimed' | 'expired';
 export type GrowthHistoryDirection = 'earn' | 'burn' | 'grant' | 'revoke' | 'adjust' | 'expire';
-export type GrowthRewardRedemptionStatus = 'requested' | 'fulfilled' | 'rejected' | 'cancelled';
 export type GrowthHistorySourceType =
   | 'growth_event'
   | 'mission'
@@ -73,31 +72,6 @@ export interface GrowthMission {
   steps: GrowthStepProgress[];
 }
 
-export interface GrowthQuestCriterion {
-  key: string;
-  eventType: string;
-  targetCount: number;
-  currentCount: number;
-  completed: boolean;
-}
-
-export interface GrowthQuest {
-  id: number;
-  questKey: string;
-  templateKey: string;
-  reward: {
-    layer: GrowthRewardLayer;
-    amount: number;
-  };
-  progress: {
-    status: GrowthProgressStatus;
-    current: number;
-    completedAt: string | null;
-    rewardClaimedAt: string | null;
-  };
-  criteria: GrowthQuestCriterion[];
-}
-
 export interface GrowthHistoryEntry {
   id: number | string;
   accountId?: number | null;
@@ -131,39 +105,10 @@ export interface GrowthLeaderboardEntry {
   score: number;
 }
 
-export interface GrowthRewardItem {
-  id: number;
-  rewardKey?: string | null;
-  title: string;
-  description: string | null;
-  rewardType?: string | null;
-  costLayer?: GrowthRewardLayer | null;
-  costAmount?: number | null;
-  inventoryCap?: number | null;
-  inventoryUsed?: number | null;
-  status?: string | null;
-  phaseScope?: string | null;
-  version?: number | null;
-  maxPerUser?: number | null;
-  metadata?: Record<string, unknown> | null;
-  [key: string]: unknown;
-}
-
-export interface GrowthResponse<T> {
-  success: true;
-  data: T;
-}
-
 export interface GrowthMissionsData {
   enabled: boolean;
   visibility: GrowthVisibility;
   items: GrowthMission[];
-}
-
-export interface GrowthQuestsData {
-  enabled: boolean;
-  visibility: GrowthVisibility;
-  items: GrowthQuest[];
 }
 
 export interface GrowthHistoryData {
@@ -178,49 +123,3 @@ export interface GrowthLeaderboardData {
   visible: boolean;
   entries: GrowthLeaderboardEntry[];
 }
-
-export interface GrowthRewardsData {
-  visibility: GrowthVisibility;
-  items: GrowthRewardItem[];
-}
-
-export interface GrowthRewardRedemption {
-  id: number;
-  rewardId: number;
-  userId: string;
-  status: GrowthRewardRedemptionStatus;
-  costLayer: GrowthRewardLayer;
-  costAmount: number;
-  burnLedgerEntryId: number | null;
-  refundLedgerEntryId: number | null;
-  statusReason: string | null;
-  fulfillmentPayload: Record<string, unknown> | null;
-  metadata: Record<string, unknown> | null;
-  fulfilledAt: string | null;
-  rejectedAt: string | null;
-  cancelledAt: string | null;
-  createdAt: string;
-  updatedAt: string;
-  reward?: GrowthRewardItem;
-}
-
-export interface GrowthRedemptionsData {
-  visibility: GrowthVisibility;
-  items: GrowthRewardRedemption[];
-  pagination: GrowthHistoryPagination;
-}
-
-export interface GrowthReferralApplication {
-  id: number;
-  referrerUserId: string;
-  referredUserId: string;
-  referralCode: string | null;
-  status: 'registered' | 'activated' | 'qualified' | 'rejected';
-  registeredAt: string;
-  activatedAt: string | null;
-  qualifiedAt: string | null;
-  metadata: Record<string, unknown> | null;
-  createdAt: string;
-  updatedAt: string;
-}
-

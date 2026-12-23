@@ -30,6 +30,36 @@ const field = {
 const button = { ...control, fontWeight: 500, textTransform: 'none', '@media (pointer: coarse)': { height: '2.75rem' } } as const;
 const quiet = { ...button, backgroundColor: 'var(--st-fill)', color: ink('fg'), ...frame('', line), '&:hover': { backgroundColor: 'var(--st-fill-active)' } };
 const link = { fontWeight: 500, color: ink('fg'), textDecoration: 'underline', textUnderlineOffset: '2px', '&:hover': { color: ink('fg') } };
+const filled = {
+  ...button,
+  '&&[data-variant]': { border: 0, boxShadow: 'none' },
+  backgroundColor: ink('fg'),
+  backgroundImage: 'none',
+  color: ink('shell'),
+  '&::before, &::after': { display: 'none' },
+  '&:hover, &:focus, &:active': { backgroundColor: ink('fg', 0.92), color: ink('shell') },
+};
+const label = { fontSize: '0.8125rem', fontWeight: 500, color: ink('fg') };
+const hidden = { display: 'none' };
+const tab = {
+  '&&': { color: ink('fg-2'), backgroundColor: 'transparent' },
+  '&&:hover': { color: ink('fg'), backgroundColor: 'var(--st-fill)' },
+  '&&.cl-active': { color: ink('fg'), backgroundColor: 'var(--st-fill-active)' },
+};
+
+const base = () => ({
+  baseTheme: dark,
+  variables: {
+    colorPrimary: readToken('fg'),
+    colorBackground: readToken('shell'),
+    colorText: readToken('fg'),
+    colorTextSecondary: readToken('fg-2'),
+    colorDanger: readToken('danger-fg'),
+    colorSuccess: readToken('success-fg'),
+    fontFamily: 'var(--st-font)',
+    borderRadius: '0.5rem',
+  },
+});
 
 /**
  * Clerk's sign-in and sign-up in the Studio's look: no card, the form stands on the page (or in
@@ -39,18 +69,8 @@ const link = { fontWeight: 500, color: ink('fg'), textDecoration: 'underline', t
  */
 export function clerkLook({ withSocialButtons = true, withSwitch = true }: { withSocialButtons?: boolean; withSwitch?: boolean } = {}): ClerkAppearance {
   return {
-    baseTheme: dark,
+    ...base(),
     layout: { shimmer: false, logoPlacement: 'none' },
-    variables: {
-      colorPrimary: readToken('fg'),
-      colorBackground: readToken('shell'),
-      colorText: readToken('fg'),
-      colorTextSecondary: readToken('fg-2'),
-      colorDanger: readToken('danger-fg'),
-      colorSuccess: readToken('success-fg'),
-      fontFamily: 'var(--st-font)',
-      borderRadius: '0.5rem',
-    },
     elements: {
       rootBox: { width: '100%' },
       cardBox: { width: '100%', maxWidth: 'none', borderRadius: 0, border: 0, boxShadow: 'none', overflow: 'visible' },
@@ -65,17 +85,9 @@ export function clerkLook({ withSocialButtons = true, withSwitch = true }: { wit
       alternativeMethodsBlockButton: quiet,
       dividerLine: { backgroundColor: 'var(--st-line)' },
       dividerText: { fontSize: '0.75rem', color: ink('fg-3') },
-      formFieldLabel: { fontSize: '0.8125rem', fontWeight: 500, color: ink('fg') },
+      formFieldLabel: label,
       formFieldInput: field,
-      formButtonPrimary: {
-        ...button,
-        '&&[data-variant]': { border: 0, boxShadow: 'none' },
-        backgroundColor: ink('fg'),
-        backgroundImage: 'none',
-        color: ink('shell'),
-        '&::before, &::after': { display: 'none' },
-        '&:hover, &:focus, &:active': { backgroundColor: ink('fg', 0.92), color: ink('shell') },
-      },
+      formButtonPrimary: filled,
       identityPreview: { borderRadius: '0.5rem', border: `1px solid ${line}`, boxShadow: 'none', backgroundColor: 'var(--st-fill)' },
       buttonArrowIcon: { display: 'none' },
       footer: { marginTop: '0.75rem', background: 'none' },
@@ -87,9 +99,56 @@ export function clerkLook({ withSocialButtons = true, withSwitch = true }: { wit
       identityPreviewEditButton: { color: ink('fg-2') },
       // The username is optional in Clerk (base.tube asks for it later, in its settings; without
       // one the account gets an automatic name). The Studio asks only for the email.
-      formFieldRow__username: { display: 'none' },
-      ...(withSwitch ? {} : { footerAction__signIn: { display: 'none' }, footerAction__signUp: { display: 'none' } }),
-      ...(withSocialButtons ? {} : { socialButtons: { display: 'none' }, dividerRow: { display: 'none' } }),
+      formFieldRow__username: hidden,
+      ...(withSwitch ? {} : { footerAction__signIn: hidden, footerAction__signUp: hidden }),
+      ...(withSocialButtons ? {} : { socialButtons: hidden, dividerRow: hidden }),
+    },
+  };
+}
+
+/**
+ * Clerk's account page in the Studio's look: its two parts are tabs on top, its sections stand on
+ * the page. What Base.Tube keeps itself (the username, the picture, the wallet) is on the profile
+ * page: it is hidden here, so each thing has one place.
+ */
+export function clerkAccountLook(): ClerkAppearance {
+  return {
+    ...base(),
+    variables: { ...base().variables, colorBackground: readToken('surface') },
+    elements: {
+      rootBox: { width: '100%' },
+      cardBox: { '&&': { display: 'block' }, width: '100%', maxWidth: 'none', height: 'auto', borderRadius: 0, border: 0, boxShadow: 'none', overflow: 'visible' },
+      // Clerk's own title and its mark in the menu go: the page has a title, and the mark is under the sections.
+      // On a phone Clerk swaps the tabs for a menu of its own: `&&` keeps the tabs at every width.
+      navbar: {
+        '&&': { display: 'block' },
+        maxWidth: 'none',
+        padding: 0,
+        margin: '0 0 1rem',
+        border: 0,
+        background: 'none',
+        '&, & > div': { minHeight: 0, height: 'auto' },
+        '& > div:first-of-type, & > div:last-of-type, & > div > div:first-of-type': hidden,
+      },
+      navbarButtons: { flexDirection: 'row', gap: '0.25rem' },
+      navbarButton: { width: 'auto', whiteSpace: 'nowrap', padding: '0.375rem 0.75rem', borderRadius: '0.5rem', fontSize: '0.875rem', fontWeight: 500, opacity: 1, ...tab },
+      navbarButtonIcon: hidden,
+      navbarMobileMenuRow: { '&&': hidden },
+      scrollBox: { border: 0, borderRadius: 0, boxShadow: 'none', background: 'none', overflow: 'visible' },
+      pageScrollBox: { '&&': { padding: 0 }, overflow: 'visible' },
+      page: { gap: 0 },
+      header: hidden,
+      profileSectionTitleText: { fontSize: '0.875rem', fontWeight: 500, color: ink('fg') },
+      profileSection__profile: hidden,
+      profileSection__username: hidden,
+      profileSection__web3Wallets: hidden,
+      actionCard: { border: 0, borderRadius: '0.75rem', boxShadow: 'none', backgroundColor: 'var(--st-fill)' },
+      badge: { border: 0, boxShadow: 'none', borderRadius: '0.375rem', backgroundColor: 'var(--st-fill-hover)', color: ink('fg-2') },
+      formFieldLabel: label,
+      formFieldInput: field,
+      formButtonPrimary: filled,
+      formButtonReset: { ...button, color: ink('fg-2') },
+      footer: { display: 'flex', margin: '1.5rem 0 0', padding: 0, background: 'none' },
     },
   };
 }

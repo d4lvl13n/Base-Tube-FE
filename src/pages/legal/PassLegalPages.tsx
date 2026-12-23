@@ -164,7 +164,7 @@ export const PassTermsOfSalePage: React.FC = () => (
         The creator sees that you bought the pass, your display name, your email address, whether your access is
         active, and whether you have opened each video, so they can provide access and support. The creator can
         email you about new releases only if you tick the optional box at checkout, and you can withdraw that at any
-        time in <L to="/my-passes">My Passes</L>. Details are in the{' '}
+        time in <L to="/profile/passes">My Passes</L>. Details are in the{' '}
         <L to="/privacy#passes-and-creators">Passes and creators section of our Privacy Policy</L>.
       </p>
     </Section>

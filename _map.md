@@ -76,7 +76,6 @@ base-tube-mockup/
 │   ├── hooks/                 # Custom React hooks
 │   │   ├── useWeb3Auth.ts     # Web3 wallet connection, signing
 │   │   ├── useRequireAuth.ts  # Auth gating, modal trigger
-│   │   ├── useCurrentUser.ts  # Current user data
 │   │   ├── usePass.ts         # Pass details, checkout, purchase
 │   │   ├── useOnchainPass.ts  # On-chain access, claiming
 │   │   ├── usePlayToken.ts    # Secure video playback URLs with storage tier routing
@@ -99,8 +98,8 @@ base-tube-mockup/
 │   │   ├── useUserPoints.ts   # User points
 │   │   ├── useWallet.ts       # Wallet state
 │   │   ├── useLinkWallet.ts   # Wallet linking
-│   │   ├── useProfileData.ts  # Profile management
-│   │   ├── useWatchHistory.ts # Watch history
+│   │   ├── useProfileData.ts  # Profile, watch history, invite link
+│   │   ├── usePendingPurchases.ts # Passes paid by card, to claim
 │   │   ├── useYouTubeAuth.ts  # YouTube OAuth
 │   │   ├── useChannelAI.ts    # AI channel features
 │   │   ├── useAIthumbnail.ts  # AI thumbnail generation
@@ -183,8 +182,6 @@ base-tube-mockup/
 │   │       ├── ChannelPage/   # /channel
 │   │       ├── DiscoveryPage/ # /discover
 │   │       ├── SearchPage/    # /search
-│   │       ├── UserProfileWallet.tsx # /profile
-│   │       ├── ProfileSettings.tsx # /profile/settings
 │   │       ├── SignInPage.tsx # /sign-in
 │   │       ├── SignUpPage.tsx # /sign-up
 │   │       ├── SignInWeb3/    # /sign-in-web3
@@ -193,7 +190,6 @@ base-tube-mockup/
 │   │       ├── ProtectedRoute.tsx # Auth wrapper component
 │   │       ├── EmbedVideo.tsx # /embed/:videoId
 │   │       ├── NFTMarketplace.tsx # /nft-marketplace
-│   │       ├── MyPasses.tsx   # /my-passes
 │   │       ├── SubscribedChannelPage/ # /subscribed
 │   │       ├── Leaderboard/   # /leaderboard
 │   │       │
@@ -212,8 +208,6 @@ base-tube-mockup/
 │   │       │
 │   │       ├── landingPage/   # /content-passes landing
 │   │       │
-│   │       ├── CreatorHub/    # StatsCard and LineChart, only for the profile page
-│   │       │
 │   │       └── NftContentPass/ # NFT Content Pass simulator
 │   │           └── NFTCPsimulator/
 │   │
@@ -222,6 +216,15 @@ base-tube-mockup/
 │   │   ├── copy/              # Every word on screen, one file per area
 │   │   ├── tokens.css         # Colors and sizes
 │   │   ├── shell/             # Frame of the AI thumbnail Studio
+│   │   ├── profile/           # A person's own pages
+│   │   │   ├── ProfileFrame.tsx # Menu, account
+│   │   │   ├── account/       # /profile
+│   │   │   ├── wallet/        # Connect a wallet (on /profile and /profile/passes)
+│   │   │   ├── passes/        # /profile/passes (also /my-passes)
+│   │   │   ├── HistoryPage.tsx # /profile/history
+│   │   │   ├── points/        # /profile/points
+│   │   │   ├── invite/        # /profile/invite
+│   │   │   └── SecurityPage.tsx # /profile/settings (Clerk: email, password, devices)
 │   │   └── hub/               # Creator Hub
 │   │       ├── HubFrame.tsx   # Menu, channel switcher, account
 │   │       ├── dashboard/     # /creator-hub
@@ -331,16 +334,16 @@ base-tube-mockup/
 │  5. Purchase status: 'pending'                                   │
 │  6. User has IMMEDIATE access                                    │
 │  7. [Later] Connect wallet                                       │
-│  8. Go to Profile → Passes tab                                   │
-│  9. Click "Claim All to Wallet"                                  │
-│  10. POST /purchases/mint-pending                                │
+│  8. Go to /profile/passes                                        │
+│  9. Click "Claim pass"                                           │
+│  10. POST /purchases/:id/claim (one call per pass)               │
 │  11. Pass minted to wallet as NFT                                │
 │                                                                  │
 │  Types: src/types/pass.ts, src/types/onchainPass.ts              │
 │  APIs: src/api/pass.ts, src/api/onchainPass.ts                   │
 │  Hooks: src/hooks/usePass.ts, src/hooks/useOnchainPass.ts        │
 │  Pages: src/pages/PassDetailsPage.tsx, CheckoutSuccessPage.tsx   │
-│  Components: src/components/common/Profile/PendingPassesClaim.tsx│
+│  Components: src/studio/profile/passes/ClaimPasses.tsx           │
 └─────────────────────────────────────────────────────────────────┘
 ```
 
@@ -386,22 +389,22 @@ base-tube-mockup/
 ├─────────────────────────────────────────────────────────────────┤
 │                                                                  │
 │  Entry Points:                                                   │
-│  1. Profile → Passes Tab (PendingPassesClaim component)          │
+│  1. /profile/passes (ClaimPasses component)                      │
 │  2. CheckoutSuccessPage (wallet connect prompt)                  │
 │                                                                  │
 │  API Endpoints:                                                  │
 │  - GET /api/v1/purchases/pending → usePendingPurchases()         │
-│  - POST /api/v1/purchases/mint-pending → useMintPending()        │
+│  - POST /api/v1/purchases/:id/claim → useClaimPurchases()        │
 │                                                                  │
 │  User Flow:                                                      │
 │  1. User completes Stripe purchase                               │
 │  2. Lands on /pay/success with wallet prompt                     │
-│  3. Goes to /profile → Passes tab                                │
-│  4. Sees pending passes banner with claim button                 │
+│  3. Goes to /profile/passes                                      │
+│  4. Sees "Ready to claim" with the names of the passes           │
 │  5. Connects wallet (if not already)                             │
-│  6. Clicks "Claim All to Wallet"                                 │
+│  6. Clicks "Claim pass"                                          │
 │  7. Backend mints NFT(s) to wallet                               │
-│  8. Success modal shows results                                  │
+│  8. A refused pass stays, with the reason                        │
 │                                                                  │
 └─────────────────────────────────────────────────────────────────┘
 ```
@@ -433,7 +436,7 @@ base-tube-mockup/
 │                                                                  │
 │  Entry Points:                                                   │
 │  - CheckoutSuccessPage.tsx (claim NFT prompt)                    │
-│  - PendingPassesClaim.tsx (profile passes tab)                   │
+│  - WalletConnector.tsx (/profile and /profile/passes)            │
 │                                                                  │
 │  Files:                                                          │
 │  - src/hooks/useWeb3Auth.ts (auto-connect guard)                 │
@@ -521,7 +524,7 @@ base-tube-mockup/
 │  └────────────────┘                                              │
 │                                                                  │
 │  Example: Pass System                                            │
-│  types/pass.ts → api/pass.ts → hooks/usePass.ts → MyPasses.tsx   │
+│  types/pass.ts → api/pass.ts → hooks/usePass.ts → MyPassesPage   │
 └─────────────────────────────────────────────────────────────────┘
 ```
 
@@ -545,8 +548,8 @@ base-tube-mockup/
 | `/ai-thumbnails/gallery` | CTRGalleryPage | No |
 | `/content-passes` | LandingPage | No |
 | `/p/:slug` | PassDetailsPage | No |
-| `/profile` | UserProfileWallet | **Yes** |
-| `/my-passes` | MyPasses | **Yes** |
+| `/profile/*` | ProfileFrame | **Yes** |
+| `/my-passes` | goes to `/profile/passes` | **Yes** |
 | `/creator-hub/*` | HubFrame | **Yes** |
 | `/pay/success` | CheckoutSuccessPage | No |
 | `/watch/:passId` | WatchPassPage | **Yes** |

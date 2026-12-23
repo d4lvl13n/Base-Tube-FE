@@ -14,7 +14,6 @@ import {
   pricingOf,
   pricingRefusalOf,
   resaleAndTiersStatement,
-  resaleOpeningText,
   revenueAt,
   revenueLevels,
   thenPriceText,
@@ -206,20 +205,5 @@ describe('what the buyer reads', () => {
     expect(publicSaleCopy({ can_purchase: false, purchase_block_reason_code: 'PASS_SOLD_OUT', pricing: { state: 'sold_out' } })?.headline).toBe(
       'This pass is sold out.',
     );
-  });
-});
-
-describe('resale opening, for holders', () => {
-  it('a date, and "or as soon as every pass is sold" only when a sell-out would open it earlier', () => {
-    expect(resaleOpeningText({ eligible: false, eligibleAt: '2026-12-14T12:00:00.000Z', blockedBy: 'WAITING_PERIOD', opensEarlierIfSoldOut: true })).toBe(
-      'Resellable from 14 Dec, or as soon as every pass is sold.',
-    );
-    expect(resaleOpeningText({ eligible: false, eligibleAt: '2027-01-13T12:00:00.000Z', blockedBy: 'CARD_HOLD', opensEarlierIfSoldOut: false })).toBe(
-      'Resellable from 13 Jan.',
-    );
-    expect(resaleOpeningText({ eligible: false, eligibleAt: null, blockedBy: 'NOT_CLAIMED', opensEarlierIfSoldOut: false })).toBe(
-      'Claim this pass to your wallet to be able to resell it.',
-    );
-    expect(resaleOpeningText(null)).toBeNull();
   });
 });

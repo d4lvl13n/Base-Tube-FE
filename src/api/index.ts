@@ -2,7 +2,6 @@ import axios, { AxiosRequestConfig } from 'axios';
 import { noteAccountBlock } from '../utils/accountBlock';
 
 const RATE_LIMIT_DEFAULT_BACKOFF_MS = 5000;
-const REDEEM_PATH_PATTERN = /\/growth\/rewards\/[^/]+\/redeem$/;
 
 type RetryableConfig = AxiosRequestConfig & {
   __rateLimitRetried?: boolean;
@@ -38,12 +37,6 @@ const isUnreplayableBody = (data: unknown): boolean => {
   if (typeof FormData !== 'undefined' && data instanceof FormData) return true;
   if (typeof Blob !== 'undefined' && data instanceof Blob) return true;
   return false;
-};
-
-const isRedeemRequest = (config: AxiosRequestConfig): boolean => {
-  const method = (config.method || 'get').toLowerCase();
-  const url = config.url || '';
-  return method === 'post' && REDEEM_PATH_PATTERN.test(url);
 };
 
 /**
@@ -158,14 +151,12 @@ api.interceptors.response.use(
         // For Clerk users, let Clerk handle it
       }
 
-      // Handle 429 Rate Limit errors: retry once after Retry-After (or 5s),
-      // except for reward-redeem POSTs which are user-driven mutations.
+      // Handle 429 Rate Limit errors: retry once after Retry-After (or 5s).
       if (error.response?.status === 429) {
         const config = error.config as RetryableConfig | undefined;
         const canRetry =
           !!config &&
           !config.__rateLimitRetried &&
-          !isRedeemRequest(config) &&
           // A spent daily budget cannot be waited out, and replaying it would spend a
           // second one if it could.
           !isInsightsRegeneration(config) &&

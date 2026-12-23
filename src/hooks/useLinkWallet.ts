@@ -3,6 +3,7 @@ import { useAccount, useConnect, useSignMessage } from 'wagmi';
 import { useQueryClient } from '@tanstack/react-query';
 import web3AuthApi from '../api/web3authapi';
 import { useAuth } from '../contexts/AuthContext';
+import { queryKeys } from '../utils/queryKeys';
 import {
   createWalletAuthPayload,
   isWalletAlreadyLinked,
@@ -76,7 +77,7 @@ export function useLinkWallet() {
         setUser(response.user);
       }
 
-      await queryClient.invalidateQueries({ queryKey: ['wallet'] });
+      await queryClient.invalidateQueries({ queryKey: queryKeys.user.wallet() });
       await queryClient.invalidateQueries({ queryKey: ['profile'] });
       setLinkedWalletHint(walletAddress);
 
@@ -98,7 +99,7 @@ export function useLinkWallet() {
           message: 'Wallet already connected',
           details: 'This wallet is already linked to your account. You can proceed.'
         });
-        await queryClient.invalidateQueries({ queryKey: ['wallet'] });
+        await queryClient.invalidateQueries({ queryKey: queryKeys.user.wallet() });
         await queryClient.invalidateQueries({ queryKey: ['profile'] });
         return { ok: true as const, alreadyLinked: true };
       }

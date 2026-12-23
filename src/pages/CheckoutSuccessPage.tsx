@@ -353,13 +353,13 @@ const CheckoutSuccessPage: React.FC = () => {
 
               <div className="flex flex-col gap-3">
                 <Link
-                  to={passId ? `/watch/${passId}` : '/my-passes'}
+                  to={passId ? `/watch/${passId}` : '/profile/passes'}
                   className="w-full py-3 rounded-xl bg-white text-black font-semibold text-center hover:bg-white/90 transition-colors"
                 >
                   {hasEntitlement ? 'Open unlocked content' : 'Go to my passes'}
                 </Link>
                 <Link
-                  to="/my-passes"
+                  to="/profile/passes"
                   className="w-full py-3 rounded-xl bg-white/10 hover:bg-white/20 border border-white/10 font-semibold text-center transition-colors"
                 >
                   View all passes

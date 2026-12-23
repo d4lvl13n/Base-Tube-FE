@@ -14,6 +14,7 @@ import { DescriptionDockProvider } from './contexts/DescriptionDockContext';
 import { startBrowserPerformance } from './performance/browserPerformance';
 import { PerformanceRouteObserver } from './performance/PerformanceRouteObserver';
 import { captureAttributionOnArrival } from './utils/attribution';
+import { clerkWords } from './studio/copy/clerk';
 
 const PUBLISHABLE_KEY = process.env.REACT_APP_CLERK_PUBLISHABLE_KEY;
 if (!PUBLISHABLE_KEY) throw new Error('Missing Clerk Publishable Key');
@@ -28,7 +29,7 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
     <AuthQueryProvider>
       <BrowserRouter>
         <PerformanceRouteObserver />
-        <ClerkProvider publishableKey={PUBLISHABLE_KEY}>
+        <ClerkProvider publishableKey={PUBLISHABLE_KEY} localization={clerkWords}>
           <NavigationProvider>
             <AuthProvider>
               <AuthCacheBoundary>

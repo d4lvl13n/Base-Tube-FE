@@ -1,37 +1,17 @@
- export interface VideoData {
-    id: number;
-    title: string;
-    thumbnail_path: string;
-    description?: string;
-    channel: {
-      id: number;
-      name: string;
-    };
-  }
-
-export interface WatchHistory {
+/** One view of one video by the signed-in person: the same video comes back at each view. */
+export interface WatchHistoryEntry {
   id: number;
-  user_id: string;
   video_id: number;
+  /** In seconds. */
   durationWatched: number;
   completed: boolean;
   createdAt: string;
-  video: VideoData;
-}
-
-  export interface LikesHistory {
+  /** Missing when the video was deleted. */
+  video?: {
     id: number;
-    user_id: string;
-    video_id: number;
-    is_like: boolean;
-    createdAt: string;
-    video: {
-      id: number;
-      title: string;
-      thumbnail_path: string;
-      channel: {
-        id: number;
-        name: string;
-      };
-    };
-  }
+    title: string | null;
+    thumbnail_url?: string | null;
+    duration: number | null;
+    channel?: { id: number; name: string } | null;
+  } | null;
+}

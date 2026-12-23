@@ -49,13 +49,18 @@ const DiscoveryPage = lazy(() => import('./components/pages/DiscoveryPage/index'
 const SearchPage = lazy(() => import('./components/pages/SearchPage'));
 const SubscribedChannelPage = lazy(() => import('./components/pages/SubscribedChannelPage/index'));
 const NFTMarketplace = lazy(() => import('./components/pages/NFTMarketplace'));
-const UserProfileWallet = lazy(() => import('./components/pages/UserProfileWallet'));
 const SignInPage = lazy(() => import('./components/pages/SignInPage'));
 const SignUpPage = lazy(() => import('./components/pages/SignUpPage'));
 const ChannelPage = lazy(() => import('./components/pages/ChannelPage'));
 const ChannelDetailPage = lazy(loadChannelPage);
 const HubCreateChannelPage = lazy(() => import('./studio/hub/channels/CreateChannelPage'));
-const ProfileSettings = lazy(() => import('./components/pages/ProfileSettings'));
+const ProfileFrame = lazy(() => import('./studio/profile/ProfileFrame'));
+const ProfilePage = lazy(() => import('./studio/profile/account/ProfilePage'));
+const ProfilePassesPage = lazy(() => import('./studio/profile/passes/MyPassesPage'));
+const ProfileHistoryPage = lazy(() => import('./studio/profile/HistoryPage'));
+const ProfilePointsPage = lazy(() => import('./studio/profile/points/PointsPage'));
+const ProfileInvitePage = lazy(() => import('./studio/profile/invite/InvitePage'));
+const ProfileSecurityPage = lazy(() => import('./studio/profile/SecurityPage'));
 const HubDashboardPage = lazy(() => import('./studio/hub/dashboard/DashboardPage'));
 const HubUploadsPage = lazy(() => import('./studio/hub/uploads/UploadsPage'));
 const HubAnalyticsPage = lazy(() => import('./studio/hub/analytics/AnalyticsPage'));
@@ -76,7 +81,6 @@ const PassDetailsPage = lazy(() => import('./pages/PassDetailsPage'));
 const CheckoutSuccessPage = lazy(() => import('./pages/CheckoutSuccessPage'));
 const CreditsSuccessPage = lazy(() => import('./components/pages/CTREngine/CreditsSuccessPage'));
 const WatchPassPage = lazy(() => import('./pages/WatchPassPage'));
-const MyPasses = lazy(() => import('./components/pages/MyPasses'));
 const YouTubeReturnPage = lazy(() => import('./studio/hub/passes/create/YouTubeReturnPage'));
 const LandingPage = lazy(() => import('./components/pages/landingPage'));
 const StudioFrame = lazy(() => import('./studio/shell/StudioShell'));
@@ -269,14 +273,6 @@ function App() {
 
                   {/* Protected routes */}
                   <Route
-                    path="/profile"
-                    element={
-                      <ProtectedRoute>
-                        <WalletFeature><UserProfileWallet /></WalletFeature>
-                      </ProtectedRoute>
-                    }
-                  />
-                  <Route
                     path="/subscribed"
                     element={
                       <ProtectedRoute>
@@ -322,15 +318,6 @@ function App() {
                       </ProtectedRoute>
                     }
                   />
-                  {/* Profile settings route */}
-                  <Route
-                    path="/profile/settings"
-                    element={
-                      <ProtectedRoute>
-                        <ProfileSettings />
-                      </ProtectedRoute>
-                    }
-                  />
 
                   {/* Public embed route - must be outside auth wrapper */}
                   <Route 
@@ -362,15 +349,18 @@ function App() {
                   <Route path="/credits/cancel" element={<Navigate to="/ai-thumbnails/generate" replace />} />
                   <Route path="/watch/:passId" element={<WatchPassPage />} />
 
-                  {/* MyPasses route */}
-                  <Route
-                    path="/my-passes"
-                    element={
-                      <ProtectedRoute>
-                        <MyPasses />
-                      </ProtectedRoute>
-                    }
-                  />
+                  {/* The person's own pages: one frame, everything behind the sign-in. */}
+                  <Route path="/profile" element={studioPage(<ProfileFrame />)}>
+                    <Route element={<ProtectedRoute fallback={<PageLoading />}><Outlet /></ProtectedRoute>}>
+                      <Route index element={<ProfilePage />} />
+                      <Route path="passes" element={<ProfilePassesPage />} />
+                      <Route path="history" element={<ProfileHistoryPage />} />
+                      <Route path="points" element={<ProfilePointsPage />} />
+                      <Route path="invite" element={<ProfileInvitePage />} />
+                      <Route path="settings" element={<ProfileSecurityPage />} />
+                    </Route>
+                  </Route>
+                  <Route path="/my-passes" element={<AuthRouteAliasRedirect to="/profile/passes" />} />
 
                   {/* Dashboard route */}
                   <Route

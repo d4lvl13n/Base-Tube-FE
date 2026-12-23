@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useClerk, useUser } from '@clerk/clerk-react';
 import { ChevronsUpDown, Clapperboard, CreditCard, House, ImagePlus, LifeBuoy, LogIn, LogOut, Mail, Ticket, UserRound, Wallet } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
+import { useMyProfile } from '../../hooks/useProfileData';
 import { AuthMethod } from '../../types/auth';
 import AIThumbnailsSignInOptions from '../../components/pages/CTREngine/components/AIThumbnailsSignInOptions';
 import { shell } from '../copy/shell';
@@ -14,7 +15,7 @@ export interface AccountMenuProps {
   shape: 'row' | 'icon';
   side?: 'top' | 'right' | 'bottom';
   /** The part of Base.Tube it stands in: it links to the others. */
-  area?: 'studio' | 'hub';
+  area?: 'studio' | 'hub' | 'profile';
   /** Missing where there is no help sheet. */
   onHelp?: () => void;
 }
@@ -31,7 +32,7 @@ export function AccountMenu(props: AccountMenuProps) {
       ? <IconButton label={shell.signIn} side="right"><LogIn aria-hidden="true" /></IconButton>
       : <Button variant="secondary" size="sm">{shell.signIn}</Button>;
   const align = shape === 'row' ? 'start' : 'end';
-  if (area === 'hub') return (
+  if (area !== 'studio') return (
     <Menu label={shell.signIn} side={side} align={align} trigger={trigger}>
       <MenuLink to="/sign-in" icon={<Mail aria-hidden="true" />}>{shell.signInWith.email}</MenuLink>
       <MenuLink to="/sign-in-web3" icon={<Wallet aria-hidden="true" />}>{shell.signInWith.wallet}</MenuLink>
@@ -48,14 +49,16 @@ function MemberMenu({ shape, side = 'top', area = 'studio', onHelp }: AccountMen
   const { user } = useUser();
   const { user: walletUser, isAuthenticated, disconnect } = useAuth();
   const { signOut } = useClerk();
+  const { data: profile, isPending } = useMyProfile();
   const navigate = useNavigate();
   const wallet = isAuthenticated && walletUser;
   const name = (wallet ? walletUser.username : user?.fullName || user?.username || user?.primaryEmailAddress?.emailAddress) || shell.account;
-  const image = wallet ? walletUser.profile_image_url : user?.imageUrl;
+  // The picture people see on Base.Tube comes before the one of the sign-in.
+  const image = profile?.profile_image_url ?? (isPending ? undefined : wallet ? walletUser.profile_image_url : user?.imageUrl);
   const leave = async () => {
     if (localStorage.getItem('auth_method') === AuthMethod.WEB3) await disconnect();
     else await signOut();
-    navigate(area === 'hub' ? '/' : '/ai-thumbnails/generate');
+    navigate(area === 'studio' ? '/ai-thumbnails/generate' : '/');
   };
   return (
     <Menu
@@ -75,16 +78,25 @@ function MemberMenu({ shape, side = 'top', area = 'studio', onHelp }: AccountMen
         </button>
       )}
     >
-      <MenuLink to="/profile" icon={<UserRound aria-hidden="true" />}>{shell.menu.profile}</MenuLink>
-      {area === 'studio' && <MenuLink to="/ai-thumbnails/pricing" icon={<CreditCard aria-hidden="true" />}>{shell.menu.pricing}</MenuLink>}
-      <MenuSeparator />
-      {area === 'hub' ? (
+      {area === 'profile' ? (
         <>
-          <MenuLink to="/" icon={<House aria-hidden="true" />}>{shell.menu.home}</MenuLink>
+          <MenuLink to="/creator-hub" icon={<Clapperboard aria-hidden="true" />}>{shell.menu.creatorHub}</MenuLink>
           <MenuLink to="/ai-thumbnails/generate" icon={<ImagePlus aria-hidden="true" />}>{shell.menu.studio}</MenuLink>
         </>
-      ) : <MenuLink to="/creator-hub" icon={<Clapperboard aria-hidden="true" />}>{shell.menu.creatorHub}</MenuLink>}
-      <MenuLink to="/my-passes" icon={<Ticket aria-hidden="true" />}>{shell.menu.passes}</MenuLink>
+      ) : (
+        <>
+          <MenuLink to="/profile" icon={<UserRound aria-hidden="true" />}>{shell.menu.profile}</MenuLink>
+          {area === 'studio' && <MenuLink to="/ai-thumbnails/pricing" icon={<CreditCard aria-hidden="true" />}>{shell.menu.pricing}</MenuLink>}
+          <MenuSeparator />
+          {area === 'hub' ? (
+            <>
+              <MenuLink to="/" icon={<House aria-hidden="true" />}>{shell.menu.home}</MenuLink>
+              <MenuLink to="/ai-thumbnails/generate" icon={<ImagePlus aria-hidden="true" />}>{shell.menu.studio}</MenuLink>
+            </>
+          ) : <MenuLink to="/creator-hub" icon={<Clapperboard aria-hidden="true" />}>{shell.menu.creatorHub}</MenuLink>}
+          <MenuLink to="/profile/passes" icon={<Ticket aria-hidden="true" />}>{shell.menu.passes}</MenuLink>
+        </>
+      )}
       <MenuSeparator />
       {onHelp && <MenuItem icon={<LifeBuoy aria-hidden="true" />} keys="?" onSelect={onHelp}>{shell.menu.help}</MenuItem>}
       <MenuItem icon={<LogOut aria-hidden="true" />} onSelect={() => { void leave().catch(() => undefined); }}>{shell.signOut}</MenuItem>

@@ -242,7 +242,7 @@ const Header: React.FC<HeaderProps> = ({
 
               {isSignedIn || isAuthenticated ? (
                 <Link
-                  to="/my-passes"
+                  to="/profile/passes"
                   className="relative text-white/80 hover:text-white hidden md:block"
                 >
                   <motion.div

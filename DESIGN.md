@@ -1,10 +1,10 @@
 # Base.Tube design system
 
-How every screen of the Studio (`/ai-thumbnails/*`) and of the Creator Hub (`/creator-hub/*`)
-looks, reads and behaves. The rest of base.tube (home, profile, watch pages, landing page) is
-not covered yet.
+How every screen of the Studio (`/ai-thumbnails/*`), of the Creator Hub (`/creator-hub/*`) and of
+a person's profile (`/profile/*`) looks, reads and behaves. The rest of base.tube (home, watch
+pages, landing page) is not covered yet.
 
-The Creator Hub lives in `src/studio/hub`. When another page of base.tube moves to this design,
+The Creator Hub lives in `src/studio/hub`, the profile in `src/studio/profile`. When another page of base.tube moves to this design,
 move it whole and delete the old one: never restyle half a page.
 
 A creator opens the Studio between two edits, on a laptop or a phone, to get a thumbnail
@@ -13,6 +13,8 @@ with color. One screen, one job, one filled button.
 
 The Creator Hub is where the same creator runs a channel: what happened, what to do next. The
 same room, with figures and lists in place of images.
+
+The profile is for everyone: who I am, what I bought, what I watched, what I earned.
 
 `npm run lint:studio` checks what a script can check. CI runs it as a test.
 
@@ -48,7 +50,7 @@ same room, with figures and lists in place of images.
 | credits | quota, balance, usage |
 | audience opinions (AI viewers) | personas, persona votes |
 
-In the Creator Hub:
+In the Creator Hub and the profile:
 
 | Say | Never |
 | --- | --- |

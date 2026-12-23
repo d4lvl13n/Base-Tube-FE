@@ -4,13 +4,10 @@ import { handleApiError, retryWithBackoff } from '../utils/errorHandler';
 import type {
   OnchainPurchaseStatusResponse,
   OnchainAccessResponse,
-  OnchainAccessListResponse,
   OnchainClaimRequest,
   OnchainClaimResponse,
   CryptoConfirmResponse,
   PendingPurchasesResponse,
-  MintPendingRequest,
-  MintPendingResponse,
 } from '../types/onchainPass';
 import type { CryptoQuote } from '../types/onchainPass';
 import { normalizePendingPurchase, normalizePurchaseStatusResponse } from '../utils/purchaseStatus';
@@ -52,18 +49,6 @@ export const onchainPassApi = {
     }
   },
 
-  async getAccessList(): Promise<OnchainAccessListResponse> {
-    const exec = async () => {
-      const res = await api.get<OnchainAccessListResponse>(`/api/v1/access/list`);
-      return res.data;
-    };
-    try {
-      return await retryWithBackoff(exec, 1, 800);
-    } catch (error) {
-      throw handleApiError(error, { action: 'Get access list', component: 'onchainPassApi' });
-    }
-  },
-
   async claim(request: OnchainClaimRequest): Promise<OnchainClaimResponse> {
     const exec = async () => {
       const idempotencyKey = `${request.purchaseId}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
@@ -79,7 +64,8 @@ export const onchainPassApi = {
     try {
       return await retryWithBackoff(exec, 0, 0);
     } catch (error) {
-      throw handleApiError(error, { action: 'Claim', component: 'onchainPassApi', additionalData: { purchaseId: request.purchaseId } });
+      // The refusal travels with it: only its text says why a pass cannot be claimed.
+      throw Object.assign(handleApiError(error, { action: 'Claim', component: 'onchainPassApi', additionalData: { purchaseId: request.purchaseId } }), { cause: error });
     }
   },
   
@@ -158,26 +144,6 @@ export const onchainPassApi = {
       return await retryWithBackoff(exec, 2, 800);
     } catch (error) {
       throw handleApiError(error, { action: 'Get pending purchases', component: 'onchainPassApi' });
-    }
-  },
-
-  /**
-   * Mint all pending purchases to the connected wallet
-   * @param walletAddress - The wallet address to mint passes to
-   */
-  async mintPendingPurchases(payload: MintPendingRequest): Promise<MintPendingResponse> {
-    const exec = async () => {
-      const idempotencyKey = `mint-pending-${payload.walletAddress}-${Date.now()}`;
-      const res = await api.post<MintPendingResponse>('/api/v1/purchases/mint-pending', payload, {
-        headers: { 'Idempotency-Key': idempotencyKey }
-      });
-      return res.data;
-    };
-    try {
-      // No retries for minting to avoid duplicate transactions
-      return await retryWithBackoff(exec, 0, 0);
-    } catch (error) {
-      throw handleApiError(error, { action: 'Mint pending purchases', component: 'onchainPassApi', additionalData: { walletAddress: payload.walletAddress } });
     }
   },
 };

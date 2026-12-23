@@ -142,7 +142,6 @@ function MarketCheckout({ passId, soldOut }: MarketProps) {
           client.invalidateQueries({ queryKey: ['purchased-passes'] }),
           client.invalidateQueries({ queryKey: ['pass'] }),
           client.invalidateQueries({ queryKey: queryKeys.onchainPass.access(passId) }),
-          client.invalidateQueries({ queryKey: queryKeys.onchainPass.accessList() }),
         ]);
       }
     }

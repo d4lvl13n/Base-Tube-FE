@@ -66,7 +66,6 @@ jest.mock('../../api/onchainPass', () => ({
     confirmCryptoPurchase: (...args: unknown[]) => mockConfirmCryptoPurchase(...args),
     getPurchaseStatus: jest.fn(),
     getAccess: jest.fn(),
-    getAccessList: jest.fn(),
   },
 }));
 

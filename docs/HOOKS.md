@@ -126,28 +126,16 @@ export const useChannelData = (identifier?: number | string | null) => {
 
 ## 🔐 Authentication Hooks
 
-### 1. Current User (`useCurrentUser.ts`)
+### 1. My profile (`useProfileData.ts`)
 
-#### `useCurrentUser`
-Get current authenticated user with profile data.
+#### `useMyProfile`
+Who the signed-in person is on Base.Tube: username, name, email, picture.
 
 ```typescript
-export const useCurrentUser = () => {
-  const { user, isSignedIn, isLoaded } = useUser(); // Clerk
-  const { session } = useSession();
-  const [profile, setProfile] = useState<UserProfile | null>(null);
-
-  useEffect(() => {
-    if (isSignedIn) {
-      getMyProfile()
-        .then(setProfile)
-        .catch(console.error);
-    }
-  }, [isSignedIn]);
-
-  return { user, isSignedIn, isLoaded, profile, session };
-};
+const { data: profile, isPending, refetch } = useMyProfile();
 ```
+
+The session itself is Clerk's `useUser()` for an email account, `useAuth()` for a wallet.
 
 ### 2. Web3 Authentication (`useWeb3Auth.ts`)
 

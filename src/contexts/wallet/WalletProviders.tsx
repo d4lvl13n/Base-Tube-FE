@@ -5,9 +5,12 @@ import { OnchainKitProvider } from '@coinbase/onchainkit';
 import { baseSepolia } from 'wagmi/chains';
 import { config } from '../../config/wagmi';
 import { useAuth } from '../AuthContext';
+import { walletLook } from '../../studio/auth/walletLook';
 // Not the library's own file: that one overrides the layout of the whole app (scripts/wallet-css.mjs).
 import './onchainkit.css';
 import '@rainbow-me/rainbowkit/styles.css';
+
+const look = walletLook();
 
 /** Only wallet routes/controls mount these providers. The app itself is never replaced. */
 export default function WalletProviders({ children }: { children: React.ReactNode }) {
@@ -20,6 +23,6 @@ export default function WalletProviders({ children }: { children: React.ReactNod
     <OnchainKitProvider apiKey={apiKey} chain={baseSepolia} config={{
       appearance: { name: 'Base.Tube', logo: '/assets/basetubelogo.png', mode: 'dark', theme: 'hacker' },
       wallet: { display: 'modal', termsUrl: 'https://base.tube/terms', privacyUrl: 'https://base.tube/privacy' },
-    }}><RainbowKitProvider modalSize="wide">{children}</RainbowKitProvider></OnchainKitProvider>
+    }}><RainbowKitProvider modalSize="compact" theme={look}>{children}</RainbowKitProvider></OnchainKitProvider>
   </WagmiContext.Provider>;
 }

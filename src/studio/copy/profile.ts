@@ -1,0 +1,218 @@
+import { common } from './common';
+
+/** A person's own pages on Base.Tube: who they are, their passes, what they watched, their points, their invites. */
+const number = (value: number) => value.toLocaleString('en-US');
+const passes = (count: number) => (count === 1 ? 'pass' : `${count} passes`);
+
+export const profile = {
+  /** After the page's name in the browser tab. */
+  product: 'Base.Tube',
+  home: 'Base.Tube, go to the home page',
+  navigation: 'Your account',
+  menu: 'Menu',
+  site: 'Base.Tube',
+  nav: {
+    profile: 'Profile',
+    passes: 'My passes',
+    history: 'Watch history',
+    points: 'Points',
+    invite: 'Invites',
+    security: 'Email and security',
+    home: 'Home',
+    discover: 'Discover',
+    subscriptions: 'Subscriptions',
+  },
+  /** Under the thumb there is room for one word. */
+  tabs: { profile: 'Profile', passes: 'Passes', history: 'History' },
+
+  account: {
+    title: 'Profile',
+    failed: 'Couldn’t load your profile.',
+    form: 'Profile',
+    picture: 'Picture',
+    pictureInfo: 'JPEG, PNG or WebP, up to 5 MB.',
+    pictureChange: 'Change picture',
+    pictureAdd: 'Add a picture',
+    pictureUndo: 'Remove the new picture',
+    pictureType: 'Use a JPEG, PNG or WebP image.',
+    pictureSize: 'This image is over 5 MB. Use a smaller one.',
+    name: 'Name',
+    nameInfo: 'The leaderboard shows it. Without a name, it shows your username.',
+    username: 'Username',
+    usernameInfo: 'People see it next to your comments.',
+    usernameLength: 'Use 3 to 30 characters.',
+    usernameCharacters: 'Use only letters, numbers, dots, dashes and underscores.',
+    usernameTaken: 'This username is taken. Choose another one.',
+    email: 'Email',
+    emailNeeded: 'Enter your email address.',
+    emailWrong: 'Enter a full email address, like name@example.com.',
+    emailTaken: 'Another account uses this email address.',
+    eitherTaken: 'Another account uses this username or this email address. Change one, then save again.',
+    save: 'Save profile',
+    saved: 'Profile saved',
+    discard: 'Discard changes',
+    saveFailed: `Your profile wasn’t saved. ${common.tryAgainLater}`,
+  },
+
+  ideas: {
+    suggest: 'Suggest usernames',
+    label: 'Suggested usernames',
+    failed: 'Couldn’t suggest usernames.',
+    none: 'No username to suggest right now.',
+  },
+
+  wallet: {
+    title: 'Wallet',
+    info: 'Passes you claim go to this wallet.',
+    address: 'Wallet address',
+    failed: 'Couldn’t load your wallet.',
+    connect: 'Connect wallet',
+    connected: 'Wallet connected',
+    sign: 'Sign the message in your wallet to finish.',
+    notReady: `The wallet window didn’t open. ${common.tryAgainLater}`,
+    refused: 'The message wasn’t signed, so the wallet isn’t connected.',
+    otherAccount: 'This wallet belongs to another Base.Tube account. Connect a different one.',
+    notConnected: 'The wallet wasn’t connected. Try again in a moment.',
+  },
+
+  passes: {
+    title: 'My passes',
+    failed: 'Couldn’t load your passes.',
+    none: 'No passes yet',
+    find: 'Find a pass',
+    search: 'Search passes',
+    noMatch: 'No pass matches',
+    showAll: 'Show all passes',
+    untitled: 'Untitled pass',
+    resell: 'Resell',
+    resellThis: (title: string) => `Resell “${title}”`,
+    resellFrom: (day: string) => `You can resell it from ${day}`,
+    resellFromOrSoldOut: (day: string) => `You can resell it from ${day}, or once every pass is sold`,
+  },
+
+  claim: {
+    title: 'Ready to claim',
+    info: 'You can already watch these passes. Claiming moves them to your wallet, so you can resell them later.',
+    failed: 'Couldn’t check if you have passes to claim.',
+    /** Before the wallet's address. */
+    to: 'To your wallet',
+    action: (count: number) => (count === 1 ? 'Claim pass' : `Claim ${count} passes`),
+    connect: 'Connect wallet to claim',
+    another: 'Use another wallet',
+    done: (count: number) => `${count === 1 ? 'Pass' : passes(count)} claimed`,
+    problem: (title: string, reason: string) => `“${title}” wasn’t claimed. ${reason}`,
+    reasons: {
+      running: 'It is still being prepared. Try again in a few minutes.',
+      sameWallet: 'You started this claim with another wallet. Use that one.',
+      alreadyThere: 'This wallet already holds this pass. Choose another one in your wallet app, then use it here.',
+      notLinked: 'This wallet isn’t connected to your account. Connect it, then try again.',
+      other: 'Try again in a moment.',
+    },
+  },
+
+  contact: {
+    title: 'Creators who can email you',
+    info: 'You allowed them when you bought a pass.',
+    policy: 'What creators see',
+    failed: 'Couldn’t load the creators who can email you.',
+    unnamed: 'A creator',
+    withdraw: 'Stop emails',
+    withdrawFrom: (name: string) => `Stop emails from ${name}`,
+    withdrawn: (name: string) => `${name} can’t email you anymore`,
+    notWithdrawn: (name: string) => `${name} can still email you. ${common.tryAgainLater}`,
+  },
+
+  history: {
+    title: 'Watch history',
+    failed: 'Couldn’t load your watch history.',
+    none: 'No videos watched yet',
+    discover: 'Discover videos',
+    search: 'Search your history',
+    noMatch: 'No video matches',
+    showAll: 'Show the whole history',
+    untitled: 'Untitled video',
+  },
+
+  points: {
+    title: 'Points',
+    balance: 'Your points',
+    failed: 'Couldn’t load your points.',
+    leaderboard: 'View leaderboard',
+    missions: 'Missions',
+    missionsFailed: 'Couldn’t load your missions.',
+    reward: (amount: number) => `${number(amount)} points`,
+    progress: (title: string) => `Progress of “${title}”`,
+    stepDone: (step: string) => `${step}, done`,
+    /** Our names for the server's missions and their steps. */
+    missionNames: {
+      creator_launchpad_v1: 'Start as a creator',
+      supporter_launchpad_v1: 'Support a creator',
+    } as Record<string, string>,
+    steps: {
+      complete_profile: 'Finish signing up',
+      connect_wallet: 'Connect a wallet',
+      upload_video: 'Upload a video',
+      create_pass: 'Create a pass',
+      publish_pass: 'Publish a pass',
+      buy_pass: 'Buy a pass',
+    } as Record<string, string>,
+    history: 'Points history',
+    historyFailed: 'Couldn’t load your points history.',
+    /** What gave or took the points, by the server's name for it. */
+    reasons: {
+      wallet_connected: 'Wallet connected',
+      profile_completed: 'Sign-up finished',
+      video_uploaded: 'Video uploaded',
+      pass_created: 'Pass created',
+      pass_published: 'Pass published',
+      pass_purchased: 'Pass bought',
+      purchase_claimed: 'Pass claimed',
+      referral_registered: 'Friend signed up',
+      referral_activated: 'Friend joined with your link',
+      reward_redeemed: 'Reward redeemed',
+    } as Record<string, string>,
+    mission: (title: string) => `Mission: ${title}`,
+    missionDone: 'Mission completed',
+    adjustment: 'Change by Base.Tube',
+    signed: (amount: number) => `${amount < 0 ? '−' : '+'}${number(Math.abs(amount))}`,
+    value: number,
+  },
+
+  invite: {
+    title: 'Invites',
+    failed: 'Couldn’t load your invite link.',
+    link: 'Invite link',
+    linkInfo: 'You earn credits when someone signs up with it and creates their first thumbnail. Reward limits apply.',
+    results: 'Your invites',
+    waiting: 'Waiting',
+    rewarded: 'Rewarded',
+    renew: 'Replace link',
+    renewTitle: 'Replace your invite link?',
+    renewBody: 'The current link stops working. People who already signed up with it still count.',
+    renewed: 'New invite link ready',
+    renewFailed: `Your link wasn’t replaced. ${common.tryAgainLater}`,
+    code: 'Code from a friend',
+    codeInfo: 'The end of their invite link, after “ref=”. An account can use one code.',
+    codeNeeded: 'Enter a code.',
+    apply: 'Use code',
+    applied: 'Code accepted',
+    applyFailed: `The code wasn’t accepted. ${common.tryAgainLater}`,
+    refused: {
+      unknown: 'This code doesn’t exist. Check it with your friend.',
+      own: 'This is your own code. Use one from someone else.',
+      used: 'Your account already used a code.',
+    },
+  },
+
+  security: {
+    title: 'Email and security',
+  },
+
+  /** Why the server refused something, by the code of its answer. */
+  codes: {
+    INVALID_FILE_TYPE: 'Use a JPEG, PNG or WebP image.',
+    PROFILE_IMAGE_UPLOAD_FAILED: 'The picture couldn’t be uploaded. Your profile wasn’t saved. Try again in a moment.',
+    USER_NOT_FOUND: 'Your account couldn’t be found. Sign out, then sign in again.',
+    UNAUTHORIZED: 'Your session has ended. Sign in again, then try again.',
+  } as Record<string, string>,
+} as const;

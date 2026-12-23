@@ -351,18 +351,3 @@ export interface ResaleEligibilityDto {
   blockedBy: 'NOT_CLAIMED' | 'WAITING_PERIOD' | 'CARD_HOLD' | null;
   opensEarlierIfSoldOut: boolean;
 }
-
-const shortDate = (iso: string): string =>
-  new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
-
-/** "Resellable from 14 Dec, or as soon as every pass is sold." — or null when nothing useful can be said. */
-export function resaleOpeningText(resale: ResaleEligibilityDto | null | undefined): string | null {
-  if (!resale) return null;
-  if (resale.eligible) return 'You can resell this pass.';
-  if (resale.blockedBy === 'NOT_CLAIMED') return 'Claim this pass to your wallet to be able to resell it.';
-  if (!resale.eligibleAt) return null;
-  const date = shortDate(resale.eligibleAt);
-  return resale.opensEarlierIfSoldOut
-    ? `Resellable from ${date}, or as soon as every pass is sold.`
-    : `Resellable from ${date}.`;
-}
