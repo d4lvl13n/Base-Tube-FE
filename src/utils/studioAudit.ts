@@ -10,6 +10,7 @@ export interface StudioAuditSource {
 }
 
 const MAX_PREVIEW = 650_000;
+const IMAGE_WAIT = 15_000;
 const raster = /^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/]+=*$/i;
 
 function safeImage(value: unknown): string | undefined {
@@ -40,7 +41,8 @@ async function imageCanvas(src: string) {
   img.referrerPolicy = 'no-referrer';
   img.crossOrigin = 'anonymous';
   img.src = src;
-  await img.decode();
+  // An address that never answers must not hold the creator.
+  await Promise.race([img.decode(), new Promise((_, reject) => { window.setTimeout(() => reject(new Error('Image unavailable')), IMAGE_WAIT); })]);
   const scale = Math.min(1, 1280 / img.naturalWidth, 1280 / img.naturalHeight);
   const canvas = document.createElement('canvas');
   canvas.width = Math.max(1, Math.round(img.naturalWidth * scale));
@@ -59,9 +61,12 @@ export async function auditPreview(src: string): Promise<string | undefined> {
   } catch { return safeImage(src); }
 }
 
-export async function auditReference(src: string): Promise<File> {
+/** A copy of the audited image to upload, and its shape. */
+export async function auditImage(src: string): Promise<{ file: File; portrait: boolean }> {
   const canvas = await imageCanvas(src);
   const blob = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.92));
   if (!blob) throw new Error('Image unavailable');
-  return new File([blob], 'reviewed-thumbnail.jpg', { type: blob.type });
+  return { file: new File([blob], 'reviewed-thumbnail.jpg', { type: blob.type }), portrait: canvas.height > canvas.width };
 }
+
+export const auditReference = async (src: string): Promise<File> => (await auditImage(src)).file;

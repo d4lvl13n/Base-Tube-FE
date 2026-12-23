@@ -73,6 +73,32 @@ it("autosaves after 800 ms and clean flushes do not remain locked", async () => 
     }),
   );
 });
+it("names a project after its title while it is typed, and never over a name the creator gave", async () => {
+  const unnamed = studioProject({ name: "Untitled video" });
+  unnamed.currentRevision.briefInput.videoTitle = "";
+  api.project.mockResolvedValue(unnamed);
+  // Like the server: a name sent is kept, none sent leaves the one before.
+  let name = unnamed.name;
+  api.patchProject.mockImplementation(async (_id, lock, patch) => {
+    name = patch.name ?? name;
+    return updated(studioProject({ lockVersion: lock, name }), patch.briefInput!);
+  });
+  const { result } = renderHook(() => useStudioProject(projectId), { wrapper });
+  await waitFor(() => expect(result.current.draft).not.toBeNull());
+  const type = async (videoTitle: string) => {
+    act(() => result.current.setDraft({ ...result.current.draft!, videoTitle }));
+    await act(async () => { await result.current.save(); });
+  };
+  await type("How e");
+  expect(name).toBe("How e");
+  await type("How street fighters train");
+  expect(name).toBe("How street fighters train");
+  await type("");
+  expect(name).toBe("How street fighters train");
+  await act(async () => { await result.current.save({ name: "Episode 12" }); });
+  await type("Another title");
+  expect(name).toBe("Episode 12");
+});
 it("serializes edits made during a save using the returned lock version", async () => {
   const first = deferred<StudioProject>();
   api.patchProject.mockImplementationOnce(() => first.promise);
@@ -208,4 +234,20 @@ it("redetects reviewed source text and preserves an explicit language through la
   });
   expect(result.current.draft?.overrides.language).toBe("de");
   expect(result.current.draft?.detectedLanguage).toBeUndefined();
+});
+
+it("sends what was just typed when the project is left, once, and nothing when nothing changed", async () => {
+  const quiet = renderHook(() => useStudioProject(projectId), { wrapper });
+  await waitFor(() => expect(quiet.result.current.draft).not.toBeNull());
+  quiet.unmount();
+  expect(api.patchProject).not.toHaveBeenCalled();
+
+  const { result, unmount } = renderHook(() => useStudioProject(projectId), { wrapper });
+  await waitFor(() => expect(result.current.draft).not.toBeNull());
+  act(() => result.current.setDraft({ ...result.current.draft!, videoTitle: "Typed and left" }));
+  unmount();
+  await waitFor(() => expect(api.patchProject).toHaveBeenCalledTimes(1));
+  expect(api.patchProject.mock.calls[0][2].briefInput).toMatchObject({ videoTitle: "Typed and left" });
+  await new Promise((done) => setTimeout(done, 900));
+  expect(api.patchProject).toHaveBeenCalledTimes(1);
 });

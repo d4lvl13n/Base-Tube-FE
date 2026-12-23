@@ -13,7 +13,7 @@ import { subscriptionsApi } from '../../../../api/subscriptions';
 import { getWelcomeOffer } from '../../../../api/toolFunnel';
 import { useAuth } from '../../../../contexts/AuthContext';
 import { readStudioAuthOrigin, startStudioAuth, STUDIO_AUTH_ORIGIN_KEY, STUDIO_AUTH_ORIGIN_TTL_MS } from '../../../../utils/studioAuth';
-import { PLAN_INTENT_TTL, readPlanIntent, rememberPlanIntent, studioCreateUrlForTitle, loadStudioDraft, creditsReturnDestination } from '../../../../utils/studioDraft';
+import { PLAN_INTENT_TTL, readPlanIntent, rememberPlanIntent, studioCreateUrlForIdea, loadStudioDraft, creditsReturnDestination } from '../../../../utils/studioDraft';
 import { loadEmailGate, resetStudioFunnelForTests } from '../../../../utils/studioFunnel';
 import { resetStudioOnboardingForTests } from '../../../../utils/studioOnboarding';
 import { startPlanSignUp } from '../components/billing/billingActions';
@@ -121,11 +121,10 @@ describe('the AI Thumbnails sign-in and sign-up pages', () => {
     expect(screen.getByRole('region', { name: 'Clerk sign-up' })).toHaveAttribute('data-done', CONTINUE);
   });
 
-  it('the sign-up page says what AI Thumbnails does, promises the credits only on a verified email, and asks nothing beyond the form', async () => {
+  it('the sign-up page says what it is for, promises the credits only on a verified email, and asks nothing beyond the form', async () => {
     startStudioAuth('sign-up', '/ai-thumbnails/gallery');
     render(app('/ai-thumbnails/sign-up'));
-    expect(screen.getByRole('heading', { name: 'Make thumbnails that look like your channel.' })).toBeInTheDocument();
-    expect(screen.getAllByRole('listitem').map(item => item.textContent)).toEqual([expect.stringMatching(/^Three thumbnail ideas/), expect.stringMatching(/^A review/), expect.stringMatching(/^Your channel/)]);
+    expect(screen.getByRole('heading', { level: 1, name: 'Create your account' })).toBeInTheDocument();
     // The gift comes from the welcome offer: nothing is promised until the server says so.
     expect(screen.queryByText(/free credits/i)).not.toBeInTheDocument();
     expect(await screen.findByText('50 free credits once your email is verified.')).toBeInTheDocument();
@@ -133,14 +132,19 @@ describe('the AI Thumbnails sign-in and sign-up pages', () => {
     expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
     expect(readStudioAuthOrigin()).toMatchObject({ destination: '/ai-thumbnails/gallery', intent: 'sign-up' });
     expect(readStudioAuthOrigin()?.consent).not.toBe(true);
-    // The wall of thumbnails shows on the left, as on the landing page.
-    expect(screen.getByTestId('auth-thumbnail-wall')).toBeInTheDocument();
+    // The other ways: the sign-in page, and the wallet (which connects there).
+    expect(screen.getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/ai-thumbnails/sign-in');
+    fireEvent.click(screen.getByRole('link', { name: 'Continue with a wallet' }));
+    expect(where()).toHaveTextContent(/^\/ai-thumbnails\/sign-in$/);
+    expect(screen.getByRole('button', { name: 'Sign in with a wallet' })).toHaveFocus();
+    // Still back to where the sign-up started.
+    expect(readStudioAuthOrigin()).toMatchObject({ destination: '/ai-thumbnails/gallery' });
   });
 
   it('the sign-up page says when today’s welcome credits are all given', async () => {
     (getWelcomeOffer as jest.Mock).mockResolvedValue({ credits: 50, available: false, resetsAt: '2030-01-02T00:00:00.000Z' });
     render(app('/ai-thumbnails/sign-up'));
-    expect(await screen.findByText('Today’s welcome credits are all given — create your account now and get them tomorrow.')).toBeInTheDocument();
+    expect(await screen.findByText('Today’s welcome credits are all given. Create your account now and get them tomorrow.')).toBeInTheDocument();
   });
 
   it('without the welcome gift (the default), neither page promises credits', async () => {
@@ -163,7 +167,7 @@ describe('the AI Thumbnails sign-in and sign-up pages', () => {
     expect(where().textContent).toBe('/ai-thumbnails/sign-up');
     expect(readPlanIntent()).toBeNull();
     expect(readStudioAuthOrigin()).toMatchObject({ destination: '/ai-thumbnails/generate', intent: 'sign-up' });
-    expect(await screen.findByText(/180 free credits once your email is verified.*2 videos within 30 days. No card/)).toBeInTheDocument();
+    expect(await screen.findByText('180 free credits once your email is verified. Use them within 30 days, no card needed.')).toBeInTheDocument();
     expect(screen.queryByText(/checkout|Stripe|free trial/i)).not.toBeInTheDocument();
     expect(billing.createCheckout).not.toHaveBeenCalled();
   });
@@ -192,13 +196,29 @@ describe('the AI Thumbnails sign-in and sign-up pages', () => {
   it('the sign-in page offers the wallet; a wallet sign-in there ends on the continue screen, back where it started', async () => {
     startStudioAuth('sign-in', '/ai-thumbnails/history');
     const view = render(app('/ai-thumbnails/sign-in'));
-    expect(screen.getByRole('heading', { name: 'Welcome back.' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'Sign in' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Sign in with a wallet' })).toBeInTheDocument();
+    // Said before a new wallet account is made, only while the gift is on.
+    expect(await screen.findByText('A wallet account does not get the free welcome credits.')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Create an account' })).toHaveAttribute('href', '/ai-thumbnails/sign-up');
     expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
     walletAccount('COMPLETED');
     view.rerender(app('/ai-thumbnails/sign-in'));
     await waitFor(() => expect(where()).toHaveTextContent(/^\/ai-thumbnails\/history$/));
     expect(onboardingApi.completeOnboarding).not.toHaveBeenCalled();
+  });
+
+  it('a later step of Clerk (a code, a password) stands alone, without the wallet', () => {
+    render(app('/ai-thumbnails/sign-in/factor-one'));
+    expect(screen.getByRole('region', { name: 'Clerk sign-in' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Sign in with a wallet' })).not.toBeInTheDocument();
+  });
+
+  it('a paid plan chosen before says its checkout comes next, with its price', async () => {
+    render(app('/ai-thumbnails/sign-up?plan=creator&interval=year'));
+    expect(await screen.findByText('Next: secure checkout for Creator ($199/year).')).toBeInTheDocument();
+    // One promise at a time: the welcome credits are not mixed with the plan.
+    expect(screen.queryByText(/free credits/)).not.toBeInTheDocument();
   });
 
   it('a visitor already signed in goes straight through the continue screen, and an existing account arms no credits', () => {
@@ -365,7 +385,7 @@ describe('base.tube\'s general pages are unchanged (as on main)', () => {
 
 describe('the idea written before authentication', () => {
   it.each(['sign-in', 'sign-up'] as const)('returns from %s to the specific visitor draft', intent => {
-    const url = studioCreateUrlForTitle('Floor is lava', 'anonymous');
+    const url = studioCreateUrlForIdea('Floor is lava', '', 'anonymous');
     startStudioAuth(intent, url + '&site_ref=homepage');
     clerkAccount(Date.now() - DAY);
     render(app(CONTINUE));
@@ -374,7 +394,7 @@ describe('the idea written before authentication', () => {
     expect(billing.createCheckout).not.toHaveBeenCalled();
   });
   it('carries the visitor draft through the selected paid checkout, including reload state', async () => {
-    const url = studioCreateUrlForTitle('Floor is lava', 'anonymous');
+    const url = studioCreateUrlForIdea('Floor is lava', '', 'anonymous');
     startPlanSignUp({ planId: 'creator', interval: 'month', trial: false }, '/ai-thumbnails/generate?prompt=Original&site_ref=hero');
     expect(readPlanIntent()?.returnPath).toBe(url);
     clerkAccount(Date.now());

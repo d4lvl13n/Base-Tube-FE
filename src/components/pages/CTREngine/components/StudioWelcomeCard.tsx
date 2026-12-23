@@ -1,6 +1,7 @@
 import React, { useEffect, useId, useSyncExternalStore } from 'react';
-import { Link } from 'react-router-dom';
-import { Sparkles, X } from 'lucide-react';
+import { X } from 'lucide-react';
+import { shell } from '../../../../studio/copy/shell';
+import { ButtonLink, IconButton } from '../../../../studio/ui';
 import { useStudioAccountState } from '../../../../hooks/useStudioAccount';
 import { welcomeGrantWhen } from '../../../../hooks/useWelcomeOffer';
 import {
@@ -31,28 +32,15 @@ export default function StudioWelcomeCard({ className = '' }: { className?: stri
   if (!welcome) return null;
   return (
     <div className={className}>
-      <section
-        aria-labelledby={titleId}
-        className="relative mb-5 rounded-xl border border-orange-500/25 bg-orange-500/5 p-3 pr-10 text-sm text-zinc-300"
-      >
-        <button
-          type="button"
-          onClick={closeStudioWelcome}
-          aria-label="Close welcome"
-          className="absolute right-2 top-2 rounded-lg p-1.5 text-zinc-400 transition-colors hover:bg-white/10 hover:text-white"
-        >
-          <X className="h-4 w-4" aria-hidden="true" />
-        </button>
-        <div className="flex items-start gap-3">
-          <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-[#fa7517]" aria-hidden="true" />
-          <div className="min-w-0">
-            <h2 id={titleId} className="font-semibold text-white">Welcome to base.tube AI Thumbnails</h2>
-            {welcome.credits !== null && <p className="mt-1">{welcome.credits} credits added.</p>}
-            {welcome.arrivesOn !== null && <p className="mt-1">Your welcome credits arrive {welcomeGrantWhen(welcome.arrivesOn)}.</p>}
-            <Link to="/ai-thumbnails/settings/style" className="mt-2 inline-block text-xs font-medium text-[#fa7517] hover:underline">
-              Set up your channel style
-            </Link>
-          </div>
+      <section aria-labelledby={titleId} className="mb-8 flex flex-wrap items-center gap-x-4 gap-y-3 rounded-xl bg-st-raised py-3 pl-4 pr-2">
+        <div className="min-w-0 flex-1 basis-56 text-ui-sm">
+          <h2 id={titleId} className="font-medium text-st-fg">{shell.welcome.title}</h2>
+          {welcome.credits !== null && <p className="mt-0.5 text-st-fg-2">{shell.welcome.credits(welcome.credits)}</p>}
+          {welcome.arrivesOn !== null && <p className="mt-0.5 text-st-fg-2">{shell.welcome.arrives(welcomeGrantWhen(welcome.arrivesOn))}</p>}
+        </div>
+        <div className="flex items-center gap-1">
+          <ButtonLink size="sm" to="/ai-thumbnails/settings/style">{shell.welcome.action}</ButtonLink>
+          <IconButton size="sm" label={shell.welcome.close} tooltip={false} onClick={closeStudioWelcome}><X aria-hidden="true" /></IconButton>
         </div>
       </section>
     </div>

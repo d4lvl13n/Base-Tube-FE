@@ -9,22 +9,16 @@ jest.mock('@clerk/clerk-react',()=>({useUser:()=>({isLoaded:true,isSignedIn:true
 jest.mock('../../../../contexts/AuthContext',()=>({useAuth:()=>({isAuthenticated:false,isRestoring:false,user:null})}));
 jest.mock('../../../../hooks/useCTREngine',()=>({__esModule:true,default:()=>({usageAccess:null,isLoadingQuota:false,refreshQuota:jest.fn(),isAnonymous:false})}));
 jest.mock('../../../../api/ctr',()=>({__esModule:true,default:{auditChannel:jest.fn(),getChannelAuditRequestStatus:jest.fn(),getChannelAudit:jest.fn(),listChannelAudits:jest.fn()}}));
-jest.mock('../AIThumbnailsLayout',()=>({__esModule:true,default:({children}:any)=><div>{children}</div>}));
-jest.mock('../components/ChannelAuditReport',()=>({ChannelAuditReport:({audit,isRerunning}:any)=><div>Report {audit.id}{isRerunning ? ' (re-running)' : ''}</div>}));
-jest.mock('../components/ChannelAuditProgress',()=>({__esModule:true,default:()=> <div>Preparing audit</div>}));
+jest.mock('../../../../studio/channel/Report',()=>({Report:({audit,rerunning}:any)=><div>Report {audit.id}{rerunning ? ' (re-running)' : ''}</div>}));
 jest.mock('../components/AIThumbnailsSignInOptions',()=>({__esModule:true,default:()=>null}));
-jest.mock('framer-motion',()=>{
- const React=require('react');
- return {AnimatePresence:({children}:any)=>children,motion:new Proxy({}, {get:(_:any,tag:string)=>React.forwardRef(({children,initial,animate,exit,transition,whileTap,whileHover,...props}:any,ref:any)=>React.createElement(tag,{...props,ref},children))})};
-});
 const deferred=()=>{let resolve!:(value:any)=>void;let reject!:(error:any)=>void;const promise=new Promise((a,b)=>{resolve=a;reject=b;});return {promise,resolve,reject};};
 const mount=()=>render(<MemoryRouter><ChannelAuditPage/></MemoryRouter>);
 const submit=()=>{fireEvent.change(screen.getByPlaceholderText(/youtube.com\/@yourchannel/),{target:{value:'@Garter'}});fireEvent.click(screen.getByRole('button',{name:'Audit channel'}));};
 beforeEach(()=>{jest.clearAllMocks();sessionStorage.clear();localStorage.clear();window.history.replaceState({},'', '/');mockAccount='account-'+Math.random();});
 it('retains exactly one POST across unmount/remount and renders completion',async()=>{
  const request=deferred();(ctrApi.auditChannel as jest.Mock).mockReturnValue(request.promise);
- let view=mount();submit();expect(screen.getByText('Preparing audit')).toBeInTheDocument();view.unmount();
- view=mount();expect(screen.getByText('Preparing audit')).toBeInTheDocument();
+ let view=mount();submit();expect(screen.getAllByText('Auditing this channel…')).not.toHaveLength(0);view.unmount();
+ view=mount();expect(screen.getAllByText('Auditing this channel…')).not.toHaveLength(0);
  expect(ctrApi.auditChannel).toHaveBeenCalledTimes(1);
  await act(async()=>{request.resolve({schemaVersion:2,id:41});});
  expect(await screen.findByText('Report 41')).toBeInTheDocument();view.unmount();
@@ -37,12 +31,12 @@ it('shows a report completed while the page was absent',async()=>{
 it('retains a failed state without automatically retrying',async()=>{
  const request=deferred();(ctrApi.auditChannel as jest.Mock).mockReturnValue(request.promise);
  const view=mount();submit();view.unmount();await act(async()=>{request.reject({response:{status:503,data:{error:{message:'Audit unavailable'}}}});});
- mount();expect(await screen.findByRole('alert')).toBeInTheDocument();expect(screen.queryByText('Preparing audit')).not.toBeInTheDocument();expect(ctrApi.auditChannel).toHaveBeenCalledTimes(1);
+ mount();expect(await screen.findByRole('alert')).toBeInTheDocument();expect(screen.queryByText('Auditing this channel…')).not.toBeInTheDocument();expect(ctrApi.auditChannel).toHaveBeenCalledTimes(1);
 });
 it('never exposes another account pending request or late result',async()=>{
  const request=deferred();(ctrApi.auditChannel as jest.Mock).mockReturnValue(request.promise);
  const view=mount();submit();mockAccount='other-account';view.rerender(<MemoryRouter><ChannelAuditPage/></MemoryRouter>);
- expect(screen.queryByText('Preparing audit')).not.toBeInTheDocument();
+ expect(screen.queryByText('Auditing this channel…')).not.toBeInTheDocument();
  expect(screen.getByPlaceholderText(/youtube.com\/@yourchannel/)).toHaveValue('');
  await act(async()=>{request.resolve({schemaVersion:2,id:43});});
  expect(screen.queryByText('Report 43')).not.toBeInTheDocument();expect(ctrApi.auditChannel).toHaveBeenCalledTimes(1);
@@ -60,8 +54,8 @@ it('reload with unknown status stays honest and does not submit again',async()=>
  sessionStorage.setItem('bt.channelAudit.pending.v1:'+account,JSON.stringify({accountId:account,requestKey:'unknown-request-123',channel:'@Garter',startedAt:Date.now()-21*60_000}));
  (ctrApi.getChannelAuditRequestStatus as jest.Mock).mockResolvedValue({status:'unknown'});
  mount();await act(async()=>{});await waitFor(()=>expect(ctrApi.getChannelAuditRequestStatus).toHaveBeenCalled());
- expect(screen.getByText(/Checking for your saved audit report/)).toBeInTheDocument();expect(screen.queryByText('Preparing audit')).not.toBeInTheDocument();expect(ctrApi.auditChannel).not.toHaveBeenCalled();
- expect(screen.getByRole('button',{name:/Preparing|Auditing|Audit channel/})).toBeDisabled();
+ expect(screen.getByText(/Checking for your saved audit report/)).toBeInTheDocument();expect(screen.queryByText('Auditing this channel…')).not.toBeInTheDocument();expect(ctrApi.auditChannel).not.toHaveBeenCalled();
+ expect(screen.queryByRole('button',{name:/Audit channel/})).not.toBeInTheDocument();
 });
 
 it('polls saved lookup after reload and opens completion without a POST',async()=>{
@@ -106,7 +100,7 @@ it('never stops a known active POST even after twenty minutes',async()=>{
  act(()=>{jest.advanceTimersByTime(21*60_000);});
  expect(stopWaitingForAuditSession(`clerk:${mockAccount}`)).toBe(false);
  expect(screen.queryByRole('button',{name:'Stop waiting and return to form'})).not.toBeInTheDocument();
- expect(screen.getByText('Preparing audit')).toBeInTheDocument();
+ expect(screen.getAllByText('Auditing this channel…')).not.toHaveLength(0);
  expect(ctrApi.auditChannel).toHaveBeenCalledTimes(1);
  await act(async()=>{request.resolve({schemaVersion:2,id:47});});
  view.unmount();jest.useRealTimers();

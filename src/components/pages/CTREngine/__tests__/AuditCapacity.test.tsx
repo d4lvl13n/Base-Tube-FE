@@ -11,10 +11,8 @@ import { loadEmailGate, resetStudioFunnelForTests } from '../../../../utils/stud
 jest.mock('../../../../hooks/useCTREngine', () => ({ __esModule: true, default: jest.fn() }));
 jest.mock('../../../../hooks/useStudioAccount', () => ({ useStudioAccount: () => 'anonymous', useStudioAccountState: () => ({ account: 'anonymous', resolved: true, email: null }) }));
 jest.mock('@clerk/clerk-react', () => ({}));
+jest.mock('@fontsource-variable/geist', () => ({}));
 jest.mock('../../../../api/toolFunnel', () => ({ getWelcomeOffer: jest.fn(), confirmSignup: jest.fn(), getToolFingerprint: () => 'fingerprint-1' }));
-jest.mock('../AIThumbnailsLayout', () => ({ __esModule: true, default: ({ children }: any) => <main>{children}</main> }));
-jest.mock('../components/ThumbnailAuditForm', () => ({ ThumbnailAuditForm: () => <p>Audit form</p> }));
-jest.mock('../components/ThumbnailAuditResult', () => ({ ThumbnailAuditResult: () => null }));
 jest.mock('../components/BuyCreditsModal', () => ({ BuyCreditsModal: () => null }));
 
 let client: QueryClient;

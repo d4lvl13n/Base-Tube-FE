@@ -1,12 +1,2 @@
-// Studio analytics import (MOAT v2.1, M2) — the self-reported data path.
+/** The import of a YouTube Studio file: the numbers of a creator who does not connect an account. */
 export { default as AnalyticsImportModal } from './AnalyticsImportModal';
-export { default as ImportGuideStep } from './ImportGuideStep';
-export {
-  default as ImportMappingStep,
-  IMPORT_FIELDS,
-  mappingIsUsable,
-  toImportMapping,
-} from './ImportMappingStep';
-export { default as ImportCoverageStep, coverageFromForm, LOCALE_OPTIONS } from './ImportCoverageStep';
-export { default as ImportReviewStep, describeCoverage } from './ImportReviewStep';
-export type { ColumnAssignments } from './ImportMappingStep';

@@ -309,6 +309,8 @@ export interface StudioCreateDraft {
   brief: StudioBriefInputV1;
   count: number;
   quality: 'standard' | 'high';
+  /** "None" was chosen as the channel style: the default one is not put back. */
+  noStyle?: boolean;
 }
 const CREATE_PREFIX = 'thumbnail-studio:create:v1:';
 const layouts: StudioBriefInputV1['layout'][] = ['auto', 'comparison', 'subject_closeup', 'object_hero', 'before_after', 'scene', 'minimal'];
@@ -329,7 +331,7 @@ function cleanCreateDraft(value: any): StudioCreateDraft | null {
   clean.profile = brief.profile && typeof brief.profile.id === 'string' && Number.isSafeInteger(brief.profile.version) ? { id: brief.profile.id, version: brief.profile.version } : null;
   clean.overrides = brief.overrides && typeof brief.overrides === 'object' ? brief.overrides : {};
   clean.styleOverrides = brief.styleOverrides && typeof brief.styleOverrides === 'object' ? brief.styleOverrides : {};
-  return { audit: cleanAuditSource(value.audit), brief: clean, count: value.count, quality: value.quality };
+  return { audit: cleanAuditSource(value.audit), brief: clean, count: value.count, quality: value.quality, ...(value.noStyle === true ? { noStyle: true } : {}) };
 }
 export function loadStudioCreateDraft(account: string, now = Date.now()): StudioCreateDraft | null {
   try {
@@ -355,25 +357,7 @@ export function clearStudioCreateDraft(account: string) {
   try { sessionStorage.removeItem(CREATE_PREFIX + account); } catch { /* Storage may be disabled. */ }
 }
 export function isEmptyStudioCreateDraft(value: StudioCreateDraft): boolean {
-  return !value.audit && value.count === 2 && value.quality === 'high' && JSON.stringify(value.brief) === JSON.stringify(emptyStudioBrief());
-}
-
-/**
- * 'Create a new thumbnail for this video': open the create screen with the
- * video title filled in, through the same drafts the create screens restore.
- * A signed-in creator also gets the video itself (?video=id), offered there as
- * the source to read.
- */
-export function studioCreateUrlForTitle(videoTitle: string, account: string, videoId?: string | null): string {
-  const title = videoTitle.trim().slice(0, 500);
-  if (account !== 'anonymous') {
-    if (title) saveStudioCreateDraft(account, { brief: { ...emptyStudioBrief(), videoTitle: title }, count: 2, quality: 'high' });
-    return videoId && /^[A-Za-z0-9_-]{11}$/.test(videoId) ? `/ai-thumbnails/generate?video=${videoId}` : '/ai-thumbnails/generate';
-  }
-  if (!title) return '/ai-thumbnails/generate';
-  const id = createStudioDraftId();
-  saveStudioDraft(id, { videoTitle: title, creatorHook: '', description: '', direction: '', headline: '', format: 'landscape', quality: 'high', count: 2, niche: null, includeFace: false, savedStyleHasLogo: false, localFiles: [] });
-  return `/ai-thumbnails/generate?draft=${encodeURIComponent(id)}`;
+  return !value.audit && !value.noStyle && value.count === 2 && value.quality === 'high' && JSON.stringify(value.brief) === JSON.stringify(emptyStudioBrief());
 }
 
 /** Start a new brief from a proposed video idea and its visual direction. */

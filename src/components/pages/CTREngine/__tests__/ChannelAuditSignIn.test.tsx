@@ -11,8 +11,7 @@ jest.mock('../../../../contexts/AuthContext', () => ({ useAuth: () => ({ isAuthe
 import { readStudioAuthOrigin } from '../../../../utils/studioAuth';
 jest.mock('../../../../hooks/useCTREngine', () => ({ __esModule: true, default: jest.fn() }));
 jest.mock('../../../../api/ctr', () => ({ __esModule: true, default: { listChannelAudits: jest.fn(), auditChannel: jest.fn(), getChannelAudit: jest.fn(), getChannelAuditRequestStatus: jest.fn() } }));
-jest.mock('../AIThumbnailsLayout', () => ({ __esModule: true, default: ({ children }: any) => <main>{children}</main> }));
-jest.mock('../components/ChannelAuditReport', () => ({ ChannelAuditReport: () => <p>Report</p> }));
+jest.mock('../../../../studio/channel/Report', () => ({ Report: () => <p>Report</p> }));
 const api = ctrApi as jest.Mocked<typeof ctrApi>;
 let engine: any;
 beforeEach(() => {
@@ -32,7 +31,7 @@ it('offers sign-in to anonymous visitors instead of a form that fails with 401',
   engine.isAnonymous = true;
   render(page());
   expect(screen.getByText(/Sign in to audit a channel/)).toBeInTheDocument();
-  const email = screen.getByRole('link', { name: /Sign In with Email/ });
+  const email = screen.getByRole('link', { name: /Sign in with email/ });
   expect(email).toHaveAttribute('href', '/ai-thumbnails/sign-in');
   fireEvent.click(email);
   expect(readStudioAuthOrigin()).toMatchObject({ destination: '/ai-thumbnails/channel-audit', intent: 'sign-in' });

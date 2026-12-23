@@ -1,5 +1,17 @@
 import { type ClassValue, clsx } from 'clsx';
-import { twMerge } from 'tailwind-merge';
+import { extendTailwindMerge } from 'tailwind-merge';
+
+/** Teaches the merge our own sizes and shadows, so `text-ui` never removes a text colour. */
+const twMerge = extendTailwindMerge({
+  extend: {
+    classGroups: {
+      'font-size': [{ text: ['ui-xs', 'ui-sm', 'ui', 'title', 'heading', 'display', 'hero'] }],
+      shadow: [{ shadow: ['st-raised', 'st-composer', 'st-composer-focus', 'st-float'] }],
+      ease: [{ ease: ['st-out', 'st-in-out', 'st-drawer'] }],
+      z: [{ z: ['st-bar', 'st-nav', 'st-overlay', 'st-popover', 'st-toast'] }],
+    },
+  },
+});
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));

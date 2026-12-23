@@ -5,7 +5,8 @@ import { OnchainKitProvider } from '@coinbase/onchainkit';
 import { baseSepolia } from 'wagmi/chains';
 import { config } from '../../config/wagmi';
 import { useAuth } from '../AuthContext';
-import '@coinbase/onchainkit/styles.css';
+// Not the library's own file: that one overrides the layout of the whole app (scripts/wallet-css.mjs).
+import './onchainkit.css';
 import '@rainbow-me/rainbowkit/styles.css';
 
 /** Only wallet routes/controls mount these providers. The app itself is never replaced. */

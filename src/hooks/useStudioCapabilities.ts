@@ -1,3 +1,4 @@
+import { errors } from "../studio/copy/errors";
 import { useQuery } from "@tanstack/react-query";
 import { thumbnailStudioApi } from "../api/thumbnailStudio";
 import type { StudioStartUnavailableReason } from "../types/thumbnailStudio";
@@ -19,9 +20,7 @@ export function useStudioCapabilities(enabled = true) {
 export function studioStartUnavailableMessage(
   reason: StudioStartUnavailableReason | null,
 ): string {
-  return reason === "paused"
-    ? "Starting new work is paused for now. Your work is saved; try again later."
-    : "Starting new work is temporarily unavailable. Your work is saved; try again in a few minutes.";
+  return reason === "paused" ? errors.paused : errors.unavailable;
 }
 /**
  * Whether new work can start right now. Only an explicit `available: false`

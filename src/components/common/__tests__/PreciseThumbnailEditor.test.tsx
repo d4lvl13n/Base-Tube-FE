@@ -35,7 +35,7 @@ describe('PreciseThumbnailEditor', () => {
     const onRefine = jest.fn().mockRejectedValueOnce(new Error('Generation blocked')).mockResolvedValueOnce({ imageUrl: 'edited' });
     const onChange = jest.fn();
     render(<PreciseThumbnailEditor initial={{ imageUrl: 'original' }} onRefine={onRefine} onChange={onChange} />);
-    fireEvent.change(screen.getByLabelText('Headline'), { target: { value: 'The "best" camera' } });
+    fireEvent.change(screen.getByLabelText('Text on the thumbnail'), { target: { value: 'The "best" camera' } });
     fireEvent.click(screen.getByRole('button', { name: 'Update text' }));
     await screen.findByRole('alert');
     expect(onChange).not.toHaveBeenCalled();
@@ -77,23 +77,23 @@ describe('reliable final adjustments', () => {
     const onRefine = jest.fn(); const onChange = jest.fn();
     render(<PreciseThumbnailEditor initial={{ imageUrl: 'original-final', id: 8, editing }} onRefine={onRefine} onChange={onChange} />);
     expect(screen.queryByRole('option', { name: 'Headline text' })).not.toBeInTheDocument();
-    fireEvent.change(screen.getByLabelText('Headline'), { target: { value: 'My exact Words' } });
+    fireEvent.change(screen.getByLabelText('Text on the thumbnail'), { target: { value: 'My exact Words' } });
     expect(ctrApi.applyFinalAdjustments).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Apply adjustments' }));
     await waitFor(() => expect(onChange).toHaveBeenCalledTimes(1));
-    fireEvent.change(screen.getByLabelText('Headline'), { target: { value: 'Replacement' } });
+    fireEvent.change(screen.getByLabelText('Text on the thumbnail'), { target: { value: 'Replacement' } });
     fireEvent.click(screen.getByRole('button', { name: 'Apply adjustments' }));
     await waitFor(() => expect(onChange).toHaveBeenCalledTimes(2));
     fireEvent.click(screen.getByRole('button', { name: 'Remove text' }));
     await waitFor(() => expect(onChange).toHaveBeenCalledTimes(3));
     expect(onRefine).not.toHaveBeenCalled();
     for (const [recipe] of (ctrApi.applyFinalAdjustments as jest.Mock).mock.calls) expect(recipe.baseThumbnailId).toBe(7);
-    expect(screen.getByLabelText('Headline')).toHaveValue('');
+    expect(screen.getByLabelText('Text on the thumbnail')).toHaveValue('');
     fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
-    expect(screen.getByLabelText('Headline')).toHaveValue('Replacement');
+    expect(screen.getByLabelText('Text on the thumbnail')).toHaveValue('Replacement');
     expect(onChange.mock.calls.at(-1)[0].imageUrl).toBe('final-Replacement');
     fireEvent.click(screen.getByRole('button', { name: 'Reset' }));
-    expect(screen.getByLabelText('Headline')).toHaveValue('Original headline');
+    expect(screen.getByLabelText('Text on the thumbnail')).toHaveValue('Original headline');
   });
   it('edits the clean base after an adjustment and reapplies the selected text to the new base', async () => {
     const onRefine = jest.fn().mockResolvedValue({ imageUrl: 'new-base', id: 30 });
@@ -109,7 +109,7 @@ describe('reliable final adjustments', () => {
     (ctrApi.applyFinalAdjustments as jest.Mock).mockRejectedValue(new Error('Text does not fit'));
     const onChange = jest.fn();
     render(<PreciseThumbnailEditor initial={{ imageUrl: 'saved-final', editing }} onRefine={jest.fn()} onChange={onChange} />);
-    expect(screen.getByLabelText('Headline')).toHaveValue('Original headline');
+    expect(screen.getByLabelText('Text on the thumbnail')).toHaveValue('Original headline');
     fireEvent.click(screen.getByRole('button', { name: 'Apply adjustments' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Text does not fit');
     expect(onChange).not.toHaveBeenCalled();
@@ -124,7 +124,7 @@ it('retains a paid image edit and the text draft when recomposition fails, then 
   edit('Blue background');
   await screen.findByText(/Image edited, but text could not be reapplied/);
   expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ imageUrl: 'new-base', editing: expect.objectContaining({ baseThumbnailId: 30 }) }));
-  expect(screen.getByLabelText('Headline')).toHaveValue('Original headline');
+  expect(screen.getByLabelText('Text on the thumbnail')).toHaveValue('Original headline');
   fireEvent.click(screen.getByRole('button', { name: 'Apply adjustments' }));
   await waitFor(() => expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ imageUrl: 'new-final' })));
   expect(onRefine).toHaveBeenCalledTimes(1);
@@ -140,7 +140,7 @@ it('updates and removes model-rendered text from the selected image, with undo a
   expect(screen.queryByLabelText('Text font')).not.toBeInTheDocument();
   expect(screen.getByText(/Uses AI image editing/)).toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Update text' })).toBeDisabled();
-  fireEvent.change(screen.getByLabelText('Headline'), { target: { value: 'EXACT Words?' } });
+  fireEvent.change(screen.getByLabelText('Text on the thumbnail'), { target: { value: 'EXACT Words?' } });
   fireEvent.click(screen.getByRole('button', { name: 'Update text' }));
   await waitFor(() => expect(onChange).toHaveBeenCalledTimes(1));
   expect(onRefine.mock.calls[0]).toEqual([{ imageUrl: 'model-original', id: 30 }, expect.stringContaining('"EXACT Words?"')]);
@@ -154,11 +154,6 @@ it('updates and removes model-rendered text from the selected image, with undo a
   expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ imageUrl: 'new-headline' }));
 });
 
-/** The Studio editor uses the base.tube select: open it, then pick the option. */
-const choose = (label: string, option: string) => {
-  fireEvent.click(screen.getByRole('button', { name: label }));
-  fireEvent.click(screen.getByRole('option', { name: option }));
-};
 describe('controlled saved versions', () => {
   beforeEach(() => jest.clearAllMocks());
   it('requests an edit of the exact server version without changing to its base ID or inventing a local version', () => {
@@ -169,8 +164,8 @@ describe('controlled saved versions', () => {
     const onRefine = jest.fn();
     const onSelectVersion = jest.fn();
     render(<PreciseThumbnailEditor onRefine={onRefine} onChange={onChange} controlled={{ version: source, versions: [first, source], onRequestEdit, onSelectVersion }} />);
-    choose('Edit target', 'Background');
-    fireEvent.change(screen.getByLabelText('Edit instruction'), { target: { value: 'Make it blue' } });
+    fireEvent.click(screen.getByRole('radio', { name: 'Background' }));
+    fireEvent.change(screen.getByLabelText('What should change?'), { target: { value: 'Make it blue' } });
     fireEvent.click(screen.getByRole('button', { name: 'Apply edit' }));
     expect(onRequestEdit).toHaveBeenCalledWith(source, expect.stringContaining('Requested change (background): Make it blue'), 'background', 'Make it blue');
     expect(onRequestEdit.mock.calls[0][0]).toBe(source);
@@ -179,8 +174,8 @@ describe('controlled saved versions', () => {
     expect(onChange).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
     expect(onSelectVersion).toHaveBeenLastCalledWith(first);
-    expect(screen.getByRole('button', { name: 'Thumbnail version' })).toHaveTextContent('Version 2');
-    fireEvent.click(screen.getByRole('button', { name: 'Thumbnail version' }));
+    expect(screen.getByRole('combobox', { name: 'Thumbnail version' })).toHaveTextContent('Version 2');
+    fireEvent.click(screen.getByRole('combobox', { name: 'Thumbnail version' }));
     expect(screen.getAllByRole('option')).toHaveLength(2);
     fireEvent.click(screen.getByRole('option', { name: 'Original' }));
     expect(onSelectVersion).toHaveBeenLastCalledWith(first);
@@ -189,13 +184,13 @@ describe('controlled saved versions', () => {
     const source = { id: 'server-version-1', imageUrl: 'model-text' };
     const onRequestEdit = jest.fn();
     render(<PreciseThumbnailEditor controlled={{ version: source, onRequestEdit }} />);
-    fireEvent.change(screen.getByLabelText('Headline'), { target: { value: 'EXACT "Words"?' } });
+    fireEvent.change(screen.getByLabelText('Text on the thumbnail'), { target: { value: 'EXACT "Words"?' } });
     fireEvent.click(screen.getByRole('button', { name: 'Update text' }));
     expect(onRequestEdit).toHaveBeenLastCalledWith(source, expect.any(String), 'headline', 'EXACT "Words"?');
     fireEvent.click(screen.getByRole('button', { name: 'Remove text' }));
     expect(onRequestEdit).toHaveBeenLastCalledWith(source, expect.stringContaining('Remove the added headline'), 'headline', '');
     expect(ctrApi.applyFinalAdjustments).not.toHaveBeenCalled();
-    expect(screen.queryByRole('button', { name: 'Thumbnail version' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('combobox', { name: 'Thumbnail version' })).not.toBeInTheDocument();
     // No helper text: each button says what it does and what it costs.
     expect(screen.queryByText(/Uses AI image editing|Each button shows its price|Review the result before/)).not.toBeInTheDocument();
   });
@@ -204,40 +199,40 @@ describe('controlled saved versions', () => {
     const onRequestOverlay = jest.fn();
     const onRequestEdit = jest.fn();
     const view = render(<PreciseThumbnailEditor controlled={{ version: source, onRequestEdit, onRequestOverlay }} />);
-    expect(screen.queryByLabelText('Subheading')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Second line')).not.toBeInTheDocument();
     expect(screen.queryByLabelText('Text position')).not.toBeInTheDocument();
     expect(screen.queryByLabelText('Text font')).not.toBeInTheDocument();
-    fireEvent.change(screen.getByLabelText('Headline'), { target: { value: 'My new headline' } });
+    fireEvent.change(screen.getByLabelText('Text on the thumbnail'), { target: { value: 'My new headline' } });
     const refreshed = { ...source, imageUrl: 'new-signed-final' };
     view.rerender(<PreciseThumbnailEditor controlled={{ version: refreshed, onRequestEdit, onRequestOverlay }} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Apply text · free' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Apply text' }));
     expect(onRequestOverlay).toHaveBeenLastCalledWith(refreshed, 'My new headline');
-    fireEvent.click(screen.getByRole('button', { name: 'Remove text · free' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Remove text' }));
     expect(onRequestOverlay).toHaveBeenLastCalledWith(refreshed, '');
     expect(ctrApi.applyFinalAdjustments).not.toHaveBeenCalled();
     expect(onRequestEdit).not.toHaveBeenCalled();
     const next = { id: 'server-version-3', imageUrl: 'next-signed', editing: { ...editing, textPlan: { ...editing.textPlan, headline: 'Server headline' } } };
     view.rerender(<PreciseThumbnailEditor controlled={{ version: next, onRequestEdit, onRequestOverlay }} />);
-    expect(screen.getByLabelText('Headline')).toHaveValue('Server headline');
+    expect(screen.getByLabelText('Text on the thumbnail')).toHaveValue('Server headline');
   });
   it('shows request errors and retries without using legacy fallbacks', () => {
     const onRequestEdit = jest.fn().mockImplementationOnce(() => { throw new Error('Save your instructions first'); });
     render(<PreciseThumbnailEditor controlled={{ version: { id: 'server-version-1', imageUrl: 'source' }, onRequestEdit }} />);
-    fireEvent.change(screen.getByLabelText('Edit instruction'), { target: { value: 'Blue background' } });
+    fireEvent.change(screen.getByLabelText('What should change?'), { target: { value: 'Blue background' } });
     fireEvent.click(screen.getByRole('button', { name: 'Apply edit' }));
     expect(screen.getByRole('alert')).toHaveTextContent('Save your instructions first');
-    expect(screen.getByLabelText('Edit instruction')).toHaveValue('Blue background');
+    expect(screen.getByLabelText('What should change?')).toHaveValue('Blue background');
     fireEvent.click(screen.getByRole('button', { name: 'Apply edit' }));
     expect(onRequestEdit).toHaveBeenCalledTimes(2);
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
   it("shows the price of an AI edit on its buttons and the free text change as free", () => {
     render(<PreciseThumbnailEditor controlled={{ version: { id: "v1", imageUrl: "source" }, onRequestEdit: jest.fn(), editCredits: 18 }} />);
-    expect(screen.getByRole("button", { name: "Update text · 18 credits" })).toBeDisabled();
-    expect(screen.getByRole("button", { name: "Remove text · 18 credits" })).toBeEnabled();
-    expect(screen.getByRole("button", { name: "Apply edit · 18 credits" })).toBeDisabled();
-    fireEvent.change(screen.getByLabelText("Edit instruction"), { target: { value: "Blue background" } });
-    expect(screen.getByRole("button", { name: "Apply edit · 18 credits" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Update text 18 credits" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Remove text 18 credits" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Apply edit 18 credits" })).toBeDisabled();
+    fireEvent.change(screen.getByLabelText("What should change?"), { target: { value: "Blue background" } });
+    expect(screen.getByRole("button", { name: "Apply edit 18 credits" })).toBeEnabled();
     expect(screen.queryByText(/price before/i)).not.toBeInTheDocument();
   });
   it("hands each action to the page as one click and clears the field once the edit started", async () => {
@@ -245,38 +240,72 @@ describe('controlled saved versions', () => {
     const seen: string[] = [];
     render(<PreciseThumbnailEditor controlled={{ version: { id: "v1", imageUrl: "source" }, onRequestEdit, renderAction: action => {
       seen.push(`${action.kind}:${action.target}:${action.label}`);
-      return <><p>{`Summary: ${action.text}`}</p><button type="button" disabled={action.disabled} onClick={action.run}>{`${action.label} · 18 credits`}</button></>;
+      return <><p>{`Summary: ${action.text}`}</p><button type="button" disabled={action.disabled} onClick={action.run}>{`${action.label} 18 credits`}</button></>;
     } }} />);
     expect(seen).toEqual(expect.arrayContaining(["edit:headline:Update text", "edit:headline:Remove text", "edit:custom:Apply edit"]));
-    choose("Edit target", "Background");
-    fireEvent.change(screen.getByLabelText("Edit instruction"), { target: { value: "Dark blue" } });
+    fireEvent.click(screen.getByRole("radio", { name: "Background" }));
+    fireEvent.change(screen.getByLabelText("What should change?"), { target: { value: "Dark blue" } });
     expect(screen.getByText("Summary: Dark blue")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Apply edit · 18 credits" }));
+    fireEvent.click(screen.getByRole("button", { name: "Apply edit 18 credits" }));
     expect(onRequestEdit).toHaveBeenCalledWith({ id: "v1", imageUrl: "source" }, expect.stringContaining("Dark blue"), "background", "Dark blue");
-    await waitFor(() => expect(screen.getByLabelText("Edit instruction")).toHaveValue(""));
+    await waitFor(() => expect(screen.getByLabelText("What should change?")).toHaveValue(""));
   });
   it("keeps the field when the edit did not start", async () => {
     const onRequestEdit = jest.fn(async () => undefined);
     render(<PreciseThumbnailEditor controlled={{ version: { id: "v1", imageUrl: "source" }, onRequestEdit }} />);
-    fireEvent.change(screen.getByLabelText("Edit instruction"), { target: { value: "Dark blue" } });
+    fireEvent.change(screen.getByLabelText("What should change?"), { target: { value: "Dark blue" } });
     fireEvent.click(screen.getByRole("button", { name: "Apply edit" }));
     await act(async () => { await Promise.resolve(); });
-    expect(screen.getByLabelText("Edit instruction")).toHaveValue("Dark blue");
+    expect(screen.getByLabelText("What should change?")).toHaveValue("Dark blue");
   });
   it("shows one part at a time for the Refine tabs: the text, or what to change", () => {
     const version = { id: "v1", imageUrl: "source" };
     const view = render(<PreciseThumbnailEditor controlled={{ version, onRequestEdit: jest.fn(), panel: "text" }} />);
-    expect(screen.getByLabelText("Headline")).toBeInTheDocument();
-    expect(screen.queryByLabelText("Edit instruction")).not.toBeInTheDocument();
+    expect(screen.getByLabelText("Text on the thumbnail")).toBeInTheDocument();
+    expect(screen.queryByLabelText("What should change?")).not.toBeInTheDocument();
     view.rerender(<PreciseThumbnailEditor controlled={{ version, onRequestEdit: jest.fn(), panel: "change" }} />);
-    expect(screen.queryByLabelText("Headline")).not.toBeInTheDocument();
-    expect(screen.getByLabelText("Edit instruction")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Edit target" })).toHaveTextContent("Custom change");
+    expect(screen.queryByLabelText("Text on the thumbnail")).not.toBeInTheDocument();
+    expect(screen.getByLabelText("What should change?")).toBeInTheDocument();
+    expect(screen.getAllByRole("radio").map(choice => (choice as HTMLInputElement).value && choice.closest("label")?.textContent)).toEqual(["Anything", "Background", "Framing", "Expression"]);
+    expect(screen.getByRole("radio", { name: "Anything" })).toBeChecked();
+    // The request comes first: it is the one thing that must be filled in.
+    expect(screen.getByLabelText("What should change?").compareDocumentPosition(screen.getByRole("radiogroup")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+  it("sends with Cmd or Ctrl Enter, only when the action is ready and no word is being composed", () => {
+    const onRequestEdit = jest.fn();
+    const version = { id: "v1", imageUrl: "source" };
+    const view = render(<PreciseThumbnailEditor controlled={{ version, onRequestEdit }} />);
+    const change = screen.getByLabelText("What should change?");
+    fireEvent.keyDown(change, { key: "Enter", metaKey: true });
+    fireEvent.change(change, { target: { value: "Dark blue" } });
+    fireEvent.keyDown(change, { key: "Enter" });
+    fireEvent.keyDown(change, { key: "Enter", ctrlKey: true, isComposing: true });
+    expect(onRequestEdit).not.toHaveBeenCalled();
+    fireEvent.keyDown(change, { key: "Enter", metaKey: true });
+    expect(onRequestEdit).toHaveBeenLastCalledWith(version, expect.stringContaining("Dark blue"), "custom", "Dark blue");
+    const words = screen.getByLabelText("Text on the thumbnail");
+    fireEvent.change(words, { target: { value: "New words" } });
+    fireEvent.keyDown(words, { key: "Enter", ctrlKey: true });
+    expect(onRequestEdit).toHaveBeenLastCalledWith(version, expect.any(String), "headline", "New words");
+    expect(onRequestEdit).toHaveBeenCalledTimes(2);
+    view.rerender(<PreciseThumbnailEditor controlled={{ version, onRequestEdit, pending: true }} />);
+    fireEvent.keyDown(screen.getByLabelText("What should change?"), { key: "Enter", metaKey: true });
+    expect(onRequestEdit).toHaveBeenCalledTimes(2);
+  });
+  it("sends what to keep with the request, in the server's order", () => {
+    const onRequestEdit = jest.fn();
+    const version = { id: "v1", imageUrl: "source" };
+    render(<PreciseThumbnailEditor controlled={{ version, onRequestEdit }} />);
+    fireEvent.click(screen.getByRole("checkbox", { name: "Composition" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Text" }));
+    fireEvent.change(screen.getByLabelText("What should change?"), { target: { value: "Dark blue" } });
+    fireEvent.click(screen.getByRole("button", { name: "Apply edit" }));
+    expect(onRequestEdit).toHaveBeenCalledWith(version, expect.any(String), "custom", "Dark blue", ["headline", "composition"]);
   });
   it("never shows the transport wording when a change cannot start", async () => {
     const onRequestEdit = jest.fn(async () => { throw Object.assign(new Error("Network Error"), { isAxiosError: true }); });
     render(<PreciseThumbnailEditor controlled={{ version: { id: "v1", imageUrl: "source" }, onRequestEdit }} />);
-    fireEvent.change(screen.getByLabelText("Edit instruction"), { target: { value: "Dark blue" } });
+    fireEvent.change(screen.getByLabelText("What should change?"), { target: { value: "Dark blue" } });
     fireEvent.click(screen.getByRole("button", { name: "Apply edit" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("We could not reach base.tube. Check your connection, then try again.");
     expect(screen.getByRole("alert")).not.toHaveTextContent("Network Error");
@@ -290,7 +319,7 @@ it("drops a preservation choice when the edit targets it and resets choices on v
   const style = screen.getByRole("checkbox", { name: /style/i });
   fireEvent.click(background);
   fireEvent.click(style);
-  choose("Edit target", "Background");
+  fireEvent.click(screen.getByRole("radio", { name: "Background" }));
   expect(background).toBeDisabled();
   expect(background).not.toBeChecked();
   expect(style).toBeChecked();

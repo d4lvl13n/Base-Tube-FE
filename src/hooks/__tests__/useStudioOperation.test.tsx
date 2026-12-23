@@ -43,7 +43,7 @@ const running = (overrides = {}) =>
 const generateInput: StudioQuoteInput = {
   items: [{ projectId, revisionId: "revision-one", action: "generate", input: { conceptIndex: 0, conceptCount: 1, quality: "high" } }],
 };
-/** One click on "Generate 1 concept · 18 credits" (the fixture quote costs 18). */
+/** One click on "Create 1 thumbnail 18 credits" (the fixture quote costs 18). */
 const click = (overrides: Partial<Parameters<ReturnType<typeof useStudioOperation>["run"]>[0]> = {}) => ({
   key: "generate:1:high",
   credits: 18,
@@ -135,7 +135,7 @@ it("sends a start whose answer was lost again with the same operation and key, n
     .mockResolvedValue(running());
   const { result } = renderHook(() => useStudioOperation(projectId), { wrapper });
   await act(async () => { await result.current.run(click()); });
-  expect(result.current.actions["generate:1:high"].problem).toEqual({ kind: "retry", message: expect.stringMatching(/same start safely/) });
+  expect(result.current.actions["generate:1:high"].problem).toEqual({ kind: "retry", message: expect.stringMatching(/not be charged twice/) });
   await act(async () => { await result.current.run(click()); });
   expect(api.quote).toHaveBeenCalledTimes(1);
   expect(api.start).toHaveBeenCalledTimes(2);
@@ -204,7 +204,7 @@ it("shows a plain error when the new attempt is refused again", async () => {
   expect(api.quote).toHaveBeenCalledTimes(2);
   expect(api.start).toHaveBeenCalledTimes(2);
   expect(result.current.actions["generate:1:high"].problem).toEqual({ kind: "other", message: STUDIO_START_FAILED });
-  expect(STUDIO_START_FAILED).toBe("Couldn't start — try again.");
+  expect(STUDIO_START_FAILED).toBe("Couldn’t start. Try again.");
 });
 it("keeps a refused start next to its button and refreshes the balance after a 402", async () => {
   api.start.mockRejectedValue({ response: { status: 402, data: { error: { code: "INSUFFICIENT_CREDITS", message: "You do not have enough available credits." } } } });
@@ -252,13 +252,13 @@ it("never shows a stored quote that did not start and removes it from storage", 
 const refused = (status: number, code?: string, message?: string) => ({ response: { status, data: { error: { code, message } } } });
 it.each([
   ["a 402", refused(402, "INSUFFICIENT_CREDITS"), "credits", /enough credits/],
-  ["a changed brief", refused(409, "BRIEF_CHANGED"), "retired", /^Couldn't start — try again\.$/],
-  ["an expired quote", refused(409, "QUOTE_EXPIRED"), "retired", /^Couldn't start — try again\.$/],
+  ["a changed brief", refused(409, "BRIEF_CHANGED"), "retired", /^Couldn’t start\. Try again\.$/],
+  ["an expired quote", refused(409, "QUOTE_EXPIRED"), "retired", /^Couldn’t start\. Try again\.$/],
   ["a paused Studio", refused(503, "STUDIO_PAUSED"), "unavailable", /paused for now. Your work is saved/],
   ["an unavailable worker", refused(503, "STUDIO_UNAVAILABLE"), "unavailable", /temporarily unavailable. Your work is saved/],
   ["today's AI capacity reached", refused(503, "AI_DAILY_CAPACITY"), "unavailable", /^AI Thumbnails has reached today's capacity\. Try again after midnight UTC\. No credits were used\.$/],
-  ["a lost connection", new Error("Network Error"), "retry", /could not be confirmed. You can retry this same start safely/],
-  ["a server failure", refused(500, "INTERNAL_ERROR", "The studio could not complete this request."), "retry", /same start safely/],
+  ["a lost connection", new Error("Network Error"), "retry", /could not confirm the start. Try again: you will not be charged twice/],
+  ["a server failure", refused(500, "INTERNAL_ERROR", "The studio could not complete this request."), "retry", /not be charged twice/],
   ["a refused account", refused(403, "FORBIDDEN", "This account cannot perform this action."), "other", /^This account cannot do this\. Your saved work is unchanged\.$/],
   ["a conflicting change", refused(409, "CONFLICT", "This changed in the meantime. Reload and try again."), "other", /^This changed in the meantime\. Reload the page, then try again\.$/],
   ["an unprocessable request", refused(422, "UNPROCESSABLE_REQUEST", "The studio cannot process this request."), "other", /^The Studio cannot process this request\./],
@@ -268,7 +268,7 @@ it.each([
   expect(problem.kind).toBe(kind);
   expect(problem.message).toMatch(message);
   expect(problem.message).not.toMatch(/price/i);
-  if (kind !== "retry") expect(problem.message).not.toMatch(/retry this same start/);
+  if (kind !== "retry") expect(problem.message).not.toMatch(/charged twice/);
 });
 it.each([
   ["running work", "running", 0, undefined, false, 2_000],
@@ -328,10 +328,10 @@ it("announces a start and later state changes for a live region", async () => {
   api.start.mockResolvedValue(running());
   const { result } = renderHook(() => useStudioOperation(projectId), { wrapper });
   await act(async () => { await result.current.run(click()); });
-  expect(result.current.announcement).toBe("1 concept: started.");
+  expect(result.current.announcement).toBe("1 thumbnail: started.");
   api.operation.mockResolvedValue(studioOperation({ state: "succeeded", startedAt: "2026-09-26T10:00:00Z", finishedAt: "2026-09-26T10:01:00Z" }));
   await act(async () => { await client.invalidateQueries(); });
-  await waitFor(() => expect(result.current.announcement).toBe("1 concept: Ready."));
+  await waitFor(() => expect(result.current.announcement).toBe("1 thumbnail: Ready."));
 });
 describe("retries keep their entry point", () => {
   const at = (offset: number) => new Date(Date.now() + offset).toISOString();
@@ -448,6 +448,6 @@ describe("started work and focus", () => {
     expect(brief).toHaveFocus();
     expect(heading).not.toHaveFocus();
     expect(panel.scrollIntoView).not.toHaveBeenCalled();
-    expect(result.current.announcement).toBe("1 concept: started.");
+    expect(result.current.announcement).toBe("1 thumbnail: started.");
   });
 });

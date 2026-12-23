@@ -5,7 +5,7 @@ import StudioProjectsPage from '../StudioProjectsPage';
 import StudioProjectPage from '../StudioProjectPage';
 import StudioProfilesPage from '../StudioProfilesPage';
 import StudioBatchReview from '../StudioBatchReview';
-import AIThumbnailsHeader from '../components/AIThumbnailsHeader';
+import { AccountMenu } from '../../../../studio/shell/AccountMenu';
 import GalleryPage from '../GalleryPage';
 import AuditHistoryPage from '../AuditHistoryPage';
 import SettingsPage from '../SettingsPage';
@@ -13,16 +13,15 @@ import { loadStudioDraft, saveStudioDraft, SAVE_STUDIO_DRAFT_EVENT } from '../..
 import { readStudioAuthOrigin } from '../../../../utils/studioAuth';
 
 // Any direct Clerk auth rendering from these Studio gates is a regression.
-jest.mock('@clerk/clerk-react', () => ({ useUser: () => ({ isSignedIn: false, isLoaded: true }) }));
+jest.mock('@clerk/clerk-react', () => ({ useUser: () => ({ isSignedIn: false, isLoaded: true }), useAuth: () => ({ isSignedIn: false, isLoaded: true }) }));
 jest.mock('../../../../contexts/AuthContext', () => ({ useAuth: () => ({ isAuthenticated: false }) }));
 jest.mock('../../../../hooks/useCTREngine', () => ({ __esModule: true, default: () => ({ isAuthenticated: false, isAnonymous: mockAnonymous, auditHistory: [] }) }));
-jest.mock('../../../../hooks/useThumbnailGallery', () => ({ useThumbnailGallery: () => ({ gallery: [], loadGallery: () => undefined }) }));
+jest.mock('../../../../api/galleryThumbnails', () => ({ useThumbnailGallery: () => ({ gallery: [], loadGallery: () => undefined }) }));
 let mockAnonymous = true;
 jest.mock('../../../../hooks/useStudioAccount', () => ({ useStudioAccount: () => 'anonymous' }));
 jest.mock('../../../../hooks/useStudioCapabilities', () => ({ useStudioStartAvailability: () => ({ available: true, message: null }) }));
 jest.mock('../AIThumbnailsLayout', () => ({ __esModule: true, default: ({ children }: any) => <main>{children}</main> }));
 jest.mock('../../../../api/thumbnailStudio', () => ({ thumbnailStudioApi: {} }));
-jest.mock('../../../common/ThumbnailPackaging', () => ({ ThumbnailStylePicker: () => null }));
 
 const Destination = () => {
   const location = useLocation();
@@ -46,9 +45,9 @@ it.each([
   ['/ai-thumbnails/projects/batch?projects=10000000-0000-4000-8000-000000000001', <StudioBatchReview />, '/ai-thumbnails/projects/batch'],
 ] as const)('offers the AI Thumbnails sign-in (email or wallet) from %s and comes back to it', (url, element, route) => {
   render(<MemoryRouter initialEntries={[url]}><Routes><Route path={route} element={element} /><Route path={SIGN_IN} element={<Destination />} /></Routes></MemoryRouter>);
-  const email = screen.getByRole('link', { name: /Sign In with Email/ });
+  const email = screen.getByRole('link', { name: /Sign in with email/ });
   expect(email).toHaveAttribute('href', SIGN_IN);
-  expect(screen.getByRole('link', { name: /Sign In with Wallet/ })).toHaveAttribute('href', SIGN_IN);
+  expect(screen.getByRole('link', { name: /Sign in with wallet/ })).toHaveAttribute('href', SIGN_IN);
   expectNoGeneralAuthLinks();
   fireEvent.click(email);
   expect(screen.getByTestId('destination').textContent).toBe(SIGN_IN);
@@ -60,12 +59,12 @@ it('sends the old channel profiles page to Settings › Channel style', () => {
   expect(screen.getByTestId('destination')).toHaveTextContent('/ai-thumbnails/settings/style?profile=p-1');
 });
 
-it('the header wallet choice opens the AI Thumbnails sign-in on its wallet section and remembers the project', () => {
+it('the menu wallet choice opens the AI Thumbnails sign-in on its wallet section and remembers the project', () => {
   const url = '/ai-thumbnails/projects/project-1';
-  render(<MemoryRouter initialEntries={[url]}><Routes><Route path="/ai-thumbnails/projects/:id" element={<AIThumbnailsHeader />} /><Route path={SIGN_IN} element={<Destination />} /></Routes></MemoryRouter>);
+  render(<MemoryRouter initialEntries={[url]}><Routes><Route path="/ai-thumbnails/projects/:id" element={<AccountMenu shape="icon" onHelp={() => undefined} />} /><Route path={SIGN_IN} element={<Destination />} /></Routes></MemoryRouter>);
   fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
   expectNoGeneralAuthLinks();
-  fireEvent.click(screen.getByRole('link', { name: /Sign In with Wallet/ }));
+  fireEvent.click(screen.getByRole('link', { name: /Sign in with wallet/ }));
   expect(screen.getByTestId('destination').textContent).toBe(`${SIGN_IN} (wallet)`);
   expect(readStudioAuthOrigin()).toMatchObject({ destination: url, intent: 'sign-in' });
 });
@@ -73,9 +72,9 @@ it('the header wallet choice opens the AI Thumbnails sign-in on its wallet secti
 it('saves the generator draft before opening the AI Thumbnails sign-in', () => {
   const persist = () => saveStudioDraft('draft-header', { videoTitle: 'My idea', creatorHook: '', description: '', direction: '', headline: '', format: 'landscape', count: 1, quality: 'high', includeFace: false, niche: null, savedStyleHasLogo: false, localFiles: [] });
   window.addEventListener(SAVE_STUDIO_DRAFT_EVENT, persist);
-  render(<MemoryRouter initialEntries={['/ai-thumbnails/generate']}><Routes><Route path="/ai-thumbnails/generate" element={<AIThumbnailsHeader />} /><Route path={SIGN_IN} element={<Destination />} /></Routes></MemoryRouter>);
+  render(<MemoryRouter initialEntries={['/ai-thumbnails/generate']}><Routes><Route path="/ai-thumbnails/generate" element={<AccountMenu shape="icon" onHelp={() => undefined} />} /><Route path={SIGN_IN} element={<Destination />} /></Routes></MemoryRouter>);
   fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
-  fireEvent.click(screen.getByRole('link', { name: /Sign In with Email/ }));
+  fireEvent.click(screen.getByRole('link', { name: /Sign in with email/ }));
   expect(screen.getByTestId('destination').textContent).toBe(SIGN_IN);
   // Back on the create page afterwards, which restores this tab's saved brief.
   expect(readStudioAuthOrigin()).toMatchObject({ destination: '/ai-thumbnails/generate?draft=draft-header' });
@@ -84,9 +83,9 @@ it('saves the generator draft before opening the AI Thumbnails sign-in', () => {
 });
 
 it('the thumbnail audit page comes back to itself', () => {
-  render(<MemoryRouter initialEntries={['/ai-thumbnails/audit']}><AIThumbnailsHeader /></MemoryRouter>);
+  render(<MemoryRouter initialEntries={['/ai-thumbnails/audit']}><AccountMenu shape="icon" onHelp={() => undefined} /></MemoryRouter>);
   fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
-  fireEvent.click(screen.getByRole('link', { name: /Sign In with Email/ }));
+  fireEvent.click(screen.getByRole('link', { name: /Sign in with email/ }));
   expect(readStudioAuthOrigin()).toMatchObject({ destination: '/ai-thumbnails/audit' });
 });
 
@@ -99,7 +98,7 @@ it.each([
   mockAnonymous = false;
   render(<MemoryRouter initialEntries={[url]}><Routes><Route path={route} element={element} /></Routes></MemoryRouter>);
   expect(screen.getByRole('status')).toHaveTextContent('Loading your account');
-  expect(screen.queryByRole('link', { name: /Sign In with Email/ })).not.toBeInTheDocument();
+  expect(screen.queryByRole('link', { name: /Sign in with email/ })).not.toBeInTheDocument();
 });
 
 it.each([
@@ -109,9 +108,9 @@ it.each([
   ['/ai-thumbnails/settings/credits', <SettingsPage />],
 ] as const)('offers the AI Thumbnails sign-in on %s and comes back to it', (url, element) => {
   render(<MemoryRouter initialEntries={[url]}><Routes><Route path={url} element={element} /><Route path={SIGN_IN} element={<Destination />} /></Routes></MemoryRouter>);
-  expect(screen.getByRole('link', { name: /Sign In with Email/ })).toHaveAttribute('href', SIGN_IN);
+  expect(screen.getByRole('link', { name: /Sign in with email/ })).toHaveAttribute('href', SIGN_IN);
   expectNoGeneralAuthLinks();
-  fireEvent.click(screen.getByRole('link', { name: /Sign In with Wallet/ }));
+  fireEvent.click(screen.getByRole('link', { name: /Sign in with wallet/ }));
   expect(screen.getByTestId('destination').textContent).toBe(`${SIGN_IN} (wallet)`);
   expect(readStudioAuthOrigin()).toMatchObject({ destination: url, intent: 'sign-in' });
 });

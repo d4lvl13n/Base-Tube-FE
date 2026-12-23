@@ -1,3 +1,4 @@
+import { errors } from "../studio/copy/errors";
 /** A Studio error read from a binary (blob) response, keeping the server's code and advice. */
 export class StudioRequestError extends Error {
   constructor(
@@ -24,11 +25,11 @@ export async function studioBlobError(blob: Blob): Promise<StudioRequestError> {
     const body = JSON.parse(await readText(blob));
     return new StudioRequestError(
       body.error?.code || "EXPORT_FAILED",
-      body.error?.message || "Export unavailable.",
+      body.error?.message || errors.exportFailed,
       body.error?.details,
     );
   } catch {
-    return new StudioRequestError("EXPORT_FAILED", "Export unavailable.");
+    return new StudioRequestError("EXPORT_FAILED", errors.exportFailed);
   }
 }
 /**
@@ -37,29 +38,27 @@ export async function studioBlobError(blob: Blob): Promise<StudioRequestError> {
  * solved by sending the same request again.
  */
 export const STUDIO_GENERIC_ERROR_MESSAGES: Readonly<Record<string, string>> = {
-  FORBIDDEN: "This account cannot do this. Your saved work is unchanged.",
-  CONFLICT: "This changed in the meantime. Reload the page, then try again.",
-  UNPROCESSABLE_REQUEST: "The Studio cannot process this request. Your saved work is unchanged.",
+  FORBIDDEN: errors.forbidden,
+  CONFLICT: errors.conflict,
+  UNPROCESSABLE_REQUEST: errors.unprocessable,
 };
 /** Readable text for an HTTP failure that carries no Studio message: what happened and what to do. */
 export function studioStatusMessage(status: number | undefined): string {
-  if (status === 401) return "Your session has ended. Sign in again, then try again.";
+  if (status === 401) return errors.signedOut;
   if (status === 403) return STUDIO_GENERIC_ERROR_MESSAGES.FORBIDDEN;
-  if (status === 404) return "This could not be found. It may have been removed.";
+  if (status === 404) return errors.notFound;
   if (status === 409) return STUDIO_GENERIC_ERROR_MESSAGES.CONFLICT;
-  if (status === 413) return "This file is too large. Choose a smaller one.";
+  if (status === 413) return errors.tooLarge;
   if (status === 422) return STUDIO_GENERIC_ERROR_MESSAGES.UNPROCESSABLE_REQUEST;
   if (status === 429) return studioRateLimitMessage();
   return STUDIO_SERVER_ERROR_MESSAGE;
 }
 /** A 5xx, or a failure the page cannot name. */
-export const STUDIO_SERVER_ERROR_MESSAGE =
-  "The Studio could not answer just now. Your saved work is safe — try again in a moment.";
+export const STUDIO_SERVER_ERROR_MESSAGE: string = errors.server;
 /** No answer at all (offline, blocked, DNS). */
-export const STUDIO_NETWORK_ERROR_MESSAGE =
-  "We could not reach base.tube. Check your connection, then try again.";
+export const STUDIO_NETWORK_ERROR_MESSAGE = errors.network;
 /** The request gave up waiting. */
-export const STUDIO_TIMEOUT_MESSAGE = "This is taking too long to answer. Try again in a moment.";
+export const STUDIO_TIMEOUT_MESSAGE = errors.timeout;
 /** Axios' own wording for a failed request: never shown as a message. */
 const TRANSPORT_WORDING =
   /^(request failed with status code \d+|network error|timeout of \d+ms exceeded|timeout exceeded|canceled|cancelled|aborted)$/i;
@@ -137,13 +136,8 @@ export function studioRetryAfterSeconds(headers: unknown, now = Date.now()): num
   }
   return null;
 }
-const unit = (count: number, word: string) => `${count} ${word}${count === 1 ? "" : "s"}`;
-/** "Too many requests — try again in a moment", with the wait when the response gives it. */
-export function studioRateLimitMessage(seconds: number | null = null): string {
-  if (!seconds) return "Too many requests — try again in a moment.";
-  const wait = seconds < 60 ? unit(seconds, "second") : unit(Math.ceil(seconds / 60), "minute");
-  return `Too many requests — try again in ${wait}.`;
-}
+/** With the wait, when the response gives it. */
+export const studioRateLimitMessage = (seconds: number | null = null): string => errors.tooMany(seconds);
 /**
  * A 429 from a request-rate limit (uploads, imports, exports, YouTube source)
  * as a StudioRequestError with the wait, whatever the body is
@@ -171,8 +165,7 @@ export function studioSuggestedExport(error: unknown): StudioExportChoice | null
     : null;
 }
 /** "JPEG, YouTube size" */
-export const studioExportChoiceLabel = (choice: StudioExportChoice) =>
-  `${choice.format === "jpeg" ? "JPEG" : "PNG"}, ${choice.size === "youtube" ? "YouTube size" : "original size"}`;
+export const studioExportChoiceLabel = (choice: StudioExportChoice) => errors.exportChoice(choice.format, choice.size);
 /** Download failures show the server's message (for example EXPORT_TOO_LARGE advice). */
 export function studioDownloadErrorMessage(error: unknown): string {
   if (error instanceof StudioRequestError) return error.message;
@@ -182,5 +175,5 @@ export function studioDownloadErrorMessage(error: unknown): string {
     ?.response?.data?.error?.message;
   return typeof message === "string" && message
     ? message
-    : "Could not download this image. Please try again.";
+    : errors.downloadFailed;
 }

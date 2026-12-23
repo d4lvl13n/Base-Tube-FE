@@ -15,9 +15,10 @@ import { resetStudioFunnelRunnerForTests } from '../../../../utils/studioFunnelR
 import { noteStudioAuthStart, openStudioWelcome, readStudioWelcome } from '../../../../utils/studioWelcome';
 import { studioCreateUrlForAudit, rememberCreditsReturn, creditsReturnDestination, loadStudioCreateDraft, loadStudioDraft, SAVE_STUDIO_DRAFT_EVENT, saveStudioDraft, StudioDraft } from '../../../../utils/studioDraft';
 import { startStudioAuth } from '../../../../utils/studioAuth';
+import { Dialog } from '../../../../studio/ui';
 
 let mockAccount = 'anonymous';
-jest.mock('../components/studio/StudioTemplateDrawer', () => ({ StudioTemplateButton: () => null }));
+jest.mock('../../../../studio/create/TemplateRow', () => ({ TemplateRow: () => null }));
 jest.mock('../../../../hooks/useStudioAccount', () => ({
   useStudioAccount: () => mockAccount,
   useStudioAccountState: () => ({ account: mockAccount, resolved: true, email: null }),
@@ -46,10 +47,7 @@ jest.mock('../../../../api/thumbnailStudio', () => ({
   downloadStudioBlob: jest.fn(),
 }));
 jest.mock('../AIThumbnailsLayout', () => ({ __esModule: true, default: ({ children }: any) => <main>{children}</main> }));
-jest.mock('../../../common/ThumbnailPackaging', () => ({ ThumbnailStylePicker: () => null }));
-jest.mock('../../../common/ThumbnailLogoPicker', () => ({ ThumbnailLogoPicker: () => null }));
 jest.mock('../../../common/ThumbnailSubjectPicker', () => ({ ThumbnailSubjectPicker: () => null }));
-jest.mock('../components/ThumbnailFormatSelector', () => ({ ThumbnailFormatSelector: () => null }));
 
 const studio = thumbnailStudioApi as jest.Mocked<typeof thumbnailStudioApi>;
 const draft: StudioDraft = { videoTitle: 'Draft idea', creatorHook: '', description: '', direction: '', headline: '', format: 'landscape', quality: 'high', count: 2, niche: null, includeFace: false, savedStyleHasLogo: false, localFiles: [] };
@@ -127,22 +125,21 @@ afterEach(() => client.clear());
 
 it('asks for a nonblank idea before opening the account gate', () => {
   render(app());
-  const button = screen.getByRole('button', { name: 'Create a free account to generate' });
+  const button = screen.getByRole('button', { name: 'Create a free account' });
   expect(button).toBeDisabled();
-  expect(screen.getByText('Enter a video title or idea to continue.')).toBeInTheDocument();
   fireEvent.change(screen.getByLabelText('Video title or idea'), { target: { value: '   ' } });
   expect(button).toBeDisabled();
   fireEvent.change(screen.getByLabelText('Video title or idea'), { target: { value: 'Floor is lava' } });
   expect(button).toBeEnabled();
 });
 
-it('a visitor\'s "Create a free account to generate" → the gate → the AI Thumbnails sign-up in place → continue, no onboarding → credits confirmed once → the brief on the signed-in create page, nothing started', async () => {
+it('a visitor\'s "Create a free account" → the gate → the AI Thumbnails sign-up in place → continue, no onboarding → credits confirmed once → the brief on the signed-in create page, nothing started', async () => {
   localStorage.setItem('pending_referral_code', 'FRIEND');
   const visit = render(app());
   fireEvent.change(screen.getByLabelText('Video title or idea'), { target: { value: 'Draft idea' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Create a free account to generate' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Create a free account' }));
   const gate = await screen.findByRole('dialog');
-  expect(gate).toHaveTextContent('Generating needs a free account');
+  expect(within(gate).getByRole('heading', { name: 'Create your free account' })).toBeInTheDocument();
   // The welcome credits depend on a verified email: never promised unconditionally.
   expect(await within(gate).findByText('50 free credits')).toBeInTheDocument();
   expect(gate).toHaveTextContent('New accounts get 50 free credits once the email is verified.');
@@ -177,12 +174,12 @@ it('a visitor\'s "Create a free account to generate" → the gate → the AI Thu
   expect(dialog).toHaveTextContent('You now have 50 credits.');
   // Back on the create page it left, signed in: the brief, and the one-click Generate at its price.
   expect(await screen.findByLabelText('Video title or idea')).toHaveValue('Draft idea');
-  expect(await screen.findByRole('button', { name: 'Generate 2 concepts · 30 credits' })).toBeInTheDocument();
   expect(screen.queryByTestId('where')).not.toBeInTheDocument();
   expectNothingStarted();
   expect(confirmSignup).toHaveBeenCalledTimes(1);
   fireEvent.click(within(dialog).getByRole('button', { name: 'Continue' }));
   await waitFor(() => expect(loadEmailGate()).toBeNull());
+  expect(await screen.findByRole('button', { name: 'Create 2 thumbnails 30 credits' })).toBeInTheDocument();
   // Its welcome card (shown by the AI Thumbnails layout) knows the sign-up and the credits.
   expect(openStudioWelcome('clerk:new-creator', Date.now())).toBe(true);
   expect(readStudioWelcome('clerk:new-creator')).toEqual({ credits: 50, arrivesOn: null });
@@ -287,7 +284,7 @@ it('closing a refused gate keeps the welcome credits reachable from AI Thumbnail
   fireEvent.click(within(gate).getAllByRole('button', { name: 'Close' })[1]);
   expect(loadEmailGate()).toMatchObject({ phase: 'refused', retryable: true, open: false });
   const prompt = await screen.findByRole('region', { name: 'Welcome credits' });
-  fireEvent.click(within(prompt).getByRole('button', { name: 'Finish claiming your 50 free credits' }));
+  fireEvent.click(within(prompt).getByRole('button', { name: 'Add my 50 free credits' }));
   expect(await screen.findByText('50 credits added')).toBeInTheDocument();
   expect(confirmSignup).toHaveBeenCalledTimes(2);
   expect(screen.queryByRole('region', { name: 'Welcome credits' })).not.toBeInTheDocument();
@@ -297,7 +294,7 @@ it('the welcome credits reminder can be dismissed, and a wallet refusal leaves n
   saveEmailGate({ reason: 'generate', open: false, updatedAt: Date.now(), phase: 'refused', marketingConsent: false, signUpStartedAt: null, code: 'NETWORK_ERROR', cause: null, retryable: true, account: 'clerk:maker' });
   mockAccount = 'clerk:maker';
   const view = render(app('/ai-thumbnails/projects'));
-  fireEvent.click(within(await screen.findByRole('region', { name: 'Welcome credits' })).getByRole('button', { name: 'Dismiss' }));
+  fireEvent.click(within(await screen.findByRole('region', { name: 'Welcome credits' })).getByRole('button', { name: 'Not now' }));
   expect(screen.queryByRole('region', { name: 'Welcome credits' })).not.toBeInTheDocument();
   expect(loadEmailGate()).toMatchObject({ phase: 'refused', retryable: true });
   view.unmount();
@@ -372,7 +369,7 @@ it('a restored draft survives the in-place sign-up without a reload (no StrictMo
   expect(screen.getByLabelText('Video title or idea')).toHaveValue('Draft idea');
   // Not consumed on arrival: nothing was edited yet.
   expect(loadStudioDraft('restored-draft')?.draft.videoTitle).toBe('Draft idea');
-  fireEvent.click(screen.getByRole('button', { name: 'Create a free account to generate' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Create a free account' }));
   const gate = await screen.findByRole('dialog');
   const saved = jest.fn();
   window.addEventListener(SAVE_STUDIO_DRAFT_EVENT, saved);
@@ -385,9 +382,11 @@ it('a restored draft survives the in-place sign-up without a reload (no StrictMo
   mockAccount = 'clerk:new-creator';
   fireEvent.click(within(gate).getByRole('button', { name: 'Finish Clerk sign-up' }));
   view.rerender(plainApp('/ai-thumbnails/generate?draft=restored-draft'));
-  expect(await screen.findByRole('button', { name: 'Generate 2 concepts · 30 credits' })).toBeInTheDocument();
-  expect(screen.getByLabelText('Video title or idea')).toHaveValue('Draft idea');
   await waitFor(() => expect(confirmSignup).toHaveBeenCalledTimes(1));
+  // The credits first, then the page behind.
+  fireEvent.click(await screen.findByRole('button', { name: 'Continue' }));
+  expect(await screen.findByRole('button', { name: 'Create 2 thumbnails 30 credits' })).toBeInTheDocument();
+  expect(screen.getByLabelText('Video title or idea')).toHaveValue('Draft idea');
   expect(confirmSignup).toHaveBeenCalledWith({ marketingConsent: false, fingerprint: 'fingerprint-1' });
   expectNothingStarted();
 });
@@ -417,7 +416,7 @@ it('"I already have an account" shows the AI Thumbnails sign-in in place and the
   expect(within(gate).getAllByRole('link').map(link => link.getAttribute('href'))).toEqual(['/ai-thumbnails/sign-in', '/ai-thumbnails/sign-in']);
   fireEvent.click(within(gate).getByRole('link', { name: 'Sign in with a wallet' }));
   // The AI Thumbnails sign-in page, on its wallet section; the gate waits there, hidden.
-  expect(await screen.findByRole('heading', { name: 'Sign in with a wallet' })).toHaveFocus();
+  expect(await screen.findByRole('button', { name: 'Sign in with a wallet' })).toHaveFocus();
   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   expect(loadEmailGate()).toMatchObject({ phase: 'awaiting_sign_in', open: true });
   expect(loadStudioDraft('gate-draft')?.draft.videoTitle).toBe('Draft idea');
@@ -480,16 +479,17 @@ describe('gate focus and keyboard', () => {
   it('focuses the main action, hides the page behind, keeps Tab inside and gives focus back on close', async () => {
     inRoot(app());
     fireEvent.change(screen.getByLabelText('Video title or idea'), { target: { value: 'My next video' } });
-    const opener = screen.getByRole('button', { name: 'Create a free account to generate' });
+    const opener = screen.getByRole('button', { name: 'Create a free account' });
     opener.focus();
     fireEvent.click(opener);
     const gate = await screen.findByRole('dialog');
-    fireEvent.click(gate.parentElement!.parentElement!, { detail: 2 });
+    // The second press of a double-click on the opener lands outside the new window: it stays.
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 20)); });
+    fireEvent.pointerDown(gate.parentElement!);
     expect(screen.getByRole('dialog')).toBe(gate);
     const create = within(gate).getByRole('button', { name: 'Create my free account' });
     await waitFor(() => expect(create).toHaveFocus());
     const root = document.getElementById('root')!;
-    expect(root).toHaveAttribute('inert');
     expect(root).toHaveAttribute('aria-hidden', 'true');
     const last = within(gate).getByRole('button', { name: 'I already have an account' });
     last.focus();
@@ -497,38 +497,55 @@ describe('gate focus and keyboard', () => {
     expect(within(gate).getByRole('button', { name: 'Close' })).toHaveFocus();
     fireEvent.keyDown(document.activeElement!, { key: 'Tab', shiftKey: true });
     expect(last).toHaveFocus();
-    // Escape outside the window does nothing; inside it closes the window.
-    fireEvent.keyDown(document.body, { key: 'Escape' });
-    expect(loadEmailGate()).toMatchObject({ open: true });
-    fireEvent.keyDown(last, { key: 'Escape' });
+    // The page behind cannot take the focus.
+    opener.focus();
+    expect(gate).toContainElement(document.activeElement as HTMLElement);
+    fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
     await waitFor(() => expect(loadEmailGate()).toBeNull());
-    expect(root).not.toHaveAttribute('inert');
     expect(root).not.toHaveAttribute('aria-hidden');
     // Opened from a button of the page: focus goes back to it.
     await waitFor(() => expect(opener).toHaveFocus());
   });
 
-  it('starts each step on its heading or main action, also after a redirect, and never takes the focus from another window', async () => {
+  it('a click outside, once the window is there, closes it', async () => {
     pendingGate('sign-up', false, true);
     inRoot(app('/'));
     const gate = await screen.findByRole('dialog');
-    await waitFor(() => expect(within(gate).getByRole('heading', { name: 'Create your free account' })).toHaveFocus());
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 20)); });
+    const now = jest.spyOn(Date, 'now').mockReturnValue(Date.now() + 600);
+    fireEvent.pointerDown(gate.parentElement!);
+    now.mockRestore();
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  });
+
+  it('starts each step on its heading or main action, also after a redirect, and never takes the focus from another window', async () => {
+    let openAbove = (_open: boolean) => undefined as void;
+    function Above() {
+      const [open, setOpen] = React.useState(false);
+      openAbove = setOpen;
+      return <Dialog open={open} onOpenChange={setOpen} title="Another window"><input aria-label="Other field" /></Dialog>;
+    }
+    const onTitle = (name: string | RegExp) =>
+      waitFor(() => expect(screen.getByRole('heading', { name })).toContainElement(document.activeElement as HTMLElement));
+    pendingGate('sign-up', false, true);
+    inRoot(<>{app('/')}<Above /></>);
+    await screen.findByRole('dialog');
+    await onTitle('Create your free account');
     // Another window opens above the gate and takes the focus.
-    const other = document.createElement('div');
-    other.setAttribute('role', 'dialog');
-    const otherInput = document.createElement('input');
-    other.appendChild(otherInput);
-    document.body.appendChild(other);
-    otherInput.focus();
+    act(() => openAbove(true));
+    const other = await screen.findByRole('dialog', { name: 'Another window' });
+    const field = within(other).getByRole('textbox', { name: 'Other field' });
+    field.focus();
     act(() => saveEmailGate({ reason: 'generate', open: true, updatedAt: Date.now(), phase: 'confirming', marketingConsent: false, signUpStartedAt: null, account: null }));
-    expect(otherInput).toHaveFocus();
-    fireEvent.keyDown(otherInput, { key: 'Escape' });
+    expect(field).toHaveFocus();
+    // Escape closes the window on top only.
+    fireEvent.keyDown(field, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Another window' })).not.toBeInTheDocument());
     expect(loadEmailGate()).toMatchObject({ phase: 'confirming', open: true });
-    other.remove();
     act(() => saveEmailGate({ reason: 'generate', open: true, updatedAt: Date.now(), phase: 'granted', credits: 50, balance: 50, granted: true, alreadyGranted: false, deferred: false, grantOn: null, account: null }));
     await waitFor(() => expect(within(screen.getByRole('dialog')).getByRole('button', { name: 'Continue' })).toHaveFocus());
     act(() => saveEmailGate({ reason: 'generate', open: true, updatedAt: Date.now(), phase: 'refused', marketingConsent: false, signUpStartedAt: null, account: null, code: 'NETWORK_ERROR', cause: null, retryable: true }));
-    await waitFor(() => expect(within(screen.getByRole('dialog')).getByRole('heading', { name: /signed in/ })).toHaveFocus());
+    await onTitle(/signed in/);
   });
 });
 
@@ -538,25 +555,25 @@ it('keeps the audit image, topic, video and edited direction through signup and 
     { image, videoId: 'abcdefghijk', niche: 'Photo' })!;
   expect(path).toMatch(/^\/ai-thumbnails\/generate\?draft=[\w-]+$/);
   const visit = render(app(path));
-  expect(screen.getByAltText('Audited thumbnail')).toHaveAttribute('src', image);
-  fireEvent.change(screen.getByLabelText('Visual direction'), { target: { value: 'More light' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Create a free account to generate' }));
+  expect(screen.getByAltText('Thumbnail you audited')).toHaveAttribute('src', image);
+  fireEvent.change(screen.getByLabelText('What the image shows'), { target: { value: 'More light' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Create a free account' }));
   const gate = await screen.findByRole('dialog');
   fireEvent.click(await within(gate).findByRole('button', { name: 'Create my free account' }));
   visit.unmount();
   reload();
   mockAccount = 'clerk:new-creator';
   const signedIn = render(app(CONTINUE));
-  expect(await screen.findByLabelText('Visual direction')).toHaveValue('More light');
+  expect(await screen.findByLabelText('What the image shows')).toHaveValue('More light');
   expect(loadStudioDraft()).toBeNull();
   expect(loadStudioCreateDraft(mockAccount)?.brief.overrides.rules).toEqual({ additional: ['Channel topic: Photo'] });
   rememberCreditsReturn(path);
   signedIn.unmount();
   reload();
   render(app(creditsReturnDestination()));
-  expect(await screen.findByAltText('Audited thumbnail')).toHaveAttribute('src', image);
-  expect(screen.getByText('Use the reviewed video')).toBeInTheDocument();
-  expect(screen.getByLabelText('Visual direction')).toHaveValue('More light');
+  expect(await screen.findByAltText('Thumbnail you audited')).toHaveAttribute('src', image);
+  expect(screen.getByText('Start from the video you reviewed')).toBeInTheDocument();
+  expect(screen.getByLabelText('What the image shows')).toHaveValue('More light');
   expectNothingStarted();
 });
 

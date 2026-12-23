@@ -18,9 +18,7 @@ jest.mock("../../../../api/ctr", () => ({
 jest.mock("../VisitorCreatePage", () => ({ __esModule: true, default: () => <p>Visitor create screen</p> }));
 jest.mock("../AIThumbnailsLayout", () => ({ __esModule: true, default: ({ children }: any) => <>{children}</> }));
 jest.mock("../StudioCreatePage", () => ({ __esModule: true, default: () => <p>Studio create screen</p> }));
-jest.mock("../components/ThumbnailFormatSelector", () => ({ ThumbnailFormatSelector: () => null }));
 jest.mock("../components/BuyCreditsModal", () => ({ BuyCreditsModal: () => null }));
-jest.mock("../components/ThumbnailDetailDrawer", () => ({ ThumbnailDetailDrawer: () => null }));
 const draft = {
   videoTitle: "Wallet creator video", creatorHook: "", description: "", direction: "", headline: "",
   format: "landscape" as const, quality: "high" as const, count: 2,

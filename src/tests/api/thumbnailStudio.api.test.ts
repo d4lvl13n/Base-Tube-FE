@@ -119,7 +119,7 @@ it.each([
 });
 it("never shows the transport's text: an HTTP failure without a Studio message, no answer, a timeout or an internal error", () => {
   expect(studioError({ response: { status: 502, data: "<html>" }, message: "Request failed with status code 502" }))
-    .toEqual({ code: "NETWORK_ERROR", message: "The Studio could not answer just now. Your saved work is safe — try again in a moment.", status: 502 });
+    .toEqual({ code: "NETWORK_ERROR", message: "The Studio could not answer just now. Your saved work is safe. Try again in a moment.", status: 502 });
   expect(studioError({ response: { status: 403, data: {} }, message: "Request failed with status code 403" }).message)
     .toBe("This account cannot do this. Your saved work is unchanged.");
   expect(studioError(Object.assign(new Error("Network Error"), { isAxiosError: true })))
@@ -127,11 +127,11 @@ it("never shows the transport's text: an HTTP failure without a Studio message, 
   expect(studioError(Object.assign(new Error("timeout of 600000ms exceeded"), { isAxiosError: true, code: "ECONNABORTED" })).message)
     .toBe("This is taking too long to answer. Try again in a moment.");
   expect(studioError({ response: { status: 500, data: { error: { code: "INTERNAL_ERROR", message: "SequelizeDatabaseError: column x" } } } }).message)
-    .toBe("The Studio could not answer just now. Your saved work is safe — try again in a moment.");
+    .toBe("The Studio could not answer just now. Your saved work is safe. Try again in a moment.");
   // Errors raised by the page keep their own words; a programming error never shows.
   expect(studioError(new Error("Review the brief first.")).message).toBe("Review the brief first.");
   expect(studioError(new TypeError("Cannot read properties of undefined")).message)
-    .toBe("The Studio could not answer just now. Your saved work is safe — try again in a moment.");
+    .toBe("The Studio could not answer just now. Your saved work is safe. Try again in a moment.");
 });
 it("names the HTTP status and code for developers only", () => {
   const { studioTechnicalDetail } = jest.requireActual("../../api/studioErrors");
@@ -150,7 +150,7 @@ it("keeps the server's code and advice when an export is refused", async () => {
   expect(failure).toMatchObject({ code: "EXPORT_TOO_LARGE", message: body.error.message, details: body.error.details });
   expect(studioError(failure)).toEqual({ code: "EXPORT_TOO_LARGE", message: body.error.message });
   expect(studioDownloadErrorMessage(failure)).toBe(body.error.message);
-  expect(studioDownloadErrorMessage(new Error("Network Error"))).toBe("Could not download this image. Please try again.");
+  expect(studioDownloadErrorMessage(new Error("Network Error"))).toBe("Could not download this image. Try again.");
 });
 describe("request-rate limits (uploads, imports, exports, YouTube source)", () => {
   const limitedBody = (json: boolean) => json
@@ -168,15 +168,15 @@ describe("request-rate limits (uploads, imports, exports, YouTube source)", () =
     (method === "get" ? http.get : http.post).mockRejectedValueOnce(limited(json));
     const failure = await (call as () => Promise<unknown>)().catch(error => error);
     expect(failure).toBeInstanceOf(StudioRequestError);
-    expect(failure).toMatchObject({ code: "RATE_LIMIT_EXCEEDED", message: "Too many requests — try again in 2 minutes." });
-    expect(studioError(failure).message).toBe("Too many requests — try again in 2 minutes.");
-    expect(studioDownloadErrorMessage(failure)).toBe("Too many requests — try again in 2 minutes.");
+    expect(failure).toMatchObject({ code: "RATE_LIMIT_EXCEEDED", message: "Too many requests. Try again in 2 minutes." });
+    expect(studioError(failure).message).toBe("Too many requests. Try again in 2 minutes.");
+    expect(studioDownloadErrorMessage(failure)).toBe("Too many requests. Try again in 2 minutes.");
   });
   it("says to wait a moment when the response gives no wait the page can read", async () => {
     http.get.mockRejectedValueOnce(limited(false, {}));
     const failure = await thumbnailStudioApi.exportVersion("version-id", "png", "original").catch(error => error);
-    expect(failure.message).toBe("Too many requests — try again in a moment.");
-    expect(studioError({ response: { status: 429, headers: { "retry-after": "30" }, data: {} } }).message).toBe("Too many requests — try again in 30 seconds.");
+    expect(failure.message).toBe("Too many requests. Try again in a moment.");
+    expect(studioError({ response: { status: 429, headers: { "retry-after": "30" }, data: {} } }).message).toBe("Too many requests. Try again in 30 seconds.");
   });
 });
 it("creates and starts with the displayed total and the persistent request key", async () => {

@@ -67,7 +67,7 @@ afterEach(() => {
 function Step({ available, state, onRun }: { available: number; state?: typeof refused; onRun: () => void }) {
   return (
     <StudioCreditsScope availableCredits={available}>
-      <StudioPaidAction label="Generate 3 concepts" credits={45} actionKey="generate:3:high" availableCredits={available} state={state} onRun={onRun} />
+      <StudioPaidAction label="Create 3 thumbnails" credits={45} actionKey="generate:3:high" availableCredits={available} state={state} onRun={onRun} />
     </StudioCreditsScope>
   );
 }
@@ -82,33 +82,33 @@ it("after a pack bought on Stripe, offers the refused action again as one priced
   packs.createCheckout.mockResolvedValue({ sessionId: "cs_1", url: "https://checkout.stripe.test/cs_1", pack: {} as any });
   const onRun = jest.fn();
   const { unmount } = page(<Step available={50} state={refused} onRun={onRun} />);
-  fireEvent.click(within(screen.getByRole("alert")).getByRole("button", { name: "Buy credits" }));
+  fireEvent.click(within(screen.getByRole("alert")).getByRole("button", { name: "Get credits" }));
   const dialog = await screen.findByRole("dialog", { name: "Get more credits" });
-  fireEvent.click(await within(dialog).findByRole("button", { name: /Continue to secure checkout · \$14\.99/ }));
+  fireEvent.click(await within(dialog).findByRole("button", { name: "Buy 200 credits for $14.99" }));
   await waitFor(() => expect(packs.createCheckout).toHaveBeenCalledWith("pro", PAGE, undefined));
   await waitFor(() => expect(window.location.href).toBe("https://checkout.stripe.test/cs_1"));
-  expect(readPendingPaidAction(PAGE)).toEqual({ id: "generate:3:high", label: "Generate 3 concepts", credits: 45, availableBefore: 50 });
+  expect(readPendingPaidAction(PAGE)).toEqual({ id: "generate:3:high", label: "Create 3 thumbnails", credits: 45, availableBefore: 50 });
   unmount();
 
   // Back from Stripe: the page loads again with the new balance.
   page(<Step available={250} onRun={onRun} />);
-  expect(screen.getByRole("status")).toHaveTextContent("Your credits arrived —");
-  const button = screen.getByRole("button", { name: "Generate 3 concepts · 45 credits" });
+  expect(screen.getByRole("status")).toHaveTextContent("Your credits arrived.");
+  const button = screen.getByRole("button", { name: "Create 3 thumbnails 45 credits" });
   expect(onRun).not.toHaveBeenCalled();
   fireEvent.click(button);
   expect(onRun).toHaveBeenCalledTimes(1);
-  expect(screen.queryByText("Your credits arrived —")).not.toBeInTheDocument();
+  expect(screen.queryByText("Your credits arrived.")).not.toBeInTheDocument();
   expect(readPendingPaidAction(PAGE)).toBeNull();
 });
 
 it("says nothing arrived when the balance is not higher (checkout cancelled)", () => {
   sessionStorage.setItem(
     "thumbnail-studio:pending-action:v1",
-    JSON.stringify({ id: "generate:3:high", label: "Generate 3 concepts", credits: 45, path: PAGE, availableBefore: 50, at: Date.now() }),
+    JSON.stringify({ id: "generate:3:high", label: "Create 3 thumbnails", credits: 45, path: PAGE, availableBefore: 50, at: Date.now() }),
   );
   page(<Step available={50} onRun={jest.fn()} />);
-  expect(screen.queryByText("Your credits arrived —")).not.toBeInTheDocument();
-  expect(screen.getByRole("button", { name: "Generate 3 concepts · 45 credits" })).toBeEnabled();
+  expect(screen.queryByText("Your credits arrived.")).not.toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Create 3 thumbnails 45 credits" })).toBeEnabled();
 });
 
 it("after an upgrade in the same window, closes it and gives the action's own button back without running it", async () => {
@@ -117,8 +117,9 @@ it("after an upgrade in the same window, closes it and gives the action's own bu
   billing.upgrade.mockResolvedValue({ ...onCreator, upgradeTo: null } as any);
   const onRun = jest.fn();
   const view = page(<Step available={50} state={refused} onRun={onRun} />);
-  fireEvent.click(within(screen.getByRole("alert")).getByRole("button", { name: "Buy credits" }));
-  fireEvent.click(await screen.findByRole("button", { name: "Upgrade to Pro · pay $12.40 now" }));
+  fireEvent.click(within(screen.getByRole("alert")).getByRole("button", { name: "Get credits" }));
+  fireEvent.click(await screen.findByRole("radio", { name: /Upgrade to Pro.*\$12\.40 now/ }));
+  fireEvent.click(screen.getByRole("button", { name: "Upgrade to Pro, pay $12.40 now" }));
   await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
   expect(billing.upgrade).toHaveBeenCalledWith({ planId: "pro", prorationDate: 111 });
 
@@ -130,9 +131,9 @@ it("after an upgrade in the same window, closes it and gives the action's own bu
       </MemoryRouter>
     </QueryClientProvider>,
   );
-  expect(await screen.findByText("Your credits arrived —")).toBeInTheDocument();
+  expect(await screen.findByText("Your credits arrived.")).toBeInTheDocument();
   expect(screen.queryByText(/Not enough credits/)).not.toBeInTheDocument();
   expect(onRun).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByRole("button", { name: "Generate 3 concepts · 45 credits" }));
+  fireEvent.click(screen.getByRole("button", { name: "Create 3 thumbnails 45 credits" }));
   expect(onRun).toHaveBeenCalledTimes(1);
 });

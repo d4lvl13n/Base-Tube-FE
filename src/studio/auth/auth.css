@@ -1,0 +1,187 @@
+/*
+ * The account forms in the Studio's look: the sign-up form and the wallet button are shared
+ * with the rest of base.tube, which keeps its own look for them. Every rule stays under
+ * `.st-auth`. Clerk's own screens are styled through its appearance options (clerkLook.ts).
+ */
+
+/* The page (or the window) already has the title: the first step does not say it twice. */
+.st-auth .cl-signIn-start .cl-header,
+.st-auth .cl-signUp-start .cl-header,
+.st-auth > section:has(input[name='email']) > h2 {
+  display: none;
+}
+
+/* The full pages have their own link to the other form, under the wallet. */
+.st-auth-page > section > p:last-child { display: none; }
+/* No second way in once a code is asked. */
+.st-auth:has(input[name='code']) + .st-auth-wallet { display: none; }
+
+/* ---- The sign-up form (VerifiedEmailSignUp) ---- */
+.st-auth > section {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: rgb(var(--st-fg-2));
+  font-size: 0.875rem;
+}
+.st-auth > section:has(input[name='email']) > h2 + * { margin-top: 0 !important; }
+.st-auth > section > h2 {
+  font-size: 1rem;
+  font-weight: 600;
+  letter-spacing: 0;
+  color: rgb(var(--st-fg));
+}
+.st-auth > section label {
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: rgb(var(--st-fg));
+}
+.st-auth > section input {
+  height: 2.5rem;
+  margin-top: 0.375rem;
+  border: 1px solid var(--st-line-strong);
+  border-radius: 0.5rem;
+  background: var(--st-fill);
+  font-size: 0.875rem;
+  font-weight: 400;
+  color: rgb(var(--st-fg));
+  transition: border-color 150ms, box-shadow 150ms;
+}
+.st-auth > section input:hover { border-color: rgb(255 255 255 / 0.25); }
+.st-auth > section input:focus {
+  border-color: rgb(255 255 255 / 0.4);
+  box-shadow: 0 0 0 3px rgb(255 255 255 / 0.1);
+}
+.st-auth > section button[aria-label] {
+  right: 0;
+  bottom: 0;
+  display: grid;
+  width: 2.75rem;
+  height: 2.5rem;
+  place-items: center;
+  border-radius: 0.5rem;
+  color: rgb(var(--st-fg-3));
+}
+.st-auth > section button[aria-label]:hover { color: rgb(var(--st-fg)); }
+/* Google and Discord. */
+.st-auth > section > div.grid > button {
+  height: 2.5rem;
+  padding: 0;
+  border: 1px solid var(--st-line-strong);
+  border-radius: 0.5rem;
+  background: var(--st-fill);
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: rgb(var(--st-fg));
+  transition: background-color 150ms;
+}
+.st-auth > section > div.grid > button:hover { background: var(--st-fill-active); }
+.st-auth > section hr { border-color: var(--st-line); }
+.st-auth > section > div.flex { font-size: 0.75rem; color: rgb(var(--st-fg-3)); }
+.st-auth > section > div.flex > button { font-size: 0.8125rem; }
+.st-auth > section button[type='submit'] {
+  height: 2.5rem;
+  padding: 0 1rem;
+  border-radius: 0.5rem;
+  background: rgb(var(--st-fg));
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: rgb(var(--st-shell));
+  transition: background-color 150ms, transform 150ms var(--st-ease-out);
+}
+.st-auth > section button[type='submit']:hover { background: white; }
+.st-auth > section button[type='submit']:active { transform: scale(0.97); }
+.st-auth > section [role='alert'] { font-size: 0.8125rem; color: rgb(var(--st-danger-fg)); }
+.st-auth > section [role='status'] { font-size: 0.8125rem; color: rgb(var(--st-success-fg)); }
+.st-auth > section > p { font-size: 0.8125rem; color: rgb(var(--st-fg-2)); }
+.st-auth > section > p a,
+.st-auth > section > div.flex > button {
+  font-weight: 500;
+  color: rgb(var(--st-fg));
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.st-auth > section > div.flex > button:disabled { color: rgb(var(--st-fg-3)); text-decoration: none; }
+.st-auth > p[role='status'] {
+  display: grid;
+  min-height: 15.75rem;
+  place-items: center; font-size: 0.8125rem; color: rgb(var(--st-fg-3)); }
+
+/*
+ * ---- The wallet button (ConnectWalletButton): one plain button, its words shown on phones too ----
+ * The window that lists the wallets opens inside this block and keeps its own look: every rule
+ * names the button, never what stands around it.
+ */
+.st-auth-wallet div:has(.st-wallet-button) {
+  width: 100%;
+  transform: none !important;
+}
+.st-auth-wallet .st-wallet-button {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  height: 2.5rem;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  border: 1px solid var(--st-line-strong);
+  border-radius: 0.5rem;
+  background: var(--st-fill);
+  box-shadow: none;
+  backdrop-filter: none;
+  font-family: inherit;
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: rgb(var(--st-fg));
+  transition: background-color 150ms;
+}
+.st-auth-wallet .st-wallet-button:hover {
+  border-color: var(--st-line-strong);
+  background: var(--st-fill-active);
+  box-shadow: none;
+  color: rgb(var(--st-fg));
+}
+.st-auth-wallet .st-wallet-button::before { content: none; }
+.st-auth-wallet .st-wallet-button > div { margin: 0; }
+.st-auth-wallet .st-wallet-button svg { width: 1rem; height: 1rem; }
+.st-auth-wallet .st-wallet-button span { display: inline; }
+
+/* The window that lists the wallets, through the colours its library lets us set. */
+.st-auth-wallet [role='dialog'],
+.st-auth-wallet [role='dialog'] * {
+  --ock-font-family: var(--st-font);
+  --ock-border-radius: 1rem;
+  --ock-border-radius-inner: 0.5rem;
+  --ock-text-foreground: rgb(var(--st-fg));
+  --ock-text-foreground-muted: rgb(var(--st-fg-2));
+  --ock-text-inverse: rgb(var(--st-shell));
+  --ock-text-primary: rgb(var(--st-fg));
+  --ock-icon-color-primary: rgb(var(--st-fg));
+  --ock-icon-color-foreground: rgb(var(--st-fg));
+  --ock-icon-color-foreground-muted: rgb(var(--st-fg-2));
+  --ock-bg-default: rgb(var(--st-overlay));
+  --ock-bg-default-hover: var(--st-fill-hover);
+  --ock-bg-default-active: var(--st-fill-active);
+  --ock-bg-alternate: var(--st-fill-hover);
+  --ock-bg-alternate-hover: var(--st-fill-active);
+  --ock-bg-alternate-active: var(--st-fill-active);
+  --ock-bg-secondary: var(--st-fill);
+  --ock-bg-secondary-hover: var(--st-fill-hover);
+  --ock-bg-secondary-active: var(--st-fill-active);
+  --ock-line-default: var(--st-line-strong);
+}
+
+/* A finger needs more room, and a phone zooms into smaller text. */
+@media (pointer: coarse) {
+  .st-auth > section input { height: 2.75rem; font-size: 1rem; }
+  .st-auth > section button[aria-label],
+  .st-auth > section > div.grid > button,
+  .st-auth > section button[type='submit'],
+  .st-auth-wallet .st-wallet-button { height: 2.75rem; }
+}
+
+/* A bot check Clerk opens above a Studio window stays clickable while the window holds the page. */
+#clerk-components,
+.cl-modalBackdrop { pointer-events: auto; }

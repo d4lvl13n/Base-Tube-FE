@@ -1,10 +1,10 @@
 import React from "react";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import StudioProjectsPage from "../StudioProjectsPage";
 import StudioBatchReview from "../StudioBatchReview";
-import { thumbnailStudioApi } from "../../../../api/thumbnailStudio";
+import { downloadStudioBlob, thumbnailStudioApi } from "../../../../api/thumbnailStudio";
 import { studioOperation, studioProject } from "../../../../tests/fixtures/studio";
 import type { StudioOperation, StudioProject } from "../../../../types/thumbnailStudio";
 jest.mock("../../../../api/ctr", () => ({ ctrApi: { getQuota: jest.fn() } }));
@@ -34,6 +34,7 @@ jest.mock("../../../../api/thumbnailStudio", () => ({
     quote: jest.fn(),
     start: jest.fn(),
     operation: jest.fn(),
+    exportSelection: jest.fn(),
   },
   studioError: (e: any) => ({ code: "ERROR", message: e.message }),
   downloadStudioBlob: jest.fn(),
@@ -68,15 +69,17 @@ describe("projects list", () => {
     api.project.mockImplementation(async (id) => (id === visible.id ? { ...visible, lockVersion: 4 } : { ...hidden, lockVersion: 7 }));
     api.patchProject.mockImplementation(async (id, _lock, patch) => ({ ...(id === visible.id ? visible : hidden), ...patch }) as StudioProject);
     page("/ai-thumbnails/projects", <StudioProjectsPage />);
-    fireEvent.click(await screen.findByRole("button", { name: "Hide from list: Visible video" }));
-    expect(screen.queryByRole("button", { name: /archive/i })).not.toBeInTheDocument();
+    fireEvent.keyDown(await screen.findByRole("button", { name: "Actions for Visible video" }), { key: "Enter" });
+    expect(screen.queryByRole("menuitem", { name: /archive/i })).not.toBeInTheDocument();
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Hide from list" }));
     await waitFor(() => expect(api.patchProject).toHaveBeenCalledWith(visible.id, 4, { archived: true }));
-    fireEvent.click(screen.getByLabelText("Show hidden projects"));
-    const hiddenLink = await screen.findByRole("link", { name: /Hidden video/ });
-    expect(hiddenLink).toHaveTextContent(/Hidden · Updated/);
+    fireEvent.click(screen.getByRole("button", { name: "Show hidden projects" }));
+    const hiddenLink = await screen.findByRole("link", { name: "Hidden video" });
+    expect(screen.getByText("Hidden")).toBeInTheDocument();
     // A hidden project opens normally.
     expect(hiddenLink).toHaveAttribute("href", `/ai-thumbnails/projects/${hidden.id}`);
-    fireEvent.click(screen.getByRole("button", { name: "Show in list: Hidden video" }));
+    fireEvent.keyDown(screen.getByRole("button", { name: "Actions for Hidden video" }), { key: "Enter" });
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Show in list" }));
     await waitFor(() => expect(api.patchProject).toHaveBeenCalledWith(hidden.id, 7, { archived: false }));
   });
 });
@@ -107,22 +110,115 @@ describe("batch", () => {
     });
     api.operation.mockImplementation(async (id) => operations.get(id)!);
   });
+  const row = (name: string) => within(screen.getByRole("heading", { name }).closest("li")!);
   it("generates every video in one click at the total price, with each video's price shown", async () => {
     page(`/ai-thumbnails/projects/batch?projects=${ids.join(",")}`, <StudioBatchReview />);
-    expect(await screen.findByRole("button", { name: "Generate all · 60 credits" })).toBeEnabled();
-    // Each video shows its own price.
-    expect(screen.getAllByText("2 concepts · 30 credits")).toHaveLength(2);
-    fireEvent.click(screen.getAllByLabelText("Concepts")[0]);
-    fireEvent.click(screen.getByRole("option", { name: "1" }));
-    expect(screen.getByText("1 concept · 15 credits")).toBeInTheDocument();
-    expect(screen.getAllByText("2 concepts · 30 credits")).toHaveLength(1);
-    fireEvent.click(await screen.findByRole("button", { name: "Generate all · 45 credits" }));
+    expect(await screen.findByRole("button", { name: "Create all 60 credits" })).toBeEnabled();
+    // Each video shows its own number and price.
+    expect(row("Video 1").getByText("30 credits")).toBeInTheDocument();
+    expect(row("Video 2").getByText("30 credits")).toBeInTheDocument();
+    fireEvent.click(within(screen.getByRole("radiogroup", { name: "Thumbnails for Video 1" })).getByRole("radio", { name: "1" }));
+    expect(row("Video 1").getByText("15 credits")).toBeInTheDocument();
+    expect(row("Video 2").getByText("30 credits")).toBeInTheDocument();
+    fireEvent.click(await screen.findByRole("button", { name: "Create all 45 credits" }));
     await waitFor(() => expect(api.start).toHaveBeenCalledTimes(1));
     expect(api.quote).toHaveBeenCalledTimes(1);
     expect(api.quote.mock.calls[0][0].items.map((item) => item.projectId)).toEqual([ids[0], ids[1], ids[1]]);
     expect(api.start.mock.calls[0][1]).toBe(JSON.parse(localStorage.getItem("thumbnail-studio:start:v1:55555555-0000-4000-8000-000000000001")!).key);
-    expect(await screen.findByRole("heading", { name: "In progress" })).toBeInTheDocument();
+    // Progress for the whole batch, and a place for each image under its video.
+    expect(await screen.findByRole("progressbar", { name: "0 of 3 thumbnails ready" })).toBeInTheDocument();
+    expect(within(row("Video 1").getByRole("list", { name: "Thumbnails of Video 1" })).getAllByRole("listitem")).toHaveLength(1);
+    expect(within(row("Video 2").getByRole("list", { name: "Thumbnails of Video 2" })).getAllByRole("listitem")).toHaveLength(2);
+    // The work cannot be bought twice by accident.
+    expect(screen.getByRole("button", { name: "Creating 3 thumbnails…" })).toHaveAttribute("aria-disabled", "true");
     expect(screen.queryByText(/get total price|confirm and start/i)).not.toBeInTheDocument();
+  });
+  it("offers nothing to create until the videos are read", async () => {
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => { release = resolve; });
+    api.project.mockImplementation(async (id) => { await held; return projects.find((project) => project.id === id)!; });
+    page(`/ai-thumbnails/projects/batch?projects=${ids.join(",")}`, <StudioBatchReview />);
+    expect(await screen.findByRole("heading", { name: "Several videos" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Create/ })).not.toBeInTheDocument();
+    release();
+    expect(await screen.findByRole("button", { name: "Create all 60 credits" })).toBeEnabled();
+  });
+  it("never starts on details changed in another tab, and shows them first", async () => {
+    page(`/ai-thumbnails/projects/batch?projects=${ids.join(",")}`, <StudioBatchReview />);
+    const create = await screen.findByRole("button", { name: "Create all 60 credits" });
+    projects[0] = { ...projects[0], name: "Renamed elsewhere", currentRevisionId: "revision-new" };
+    fireEvent.click(create);
+    expect(await screen.findByText(/details changed in another tab/i)).toBeInTheDocument();
+    expect(api.quote).not.toHaveBeenCalled();
+    expect(screen.getByRole("heading", { name: "Renamed elsewhere" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Create all 60 credits" }));
+    await waitFor(() => expect(api.start).toHaveBeenCalledTimes(1));
+    expect(api.quote.mock.calls[0][0].items[0].revisionId).toBe("revision-new");
+  });
+  it("waits for one more click when the price changed", async () => {
+    api.quote.mockImplementationOnce(async (input) => {
+      const op = studioOperation({ id: "55555555-0000-4000-8000-000000000001", quotedCredits: 80, items: input.items.map((item, index) => ({ ...studioOperation().items[0], ...item, id: `item-${index}` })) });
+      operations.set(op.id, op);
+      return op;
+    });
+    page(`/ai-thumbnails/projects/batch?projects=${ids.join(",")}`, <StudioBatchReview />);
+    fireEvent.click(await screen.findByRole("button", { name: "Create all 60 credits" }));
+    expect(await within(screen.getByRole("region", { name: "Create all" })).findByText(/The price is now 80 credits\./)).toBeInTheDocument();
+    expect(api.start).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Create all" }));
+    await waitFor(() => expect(api.start).toHaveBeenCalledTimes(1));
+    expect(api.quote).toHaveBeenCalledTimes(1);
+  });
+  it("says what each video still needs, and starts nothing until it has it", async () => {
+    const { currentRevision } = projects[0];
+    projects[0] = { ...projects[0], currentRevision: { ...currentRevision, brief: { ...currentRevision.brief, videoTitle: " " } } };
+    projects[1] = { ...projects[1], youtubeChannelId: null };
+    page(`/ai-thumbnails/projects/batch?projects=${ids.join(",")}`, <StudioBatchReview />);
+    expect(await screen.findByText("This video has no title yet.")).toBeInTheDocument();
+    expect(row("Video 1").getByRole("link", { name: "Add a title" })).toHaveAttribute("href", `/ai-thumbnails/projects/${ids[0]}?tab=video`);
+    expect(row("Video 2").getByRole("link", { name: "Add the link" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Create all/ })).toBeDisabled();
+    expect(screen.getByText("2 videos aren’t ready yet.")).toBeInTheDocument();
+  });
+  it("retries only what failed, at its own price", async () => {
+    const item = { ...studioOperation().items[0], projectId: ids[0], revisionId: "revision-0", quotedCredits: 15 };
+    const done = studioOperation({
+      id: "66666666-0000-4000-8000-000000000001", state: "partial", startedAt: "2026-09-26T10:00:00Z", finishedAt: "2026-09-26T10:01:00Z",
+      items: [{ ...item, id: "made", state: "succeeded", actualCredits: 15 }, { ...item, id: "lost", input: { ...item.input, conceptIndex: 1 }, state: "failed", errorCode: "PROVIDER_RATE_LIMIT", retryable: true, retryMode: "identical_item" }],
+    });
+    operations.set(done.id, done);
+    localStorage.setItem(`thumbnail-studio:operations:clerk:alice:batch:${ids.join(",")}`, JSON.stringify([done.id]));
+    page(`/ai-thumbnails/projects/batch?projects=${ids.join(",")}`, <StudioBatchReview />);
+    expect(await screen.findByText("One thumbnail wasn’t created")).toBeInTheDocument();
+    expect(row("Video 1").getByText(/The image service is busy.*No credits were charged\./)).toBeInTheDocument();
+    fireEvent.click(row("Video 1").getByRole("button", { name: "Retry 15 credits" }));
+    await waitFor(() => expect(api.start).toHaveBeenCalledTimes(1));
+    expect(api.quote).toHaveBeenCalledWith({ items: [{ projectId: ids[0], revisionId: "revision-0", action: "generate", input: { conceptCount: 1, conceptIndex: 1, quality: "high" } }], retryOfItemId: "lost" });
+    // Being tried again: the failure leaves, the place of the image is back.
+    await waitFor(() => expect(screen.queryByText("One thumbnail wasn’t created")).not.toBeInTheDocument());
+  });
+  it("chooses videos, then the thumbnail each will use, and downloads the choices together", async () => {
+    const version = (id: string, projectId: string) => ({ id, projectId, revisionId: "revision-one", assetId: `asset-${id}`, asset: { id: `asset-${id}`, url: `/${id}.png`, urlExpiresAt: "2099-01-01T00:00:00Z" }, outputFormat: "landscape", kind: "generation", parentVersionId: null, operationItemId: null, instruction: null, editing: null, validation: null, createdAt: "2026-09-26T10:00:00Z" }) as unknown as StudioProject["versions"][number];
+    projects = projects.map((project, index) => ({ ...project, versions: [version(`v${index}a`, project.id), version(`v${index}b`, project.id)], selectedVersionId: index ? `v${index}a` : null }));
+    api.patchProject.mockImplementation(async (id, _lock, patch) => {
+      projects = projects.map((project) => (project.id === id ? { ...project, ...patch } as StudioProject : project));
+      return projects.find((project) => project.id === id)!;
+    });
+    api.exportSelection.mockResolvedValue(new Blob(["zip"]));
+    page("/ai-thumbnails/projects/batch", <StudioBatchReview />);
+    fireEvent.click(await screen.findByRole("checkbox", { name: "Video 1" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Video 2" }));
+    fireEvent.click(screen.getByRole("button", { name: "Continue with 2 videos" }));
+    const download = await screen.findByRole("button", { name: "Download chosen" });
+    // Nothing is chosen in the creator's place.
+    expect(download).toBeDisabled();
+    fireEvent.click(row("Video 1").getByRole("button", { name: "Use thumbnail 2" }));
+    await waitFor(() => expect(api.patchProject).toHaveBeenCalledWith(ids[0], 1, { selectedVersionId: "v0b" }));
+    await waitFor(() => expect(row("Video 1").getByRole("button", { name: "Use thumbnail 2" })).toHaveAttribute("aria-pressed", "true"));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Download chosen" })).toBeEnabled());
+    fireEvent.click(screen.getByRole("button", { name: "Download chosen" }));
+    await waitFor(() => expect(downloadStudioBlob).toHaveBeenCalledWith(expect.any(Blob), "thumbnail-choices.zip"));
+    expect(api.exportSelection).toHaveBeenCalledWith(["v0b", "v1a"], "png", "original");
   });
 });
 
@@ -135,10 +231,12 @@ it("shows unfinished work and an unselected ready preview independently of selec
     studioProject({ id: 'draft' })], nextCursor: null });
   page('/ai-thumbnails/projects', <StudioProjectsPage />);
   expect(await screen.findByText('Ready to choose')).toBeInTheDocument();
-  expect(screen.getByRole('img', { name: 'Thumbnail for Ready project' })).toHaveAttribute('src', '/ready.png');
+  // The link beside the image carries the name; the image is not announced twice.
+  expect(screen.getByRole('link', { name: 'Ready project' })).toHaveAttribute('href', '/ai-thumbnails/projects/ready');
+  expect(screen.getByRole('list', { name: 'Projects' }).querySelector('img')).toHaveAttribute('src', '/ready.png');
   expect(screen.getByText('Waiting')).toBeInTheDocument();
   expect(screen.getByText('Creating')).toBeInTheDocument();
-  expect(screen.getAllByText('Generation failed').length).toBeGreaterThan(0);
-  expect(screen.getAllByText('Brief saved').length).toBeGreaterThan(0);
+  expect(screen.getByText('Failed')).toBeInTheDocument();
+  expect(screen.getAllByText('No thumbnail yet').length).toBeGreaterThan(0);
   expect(api.project).not.toHaveBeenCalled();
 });

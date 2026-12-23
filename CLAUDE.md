@@ -30,6 +30,21 @@ npm test -- --testPathPattern="auth" # Run tests matching pattern
 npm test -- path/to/file.test.ts     # Run single test file
 ```
 
+## Studio Design (read before touching any Studio screen)
+
+The AI thumbnail Studio (`/ai-thumbnails/*`) has one design system: `DESIGN.md`. It is mandatory
+for any change a user can see there: layout, text, color, motion, a new component.
+
+1. Read all of `DESIGN.md` first. It wins over your own taste and over any design skill or plugin.
+2. Reuse what exists: components from `src/studio/ui`, words in `src/studio/copy`, colors in
+   `src/studio/tokens.css`. If a component is missing, add it there; never style around it.
+3. Run `npm run lint:studio` before you finish: 0 problems. It checks colors, hard-coded text and
+   decoration only. Go through the rest of `DESIGN.md` yourself.
+4. Look at the result in the running app, at 1440, 768 and 375 px wide.
+5. To change a rule, ask the product owner first, then change `DESIGN.md` and the code together.
+
+The rest of base.tube (home, Creator Hub, passes, landing page) does not follow `DESIGN.md`.
+
 ## Architecture Overview
 
 ### Tech Stack
@@ -116,6 +131,7 @@ All types in `src/types/`:
 - `pass.ts`, `onchainPass.ts` - NFT/pass types
 
 ### Styling
+- Studio screens (`/ai-thumbnails/*`): `DESIGN.md` only, see "Studio Design" above. The lines below are for the rest of the site.
 - Tailwind with custom `base-orange` color (#fa7517)
 - Custom shimmer animation for loading states
 - Dark theme (bg-[#09090B] for Creator Hub)

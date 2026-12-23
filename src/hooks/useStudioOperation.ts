@@ -10,7 +10,9 @@ import type {
 } from "../types/thumbnailStudio";
 import { notifyStudioUsageChanged } from "./useStudioBalance";
 import { studioStartUnavailableMessage } from "./useStudioCapabilities";
-import { studioOperationName, studioStateLabels } from "../utils/studioLabels";
+import { errors } from "../studio/copy/errors";
+import { work as workText } from "../studio/copy/work";
+import { studioOperationName } from "../utils/studioLabels";
 import { AI_DAILY_CAPACITY_MESSAGE } from "../utils/plainApiError";
 /** Why a one-click action did not start, shown next to its button. */
 export interface StudioStartProblem {
@@ -20,8 +22,9 @@ export interface StudioStartProblem {
   code?: string;
   status?: number;
 }
+const JUST_STARTED = 30_000;
 /** Shown when the one transparent new attempt after BRIEF_CHANGED / QUOTE_EXPIRED also fails. */
-export const STUDIO_START_FAILED = "Couldn't start — try again.";
+export const STUDIO_START_FAILED = errors.startFailed;
 /**
  * Map a refused start to what the creator can do next. Only network errors and
  * server failures say the same start can be retried: the persisted
@@ -53,7 +56,7 @@ function classifyStart(
   // An INTERNAL_ERROR carries the server's internal text: never shown.
   const serverMessage = code === "INTERNAL_ERROR" ? undefined : response?.data?.error?.message;
   if (status === 402 || code === "INSUFFICIENT_CREDITS")
-    return { kind: "credits", message: "You do not have enough credits for this." };
+    return { kind: "credits", message: errors.notEnoughCredits };
   if (code === "BRIEF_CHANGED" || code === "QUOTE_EXPIRED")
     return { kind: "retired", message: STUDIO_START_FAILED };
   if (code === "STUDIO_PAUSED")
@@ -63,14 +66,14 @@ function classifyStart(
   if (code === "STUDIO_UNAVAILABLE" || status === 503)
     return { kind: "unavailable", message: studioStartUnavailableMessage(null) };
   if (code === "OPERATION_ALREADY_STARTED")
-    return { kind: "other", message: "This work has already started. Its progress is shown here." };
+    return { kind: "other", message: errors.alreadyStarted };
   // Generic refusals of shared services: sending the same start again does not help.
   if (code && STUDIO_GENERIC_ERROR_MESSAGES[code])
     return { kind: "other", message: STUDIO_GENERIC_ERROR_MESSAGES[code] };
   if (!status || status >= 500 || status === 429)
     return {
       kind: "retry",
-      message: `${(response && serverMessage) || "This start could not be confirmed."} You can retry this same start safely.`,
+      message: `${(response && serverMessage) || errors.startUnconfirmed} ${errors.startAgainSafely}`,
     };
   return {
     kind: "other",
@@ -78,7 +81,7 @@ function classifyStart(
       serverMessage ||
       (status === 403 || status === 409 || status === 422
         ? studioStatusMessage(status)
-        : "This start was refused. Your saved work is unchanged."),
+        : errors.startRefused),
   };
 }
 export const studioOperationKey = (id: string, account: string) =>
@@ -112,9 +115,7 @@ export function studioStartKey(operationId: string): string {
   const value = JSON.stringify({ key, at: Date.now() });
   localStorage.setItem(storageKey, value);
   if (localStorage.getItem(storageKey) !== value)
-    throw new Error(
-      "Enable browser storage before starting. This keeps retries from charging twice.",
-    );
+    throw new Error(errors.noStorage);
   pruneStudioStartKeys();
   return key;
 }
@@ -188,6 +189,16 @@ const latestOf = (operations: StudioOperation[]) =>
 export interface StudioRetryLink {
   itemId: string;
   input: StudioQuoteInput;
+}
+/** The work that tries each failed item again, by the id of that item. */
+export function studioRetries(operations: StudioOperation[], retryLinks: Record<string, Pick<StudioRetryLink, "itemId">> = {}): Map<string, StudioOperation> {
+  const retries = new Map<string, StudioOperation>();
+  operations.forEach((operation) => {
+    const link = retryLinks[operation.id];
+    if (link) retries.set(link.itemId, operation);
+    operation.items.forEach((item) => { if (item.retryOfItemId) retries.set(item.retryOfItemId, operation); });
+  });
+  return retries;
 }
 /**
  * The operations shown: running work; the latest finished work; and finished
@@ -389,9 +400,12 @@ export function useStudioOperation(
   useEffect(() => {
     for (const operation of operations) {
       const previousState = knownStates.current.get(operation.id);
+      // Started a moment ago on another page (Create).
+      if (!previousState && !isStudioTerminal(operation.state) && Date.now() - Date.parse(operation.startedAt || "") < JUST_STARTED)
+        setAnnouncement(workText.started(studioOperationName(operation.items)));
       if (previousState && previousState !== operation.state)
         setAnnouncement(
-          `${studioOperationName(operation.items)}: ${studioStateLabels[operation.state] || operation.state}.`,
+          workText.announce(studioOperationName(operation.items), workText.states[operation.state] || operation.state),
         );
       knownStates.current.set(operation.id, operation.state);
       const signature = JSON.stringify([
@@ -531,7 +545,7 @@ export function useStudioOperation(
         storeRetryLinks((previous) => ({ ...previous, [result.id]: { itemId: retryOf, input } }));
       remember(result);
       notifyStudioUsageChanged();
-      setAnnouncement(`${studioOperationName(result.items)}: started.`);
+      setAnnouncement(workText.started(studioOperationName(result.items)));
       setRevealId(result.id);
       return "started";
     } catch (failure) {
@@ -592,7 +606,7 @@ export function useStudioOperation(
           if (options.credits === null || quoted.quotedCredits !== options.credits) {
             priceChanges.current.set(options.key, held);
             setAction(options.key, { priceChange: { credits: quoted.quotedCredits } });
-            setAnnouncement(`The price is now ${quoted.quotedCredits} credits.`);
+            setAnnouncement(errors.priceIsNow(quoted.quotedCredits));
             return;
           }
         }
@@ -658,6 +672,8 @@ export function useStudioOperation(
     retryLinks,
     /** Operation IDs kept for this scope; page state tied to an operation is pruned with them. */
     trackedIds: ids,
+    /** Kept operations whose first read has not answered: they may be running. */
+    unreadIds: allIds.filter((_id, index) => queries[index]?.isLoading),
     announcement,
     /** Status reads that failed (their message, code and HTTP status). */
     queryErrors: queries

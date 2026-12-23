@@ -10,8 +10,7 @@ jest.mock('@clerk/clerk-react', () => ({ useUser: () => ({ isLoaded: true, isSig
 jest.mock('../../../../contexts/AuthContext', () => ({ useAuth: () => ({ isAuthenticated: false, user: null, isRestoring: false }) }));
 jest.mock('../../../../hooks/useCTREngine', () => ({ __esModule: true, default: jest.fn() }));
 jest.mock('../../../../api/ctr', () => ({ __esModule: true, default: { listChannelAudits: jest.fn(), auditChannel: jest.fn(), getChannelAudit: jest.fn(), getChannelAuditRequestStatus: jest.fn() } }));
-jest.mock('../AIThumbnailsLayout', () => ({ __esModule: true, default: ({ children }: any) => <main>{children}</main> }));
-jest.mock('../components/ChannelAuditReport', () => ({ ChannelAuditReport: () => <p>Report</p> }));
+jest.mock('../../../../studio/channel/Report', () => ({ Report: () => <p>Report</p> }));
 const api = ctrApi as jest.Mocked<typeof ctrApi>;
 const INCOMPLETE = 'The audit analysis did not finish. Please try again; no incomplete report was saved.';
 const failure = (status: number, data: unknown = {}) => ({ isAxiosError: true, message: `Request failed with status code ${status}`, response: { status, data } });

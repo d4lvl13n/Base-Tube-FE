@@ -75,11 +75,13 @@ const MomentNFTsPage = lazy(() => import('./pages/FAQ/MomentNFTs'));
 const MomentNFTMintPage = lazy(() => import('./pages/MomentNFTMint'));
 const PassDetailsPage = lazy(() => import('./pages/PassDetailsPage'));
 const CheckoutSuccessPage = lazy(() => import('./pages/CheckoutSuccessPage'));
-const CreditsSuccessPage = lazy(() => import('./pages/CreditsSuccessPage'));
+const CreditsSuccessPage = lazy(() => import('./components/pages/CTREngine/CreditsSuccessPage'));
 const WatchPassPage = lazy(() => import('./pages/WatchPassPage'));
 const MyPasses = lazy(() => import('./components/pages/MyPasses'));
 const YouTubeAuthCallback = lazy(() => import('./components/pages/CreatorHub/YouTubeAuthCallback'));
 const LandingPage = lazy(() => import('./components/pages/landingPage'));
+const StudioFrame = lazy(() => import('./studio/shell/StudioShell'));
+const StudioNotFound = lazy(() => import('./studio/NotFound'));
 const AuditHistoryPage = lazy(() => import('./components/pages/CTREngine/AuditHistoryPage'));
 const CTRAuditPage = lazy(() => import('./components/pages/CTREngine/AuditPage'));
 const CTRChannelAuditPage = lazy(() => import('./components/pages/CTREngine/ChannelAuditPage'));
@@ -127,8 +129,9 @@ const AuthRouteAliasRedirect: React.FC<{ to: string }> = ({ to }) => {
   return <Navigate to={`${to}${location.search}`} replace />;
 };
 
+/** The Studio's frame loads before its pages: its own dark surface stands in, with nothing on it to flicker. */
 const studioPage = (page: React.ReactElement) => (
-  <Suspense fallback={<div className="min-h-screen bg-[#09090B] flex items-center justify-center text-zinc-400">Loading...</div>}>
+  <Suspense fallback={<div role="status" aria-label="Loading" className="min-h-screen bg-st-shell" />}>
     {page}
   </Suspense>
 );
@@ -184,22 +187,27 @@ function App() {
 
                   {/* CTR Thumbnail Engine Routes (under ai-thumbnails namespace) */}
                   <Route path="/ai-thumbnails/creative" element={<Navigate to="/ai-thumbnails/generate" replace />} />
-                  <Route path="/ai-thumbnails/audit" element={<CTRAuditPage />} />
-                  <Route path="/ai-thumbnails/channel-audit" element={<CTRChannelAuditPage />} />
-                  <Route path="/ai-thumbnails/generate" element={<CTRGeneratePage />} />
-                  <Route path="/ai-thumbnails/projects" element={studioPage(<StudioProjectsPage />)} />
-                  <Route path="/ai-thumbnails/projects/profiles" element={studioPage(<StudioProfilesPage />)} />
-                  <Route path="/ai-thumbnails/projects/compose" element={studioPage(<StudioCompositionPage />)} />
-                  <Route path="/ai-thumbnails/projects/batch" element={studioPage(<StudioBatchReview />)} />
-                  <Route path="/ai-thumbnails/projects/:projectId" element={studioPage(<StudioProjectPage />)} />
                   <Route path="/ai-thumbnails/studio/*" element={<StudioRouteRedirect />} />
-                  <Route path="/ai-thumbnails/gallery" element={<CTRGalleryPage />} />
-                  <Route path="/ai-thumbnails/history" element={<AuditHistoryPage />} />
-                  <Route path="/ai-thumbnails/settings" element={<CTRSettingsPage />} />
-                  <Route path="/ai-thumbnails/settings/:section" element={<CTRSettingsPage />} />
-                  {/* Shared-credit plans and the return from their Stripe Checkout. */}
-                  <Route path="/ai-thumbnails/pricing" element={studioPage(<AIThumbnailsPricingPage />)} />
-                  <Route path="/ai-thumbnails/billing/success" element={studioPage(<AIThumbnailsBillingSuccessPage />)} />
+                  <Route element={studioPage(<StudioFrame />)}>
+                    <Route path="/ai-thumbnails/audit" element={<CTRAuditPage />} />
+                    <Route path="/ai-thumbnails/channel-audit" element={<CTRChannelAuditPage />} />
+                    <Route path="/ai-thumbnails/generate" element={<CTRGeneratePage />} />
+                    <Route path="/ai-thumbnails/projects" element={<StudioProjectsPage />} />
+                    <Route path="/ai-thumbnails/projects/profiles" element={<StudioProfilesPage />} />
+                    <Route path="/ai-thumbnails/projects/compose" element={<StudioCompositionPage />} />
+                    <Route path="/ai-thumbnails/projects/batch" element={<StudioBatchReview />} />
+                    <Route path="/ai-thumbnails/projects/:projectId" element={<StudioProjectPage />} />
+                    <Route path="/ai-thumbnails/gallery" element={<CTRGalleryPage />} />
+                    <Route path="/ai-thumbnails/history" element={<AuditHistoryPage />} />
+                    <Route path="/ai-thumbnails/settings" element={<CTRSettingsPage />} />
+                    <Route path="/ai-thumbnails/settings/:section" element={<CTRSettingsPage />} />
+                    {/* Shared-credit plans and the return from their Stripe Checkout. */}
+                    <Route path="/ai-thumbnails/pricing" element={<AIThumbnailsPricingPage />} />
+                    <Route path="/ai-thumbnails/billing/success" element={<AIThumbnailsBillingSuccessPage />} />
+                    {/* Back from the checkout of a credit pack (separate from the NFT-pass /pay/success flow). */}
+                    <Route path="/credits/success" element={<CreditsSuccessPage />} />
+                    <Route path="/ai-thumbnails/*" element={<StudioNotFound />} />
+                  </Route>
 
                   {/* Content Pass Landing Page */}
                   <Route path="/content-passes" element={<LandingPage />} />
@@ -494,8 +502,6 @@ function App() {
                   <Route path="/p/:slug" element={<WalletFeature><PassDetailsPage /></WalletFeature>} />
                   <Route path="/pay/success" element={<WalletFeature><CheckoutSuccessPage /></WalletFeature>} />
 
-                  {/* Credit checkout return (separate from the NFT-pass /pay/success flow) */}
-                  <Route path="/credits/success" element={<CreditsSuccessPage />} />
                   <Route path="/credits/cancel" element={<Navigate to="/ai-thumbnails/generate" replace />} />
                   <Route path="/watch/:passId" element={<WatchPassPage />} />
 

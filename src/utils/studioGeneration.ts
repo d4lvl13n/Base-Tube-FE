@@ -4,15 +4,7 @@ export function generationProgress(operation: StudioOperation) {
   const items = operation.items;
   if (!items.length || items.some(item => item.action !== 'generate')) return null;
   const ready = items.filter(item => item.state === 'succeeded').length;
-  const active = items.filter(item => !['succeeded', 'failed'].includes(item.state));
-  const has = (state: string) => active.some(item => item.state === state);
-  const stage = operation.state !== 'running' ? ''
-    : has('outcome_unknown') ? 'Checking for a result'
-    : has('dispatching') ? 'Creating images'
-    : has('finalizing') ? 'Saving images'
-    : has('preparing') ? 'Preparing concepts'
-    : has('queued') ? 'Waiting to start' : 'In progress';
-  return { ready, total: items.length, stage, label: `${ready} of ${items.length} ready` };
+  return { ready, total: items.length };
 }
 
 // Only generations explicitly started in this tab, never historical reads, quotes or assists.

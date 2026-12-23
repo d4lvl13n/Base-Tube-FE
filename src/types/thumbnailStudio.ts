@@ -432,7 +432,8 @@ export const emptyStudioBrief = (): StudioBriefInputV1 => ({
 });
 export const defaultStudioSettings = (): StudioProfileSettings => ({
   language: "en",
-  rules: { faces: "allow", logos: "allow", prices: "forbid", additional: [] },
+  // As the server resolves a brief without a channel style.
+  rules: { faces: "allow", logos: "allow", prices: "allow", additional: [] },
   textMode: "suggest",
   faceAssetId: null,
   logoAssetId: null,
