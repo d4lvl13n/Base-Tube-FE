@@ -10,7 +10,11 @@ interface ChannelSelectionContextType {
   setSelectedChannelId: (id: string) => void;
   channels: Channel[];
   selectedChannel: Channel | undefined;
+  /** The account or its channels are not known yet. */
   isLoading: boolean;
+  /** The channels could not be read: an empty list does not mean there are none. */
+  isError: boolean;
+  retry: () => void;
 }
 
 const ChannelSelectionContext = createContext<ChannelSelectionContextType | undefined>(undefined);
@@ -28,7 +32,9 @@ export const ChannelSelectionProvider: React.FC<{ children: React.ReactNode }> =
 
   const {
     data: channels = [],
-    isLoading
+    isLoading: isLoadingChannels,
+    isError,
+    refetch
   } = useQuery({
     queryKey: ['myChannels', account, queryOptions],
     queryFn: () => getMyChannels(queryOptions),
@@ -37,9 +43,11 @@ export const ChannelSelectionProvider: React.FC<{ children: React.ReactNode }> =
     staleTime: 5 * 60 * 1000
   });
 
+  const isLoading = !resolved || isLoadingChannels;
+
   // Set initial channel if none selected and validate existing selection
   useEffect(() => {
-    if (!resolved || isLoading) return;
+    if (isLoading || isError) return;
     if (channels.length > 0) {
       // If no channel is selected or the selected channel is not in the list
       const isValidSelection = channels.some(
@@ -56,7 +64,7 @@ export const ChannelSelectionProvider: React.FC<{ children: React.ReactNode }> =
     if (selectedChannelId) {
       setSelectedChannelId('');
     }
-  }, [channels, selectedChannelId, setSelectedChannelId, resolved, isLoading]);
+  }, [channels, selectedChannelId, setSelectedChannelId, isLoading, isError]);
 
   // Ensure selectedChannel is always valid
   const selectedChannel = React.useMemo(() => 
@@ -80,7 +88,9 @@ export const ChannelSelectionProvider: React.FC<{ children: React.ReactNode }> =
         setSelectedChannelId: setValidatedChannelId, // Use validated setter
         channels,
         selectedChannel,
-        isLoading
+        isLoading,
+        isError,
+        retry: () => void refetch()
       }}
     >
       {children}

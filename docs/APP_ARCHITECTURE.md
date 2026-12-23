@@ -113,11 +113,6 @@ Routes requiring authentication:
     <MyPasses />
   </ProtectedRoute>
 } />
-<Route path="/create-channel" element={
-  <ProtectedRoute>
-    <CreateChannelPage />
-  </ProtectedRoute>
-} />
 
 // Special features
 <Route path="/mint/moment-nft" element={
@@ -131,52 +126,16 @@ Routes requiring authentication:
 Specialized routes for content creators with custom layout:
 
 ```typescript
-// Main creator hub
-<Route path="/creator-hub" element={
-  <CreatorHubRoute element={<CreatorHubLandingPage />} />
-} />
-
-// Content management
-<Route path="/creator-hub/upload" element={
-  <CreatorHubRoute element={<VideoUpload />} />
-} />
-<Route path="/creator-hub/videos" element={
-  <CreatorHubRoute element={<VideosManagement />} />
-} />
-<Route path="/creator-hub/content-studio" element={
-  <CreatorHubRoute element={<ContentStudio />} />
-} />
-
-// Analytics and insights
-<Route path="/creator-hub/analytics" element={
-  <CreatorHubRoute element={<AnalyticsPage />} />
-} />
-<Route path="/creator-hub/analytics/growth" element={
-  <CreatorHubRoute element={<GrowthTab channelId={''} />} />
-} />
-
-// Monetization features
-<Route path="/creator-hub/create-content-pass" element={
-  <CreatorHubRoute element={
-    <Suspense fallback={<LoadingSpinner />}>
-      <CreateContentPass />
-    </Suspense>
-  } />
-} />
-<Route path="/creator-hub/passes" element={
-  <CreatorHubRoute element={<ManagePassesPage />} />
-} />
-<Route path="/creator-hub/passes/:id" element={
-  <CreatorHubRoute element={<PassDetailView />} />
-} />
-
-// Channel management
-<Route path="/creator-hub/channels" element={
-  <CreatorHubRoute element={<ChannelList />} />
-} />
-<Route path="/creator-hub/channels/:channelId" element={
-  <CreatorHubRoute element={<ChannelManagement />} />
-} />
+// One frame (src/studio/hub/HubFrame.tsx) for every page: the menu and the chosen channel stay
+<Route element={<HubFrame />}>
+  <Route path="/creator-hub/monetization" element={<HubMonetizationPage />} /> {/* open to visitors */}
+  <Route element={<ProtectedRoute><Outlet /></ProtectedRoute>}>
+    <Route path="/creator-hub" element={<HubDashboardPage />} />
+    <Route path="/creator-hub/uploads" element={<HubUploadsPage />} />
+    <Route path="/create-channel" element={<HubCreateChannelPage />} />
+    {/* ... */}
+  </Route>
+</Route>
 ```
 
 ### System Monitoring Routes
@@ -215,32 +174,9 @@ Used for most public routes:
 ### 2. Creator Hub Layout
 Specialized layout for creator-focused features:
 
-```typescript
-const CreatorHubLayout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [isNavOpen, setIsNavOpen] = useState(true);
-
-  return (
-    <ChannelSelectionProvider>
-      <div className="min-h-screen bg-[#09090B]">
-        <Header 
-          isNavOpen={isNavOpen} 
-          onNavToggle={() => setIsNavOpen(!isNavOpen)}
-          className="sticky top-0 z-50" 
-        />
-        <div className="flex">
-          <CreatorHubNav 
-            isCollapsed={!isNavOpen} 
-            onToggle={() => setIsNavOpen(!isNavOpen)}
-          />
-          <main className="flex-1 overflow-x-hidden">
-            {children}
-          </main>
-        </div>
-      </div>
-    </ChannelSelectionProvider>
-  );
-};
-```
+`src/studio/hub/HubFrame.tsx`: a menu beside the page (bars at the top and bottom on a phone), the
+channel switcher and the account. It shares `src/studio/shell/AppFrame.tsx` with the AI thumbnail
+Studio, and follows `DESIGN.md`. There is no site header inside it.
 
 ### 3. Monitoring Layout
 Simplified layout for system monitoring:
@@ -331,29 +267,6 @@ const ProtectedRoute: React.FC<{ children: React.ReactNode }> = ({ children }) =
 };
 ```
 
-### 2. CreatorHubRoute Component
-Enhanced protection with analytics prefetching:
-
-```typescript
-const CreatorHubRoute: React.FC<{ element: React.ReactElement }> = ({ element }) => (
-  <ProtectedRoute>
-    <CreatorHubLayout>
-      <AnalyticsRoute element={element} />
-    </CreatorHubLayout>
-  </ProtectedRoute>
-);
-
-const AnalyticsRoute: React.FC<{ element: React.ReactElement }> = ({ element }) => {
-  const { prefetchCreatorAnalytics } = useAnalyticsContext();
-  
-  useEffect(() => {
-    prefetchCreatorAnalytics('7d');
-  }, [prefetchCreatorAnalytics]);
-
-  return element;
-};
-```
-
 ## 📁 Code Organization
 
 ### File Structure
@@ -378,12 +291,11 @@ src/
 Each major route has its own page component:
 - `HomePage.tsx` - Landing page
 - `SingleVideo.tsx` - Video player page
-- `CreatorHubLandingPage.tsx` - Creator dashboard
+- `src/studio/hub/dashboard/DashboardPage.tsx` - Creator dashboard
 
 #### 2. Feature-Based Organization
 Related components grouped by feature:
-- `CreatorHub/` - All creator-related components
-- `Analytics/` - Analytics and reporting components
+- `src/studio/hub/` - The Creator Hub, one folder per page (`analytics`, `videos`, `uploads`, `channels`, `business`, `passes`…)
 - `Authentication/` - Auth-related components
 
 #### 3. Shared Components
@@ -398,12 +310,12 @@ Reusable components in `common/`:
 Lazy loading for large components:
 
 ```typescript
-const ThumbnailGalleryPage = lazy(() => import('./pages/thumbnail-gallery'));
-const CreateContentPass = lazy(() => import('./components/pages/CreatorHub/CreateContentPass/index'));
+const HubGalleryPage = lazy(() => import('./studio/hub/gallery/GalleryPage'));
+const HubCreatePassPage = lazy(() => import('./studio/hub/passes/create/CreatePassPage'));
 
 // Usage with Suspense
 <Suspense fallback={<LoadingSpinner />}>
-  <CreateContentPass />
+  <HubCreatePassPage />
 </Suspense>
 ```
 
@@ -424,7 +336,6 @@ Optimized caching strategy:
 ```
 
 ### 3. Route-Level Optimizations
-- **Prefetching**: Analytics data prefetched for creator routes
 - **Conditional Rendering**: Routes enabled based on authentication state
 - **Layout Reuse**: Shared layout components to minimize re-renders
 
@@ -433,11 +344,6 @@ Strategic use of React.memo and useMemo:
 
 ```typescript
 const queryClient = useMemo(() => new QueryClient(config), []);
-
-// Layout components that don't change frequently
-const CreatorHubLayout = React.memo(({ children }) => {
-  // Layout implementation
-});
 ```
 
 ## 🐛 Issues & Improvements

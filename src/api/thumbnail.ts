@@ -10,8 +10,22 @@ import {
   ThumbnailRefinementResponse,
   ThumbnailGalleryParams,
   ThumbnailGalleryResponse,
-  ThumbnailItem
+  ThumbnailItem,
+  ThumbnailEditing
 } from '../types/thumbnail';
+
+/** A creation that runs on the server after its request was answered. Kept there for 24 hours. */
+export interface ThumbnailJob {
+  jobId: string;
+  status: 'pending' | 'processing' | 'completed' | 'failed';
+  /** One image, or several under `thumbnails`; only when completed. */
+  result?: {
+    thumbnailUrl?: string;
+    thumbnails?: Array<{ thumbnailUrl: string; id?: number; conceptName?: string; conceptDescription?: string; editing?: ThumbnailEditing; adjustmentError?: string; shareUrl?: string }>;
+  };
+  /** The server's own words, not meant for the creator. */
+  error?: string;
+}
 
 export const thumbnailApi = {
   /**
@@ -252,5 +266,17 @@ export const thumbnailApi = {
     );
 
     return response.data;
+  },
+
+  /**
+   * Where a creation asked for with `async` stands. Only its owner can read it.
+   * The server's 202 answer names another address (`/ai-thumbnails`), which does not exist.
+   */
+  getThumbnailJob: async (jobId: string, signal?: AbortSignal): Promise<ThumbnailJob> => {
+    const response = await api.get<{ data: ThumbnailJob }>(
+      `/api/v1/thumbnails/thumbnail/jobs/${encodeURIComponent(jobId)}`,
+      { signal, timeout: 15_000 }
+    );
+    return response.data.data;
   }
 };

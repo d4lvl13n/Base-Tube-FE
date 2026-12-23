@@ -1,36 +1,21 @@
-import { QueryClient, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { 
-  getSocialMetrics, 
-  getGrowthMetrics, 
+import { QueryClient, queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  getGrowthMetrics,
   getChannelWatchHours,
   getChannelViewMetrics,
   isDetailedViewMetrics,
-  getChannelWatchPatterns,
   getChannelDemographics,
-  getEngagementTrends,
-  getTopLikedContent,
-  getTopSharedContent,
-  getTopComments,
   getChannelInsights
 } from '../api/analytics';
-import type { 
-  SocialMetrics, 
-  GrowthMetrics, 
+import type {
+  GrowthMetrics,
   CreatorWatchHours,
   BasicViewMetrics,
-  DetailedViewMetrics,
-  ChannelWatchPatterns,
   ChannelDemographics,
-  DemographicsPeriod,
-  EngagementTrends,
-  TopContentItem,
-  TopSharedItem,
-  TopComment,
-  RankedList,
 } from '../types/analytics';
 import type { InsightsPeriod } from '../types/insights';
 import type { InsightsResponse } from '../api/analytics';
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { queryKeys } from '../utils/queryKeys';
 
 // A creator dashboard tab mounts ~12 queries at once. With staleTime: 0 and
@@ -63,11 +48,6 @@ const ANALYTICS_QUERY_DEFAULTS = {
  * namespace also keeps this helper off the non-analytics ['channel', id]
  * channel-detail query owned by useChannelData, which it used to blow away as
  * collateral.
- *
- * NOTE for the Videos Management screen: video create/update/delete there does
- * not currently invalidate analytics at all, so the dashboards keep serving
- * pre-mutation numbers for up to `staleTime`. That screen should call this
- * helper after a successful mutation.
  */
 export const invalidateChannelAnalytics = async (
   queryClient: QueryClient,
@@ -81,56 +61,13 @@ export const invalidateChannelAnalytics = async (
   });
 };
 
-// Period validation helper
-const validatePeriod = (period: string): '7d' | '30d' | 'all' => {
-  if (period === '30d') return '30d';
-  if (period === 'all') return 'all';
-  return '7d';
-};
-
-// Map API period to demographics period
-const mapPeriodToDemographics = (period: '7d' | '30d' | 'all'): DemographicsPeriod => {
-  if (period === '7d') return 'last7';
-  if (period === '30d') return 'last30';
-  return 'allTime';
-};
-
-// ===========================================
-// CREATOR-FOCUSED ANALYTICS
-// ===========================================
-
-export interface CreatorAnalyticsOptions {
-  /**
-   * Fetch the audience demographics. Off by default: only the Audience tab
-   * reads them, and that tab is hidden until the backend says the numbers are
-   * reliable (see useAudienceAvailability). Every other tab used to fetch them
-   * on mount for nothing.
-   */
-  includeDemographics?: boolean;
-}
-
 /**
- * Hook for all creator analytics data associated with a specific channel
+ * The requests more than one screen makes. Same key, same answer: a figure read
+ * on the dashboard is already there when the statistics open.
  */
-export const useCreatorAnalytics = (
-  period: '7d' | '30d' | 'all' = '7d',
-  channelId?: string,
-  options: CreatorAnalyticsOptions = {}
-) => {
-  const includeDemographics = options.includeDemographics === true;
-  const queryClient = useQueryClient();
-  const validPeriod = validatePeriod(period);
-  const demographicsPeriod = mapPeriodToDemographics(validPeriod);
-  
-  // Mutation-only. Do not call this when the period selector changes — see
-  // invalidateChannelAnalytics above.
-  const invalidateAnalytics = useCallback(
-    () => invalidateChannelAnalytics(queryClient, channelId),
-    [queryClient, channelId]
-  );
-
-  // Basic view metrics - Channel-focused
-  const viewMetrics = useQuery<BasicViewMetrics, Error>({
+export const analyticsQueries = {
+  /** All-time views, without the breakdown by period. */
+  viewMetrics: (channelId: string | undefined) => queryOptions<BasicViewMetrics, Error>({
     queryKey: queryKeys.analytics.channelMetric(channelId, 'viewMetrics'),
     queryFn: async () => {
       const result = await getChannelViewMetrics(channelId!, false);
@@ -142,193 +79,20 @@ export const useCreatorAnalytics = (
     },
     enabled: !!channelId,
     ...ANALYTICS_QUERY_DEFAULTS
-  });
-
-  // Detailed view metrics - Channel-focused.
-  // NOT period-keyed: one response carries last24h + last7d + last30d + the
-  // all-time total, so the period selector picks a field out of a payload we
-  // already hold. Keying it by period re-fetched the same bytes on every
-  // selector change.
-  const detailedViewMetrics = useQuery<DetailedViewMetrics, Error>({
-    queryKey: queryKeys.analytics.channelMetric(channelId, 'detailedViewMetrics'),
-    queryFn: async () => {
-      const result = await getChannelViewMetrics(channelId!, true);
-      if (!isDetailedViewMetrics(result)) {
-        throw new Error('Expected detailed metrics but received basic metrics');
-      }
-      return result;
-    },
+  }),
+  growth: (channelId: string | undefined, period: '7d' | '30d' | 'all') => queryOptions<GrowthMetrics, Error>({
+    queryKey: queryKeys.analytics.channelMetric(channelId, 'growthMetrics', period),
+    queryFn: () => getGrowthMetrics(period, channelId!),
     enabled: !!channelId,
     ...ANALYTICS_QUERY_DEFAULTS
-  });
-
-  // Channel watch patterns - Channel specific
-  const channelWatchPatterns = useQuery<ChannelWatchPatterns, Error>({
-    queryKey: queryKeys.analytics.channelMetric(channelId, 'channelWatchPatterns', validPeriod),
-    queryFn: () => getChannelWatchPatterns(channelId!, validPeriod),
+  }),
+  watchHours: (channelId: string | undefined, period: '7d' | '30d' | 'all' | 'all-time') => queryOptions<CreatorWatchHours, Error>({
+    queryKey: queryKeys.analytics.channelMetric(channelId, 'watchHours', period),
+    // No period means all time.
+    queryFn: () => period === '7d' || period === '30d' ? getChannelWatchHours(channelId!, period) : getChannelWatchHours(channelId!),
     enabled: !!channelId,
     ...ANALYTICS_QUERY_DEFAULTS
-  });
-
-  // Channel demographics - Channel specific
-  const demographics = useQuery<ChannelDemographics, Error>({
-    queryKey: queryKeys.analytics.channelMetric(channelId, 'demographics', demographicsPeriod),
-    queryFn: () => getChannelDemographics(channelId!, demographicsPeriod),
-    enabled: !!channelId && includeDemographics,
-    ...ANALYTICS_QUERY_DEFAULTS
-  });
-
-  // Social metrics - Channel-focused
-  const socialMetrics = useQuery<SocialMetrics, Error>({
-    queryKey: queryKeys.analytics.channelMetric(channelId, 'socialMetrics'),
-    queryFn: () => getSocialMetrics(channelId!),
-    enabled: !!channelId,
-    ...ANALYTICS_QUERY_DEFAULTS
-  });
-
-  // Growth metrics - Channel-focused
-  const growthMetrics = useQuery<GrowthMetrics, Error>({
-    queryKey: queryKeys.analytics.channelMetric(channelId, 'growthMetrics', validPeriod),
-    queryFn: () => {
-      return getGrowthMetrics(validPeriod, channelId!);
-    },
-    enabled: !!channelId,
-    ...ANALYTICS_QUERY_DEFAULTS
-  });
-
-  // Watch hours - Channel-focused with all-time and period data
-  const allTimeWatchHours = useQuery<CreatorWatchHours, Error>({
-    queryKey: queryKeys.analytics.channelMetric(channelId, 'watchHours', 'all-time'),
-    queryFn: () => {
-      if (!channelId) {
-        throw new Error('Channel ID is required for watch hours');
-      }
-      return getChannelWatchHours(channelId); // No period means all-time
-    },
-    enabled: !!channelId,
-    ...ANALYTICS_QUERY_DEFAULTS
-  });
-
-  const periodWatchHours = useQuery<CreatorWatchHours, Error>({
-    queryKey: queryKeys.analytics.channelMetric(channelId, 'watchHours', validPeriod),
-    queryFn: () => {
-      if (!channelId) {
-        throw new Error('Channel ID is required for watch hours');
-      }
-      // Use specific period for 7d/30d, otherwise use all-time
-      return validPeriod === 'all' 
-        ? getChannelWatchHours(channelId) 
-        : getChannelWatchHours(channelId, validPeriod);
-    },
-    enabled: !!channelId,
-    ...ANALYTICS_QUERY_DEFAULTS
-  });
-
-  // New engagement-related queries
-  const engagementTrends = useQuery<EngagementTrends, Error>({
-    queryKey: queryKeys.analytics.channelMetric(channelId, 'engagementTrends', validPeriod),
-    queryFn: () => getEngagementTrends(channelId!, validPeriod),
-    enabled: !!channelId,
-    ...ANALYTICS_QUERY_DEFAULTS
-  });
-
-  // Period-keyed and period-scoped: these lists used to be all-time under a
-  // "Last 7 days" selector. `appliedPeriod` is what the backend says it used.
-  const topLikedContent = useQuery<RankedList<TopContentItem>, Error>({
-    queryKey: queryKeys.analytics.channelMetric(channelId, 'topLikedContent', validPeriod),
-    queryFn: () => getTopLikedContent(channelId!, 5, validPeriod),
-    enabled: !!channelId,
-    ...ANALYTICS_QUERY_DEFAULTS
-  });
-
-  const topSharedContent = useQuery<RankedList<TopSharedItem>, Error>({
-    queryKey: queryKeys.analytics.channelMetric(channelId, 'topSharedContent', validPeriod),
-    queryFn: () => getTopSharedContent(channelId!, 5, validPeriod),
-    enabled: !!channelId,
-    ...ANALYTICS_QUERY_DEFAULTS
-  });
-
-  const topComments = useQuery<TopComment[], Error>({
-    queryKey: queryKeys.analytics.channelMetric(channelId, 'topComments', validPeriod),
-    queryFn: () => getTopComments(channelId!, validPeriod, 5),
-    enabled: !!channelId,
-    ...ANALYTICS_QUERY_DEFAULTS
-  });
-
-  // The likeGrowthTrends / topLikedVideos queries used to live here. They fired
-  // on EVERY analytics tab mount for the sole benefit of LikesAnalyticsTab,
-  // which was never routed. Both are deleted; the API helpers and the routes
-  // behind them are still available if a Likes tab is ever built.
-
-  return {
-    viewMetrics: viewMetrics.data,
-    detailedViewMetrics: detailedViewMetrics.data,
-    watchPatterns: channelWatchPatterns.data,
-    channelWatchPatterns: channelWatchPatterns.data,
-    demographics: demographics.data,
-    socialMetrics: socialMetrics.data,
-    growthMetrics: growthMetrics.data,
-    creatorWatchHours: {
-      total: allTimeWatchHours.data?.totalWatchHours ?? 0,
-      totalSeconds: allTimeWatchHours.data?.totalWatchSeconds,
-      formattedHours: allTimeWatchHours.data?.formattedHours ?? '0 hours',
-      periodTotal: periodWatchHours.data?.totalWatchHours ?? 0,
-      periodSeconds: periodWatchHours.data?.totalWatchSeconds,
-      accurateSince:
-        allTimeWatchHours.data?.watchTimeAccurateFrom ??
-        periodWatchHours.data?.watchTimeAccurateFrom ??
-        null
-    },
-    engagementTrends: engagementTrends.data,
-    topLikedContent: topLikedContent.data?.items,
-    topLikedAppliedPeriod: topLikedContent.data?.appliedPeriod ?? validPeriod,
-    topSharedContent: topSharedContent.data?.items,
-    topSharedAppliedPeriod: topSharedContent.data?.appliedPeriod ?? validPeriod,
-    topComments: topComments.data,
-    loading: {
-      viewMetrics: viewMetrics.isLoading,
-      detailedViewMetrics: detailedViewMetrics.isLoading,
-      channelWatchPatterns: channelWatchPatterns.isLoading,
-      // isLoading is false for a disabled query, so this is only ever true on
-      // the Audience tab.
-      demographics: demographics.isLoading,
-      socialMetrics: socialMetrics.isLoading,
-      growthMetrics: growthMetrics.isLoading,
-      allTimeWatchHours: allTimeWatchHours.isLoading,
-      periodWatchHours: periodWatchHours.isLoading,
-      engagementTrends: engagementTrends.isLoading,
-      topLikedContent: topLikedContent.isLoading,
-      topSharedContent: topSharedContent.isLoading,
-      topComments: topComments.isLoading,
-    },
-    isLoading: viewMetrics.isLoading || 
-               detailedViewMetrics.isLoading ||
-               channelWatchPatterns.isLoading ||
-               demographics.isLoading ||
-               socialMetrics.isLoading || 
-               growthMetrics.isLoading || 
-               allTimeWatchHours.isLoading ||
-               periodWatchHours.isLoading ||
-               engagementTrends.isLoading ||
-               topLikedContent.isLoading ||
-               topSharedContent.isLoading ||
-               topComments.isLoading,
-    errors: {
-      viewMetrics: viewMetrics.error, 
-      detailedViewMetrics: detailedViewMetrics.error,
-      channelWatchPatterns: channelWatchPatterns.error,
-      demographics: demographics.error,
-      socialMetrics: socialMetrics.error, 
-      growthMetrics: growthMetrics.error, 
-      allTimeWatchHours: allTimeWatchHours.error,
-      periodWatchHours: periodWatchHours.error,
-      engagementTrends: engagementTrends.error,
-      topLikedContent: topLikedContent.error,
-      topSharedContent: topSharedContent.error,
-      topComments: topComments.error
-    },
-    invalidateAnalytics
-  };
+  })
 };
 
 /**
@@ -364,10 +128,6 @@ export const audienceReliableSince = (
   if (typeof value !== 'string' || value.trim() === '') return null;
   return Number.isNaN(Date.parse(value)) ? null : value;
 };
-
-// The viewer-facing useViewerAnalytics / useAnalyticsData hooks lived here.
-// Their only consumer was AudienceEngagementTab, which was never routed, and
-// the /api/v1/analytics/watch-patterns endpoint behind them has been deleted.
 
 /**
  * Creator AI Insights v2 — one channel, one period.

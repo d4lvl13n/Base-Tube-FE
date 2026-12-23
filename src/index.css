@@ -16,3 +16,8 @@ body {
   background-color: black;
   color: white;
 }
+
+/* Development only: the query inspector's button stays above a phone's bottom bar. */
+.tsqd-open-btn-container {
+  margin-bottom: var(--st-bottom-bar, 0);
+}

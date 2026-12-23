@@ -77,6 +77,7 @@ describe('rejection copy', () => {
     expect(classifyUploadFile(file('a.mp4', VIDEO_MAX_BYTES + 1))).toMatchObject({
       message: 'This file is over the 2 GB limit.',
     });
+    expect(classifyUploadFile(file('empty.mp4', 0))).toMatchObject({ message: 'This file is empty.' });
     expect(classifyUploadFile(file('dir/a.mp4'))).toMatchObject({
       message: 'Rename the file without slashes or control characters.',
     });

@@ -3,7 +3,7 @@ import { motion } from 'framer-motion';
 import { History, Play, Clock, Eye, ExternalLink } from 'lucide-react';
 import { formatDistanceToNow } from 'date-fns';
 import { useWatchHistory } from '../../../hooks/useWatchHistory';
-import { formatDuration } from '../../pages/CreatorHub/VideosManagement/components/VideoList/utils';
+import { formatDuration } from '../../../studio/hub/videos/videoFormat';
 import Loader from '../Loader';
 import Error from '../Error';
 

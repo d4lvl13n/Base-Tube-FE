@@ -7,7 +7,7 @@ export const shell = {
   skipToContent: 'Skip to content',
   mainNavigation: 'Studio',
   /** The browser tab has no layout to separate two names with. */
-  documentTitle: (page: string) => `${page} – Base.Tube Studio`,
+  documentTitle: (page: string, product: string) => `${page} – ${product}`,
   nav: {
     create: 'Create',
     library: 'Library',
@@ -45,6 +45,8 @@ export const shell = {
     passes: 'My passes',
     help: 'Help and tips',
     pricing: 'Plans and credits',
+    home: 'Base.Tube home',
+    studio: 'AI thumbnail Studio',
   },
   credits: {
     label: 'Credits',

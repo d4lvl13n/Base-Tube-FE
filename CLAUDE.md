@@ -30,10 +30,11 @@ npm test -- --testPathPattern="auth" # Run tests matching pattern
 npm test -- path/to/file.test.ts     # Run single test file
 ```
 
-## Studio Design (read before touching any Studio screen)
+## Studio Design (read before touching any Studio or Creator Hub screen)
 
-The AI thumbnail Studio (`/ai-thumbnails/*`) has one design system: `DESIGN.md`. It is mandatory
-for any change a user can see there: layout, text, color, motion, a new component.
+The AI thumbnail Studio (`/ai-thumbnails/*`) and the Creator Hub (`/creator-hub/*`) have one design
+system: `DESIGN.md`. It is mandatory for any change a user can see there: layout, text, color,
+motion, a new component.
 
 1. Read all of `DESIGN.md` first. It wins over your own taste and over any design skill or plugin.
 2. Reuse what exists: components from `src/studio/ui`, words in `src/studio/copy`, colors in
@@ -43,7 +44,10 @@ for any change a user can see there: layout, text, color, motion, a new componen
 4. Look at the result in the running app, at 1440, 768 and 375 px wide.
 5. To change a rule, ask the product owner first, then change `DESIGN.md` and the code together.
 
-The rest of base.tube (home, Creator Hub, passes, landing page) does not follow `DESIGN.md`.
+Every Creator Hub page is in `src/studio/hub`. What is left in `src/components/pages/CreatorHub`
+(`StatsCard`, `Analytics/charts/LineChart`) only serves the profile page and leaves with it.
+
+The rest of base.tube (home, profile, watch pages, landing page) does not follow `DESIGN.md` yet.
 
 ## Architecture Overview
 
@@ -99,7 +103,7 @@ QueryClientProvider
 - API: `src/api/ctr.ts`
 
 **Creator Hub** (`/creator-hub/*`)
-- Protected routes with `CreatorHubLayout`
+- Protected routes inside one frame: `src/studio/hub/HubFrame.tsx` (menu, channel switcher, account)
 - Video upload, channel management, analytics
 - Uses `ChannelSelectionProvider` for multi-channel creators
 
@@ -114,7 +118,7 @@ QueryClientProvider
 ### Routing Structure
 - Public routes: Home, Discover, Video player, Search
 - Protected routes: Profile, Subscriptions, Creator Hub (all sub-routes)
-- Special layouts: `CreatorHubLayout` (sidebar nav), `MonitoringLayout`
+- Special layouts: `HubFrame` (Creator Hub), `StudioFrame` (AI thumbnails), `MonitoringLayout`
 
 ### Testing Setup
 - Jest with React Testing Library
@@ -131,10 +135,10 @@ All types in `src/types/`:
 - `pass.ts`, `onchainPass.ts` - NFT/pass types
 
 ### Styling
-- Studio screens (`/ai-thumbnails/*`): `DESIGN.md` only, see "Studio Design" above. The lines below are for the rest of the site.
+- Studio screens (`/ai-thumbnails/*`) and Creator Hub pages in `src/studio/hub`: `DESIGN.md` only, see "Studio Design" above. The lines below are for the rest of the site.
 - Tailwind with custom `base-orange` color (#fa7517)
 - Custom shimmer animation for loading states
-- Dark theme (bg-[#09090B] for Creator Hub)
+- Dark theme
 
 ## Environment Variables
 Required in `.env`:

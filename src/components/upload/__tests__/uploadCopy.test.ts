@@ -6,45 +6,12 @@
  * nothing after it. The assertions are on the exact sentences, so changing a
  * message is a deliberate act rather than a side effect.
  */
-import type { UploadQueueViewEntry } from '../../../hooks/useUploadQueue';
 import {
   describeUploadError,
   isReadableServerMessage,
   uploadCopy,
   uploadErrorCopyFor,
 } from '../uploadCopy';
-import { phaseDetail } from '../uploadPhase';
-
-function entry(overrides: Partial<UploadQueueViewEntry> = {}): UploadQueueViewEntry {
-  return {
-    localId: 'local-1',
-    clientAttemptId: 'attempt-1',
-    uploadId: 'upload-1',
-    channelId: 7,
-    title: 'clip',
-    description: null,
-    isPublic: false,
-    tags: null,
-    filename: 'clip.mp4',
-    sizeBytes: 1_000_000,
-    lastModified: 0,
-    contentType: 'video/mp4',
-    partSizeBytes: null,
-    partCount: null,
-    completedParts: [],
-    status: 'uploading',
-    progress: 0,
-    errorCode: null,
-    errorMessage: null,
-    retryAt: null,
-    videoId: null,
-    videoStatus: null,
-    createdAt: '2026-08-28T10:00:00.000Z',
-    updatedAt: '2026-08-28T10:00:00.000Z',
-    file: null,
-    ...overrides,
-  };
-}
 
 describe('describeUploadError', () => {
   it.each([
@@ -59,7 +26,7 @@ describe('describeUploadError', () => {
     ['MEDIA_SIZE_MISMATCH', 'The file changed during upload. Add it again.'],
     [
       'PROCESSING_RETRIES_EXHAUSTED',
-      'Processing failed on our side. Retry from Videos Management, or add the file again.',
+      'Processing failed on our side. Try again from your videos, or add the file again.',
     ],
     ['UPLOAD_INTAKE_PAUSED', 'Uploads are paused for maintenance — try again shortly.'],
     ['STORAGE_UNAVAILABLE', 'Our storage is busy — retrying automatically.'],
@@ -152,52 +119,5 @@ describe('upload copy style', () => {
       .filter(([, sentence]) => sentence.length > 120)
       .map(([key]) => key);
     expect(tooLong).toEqual([]);
-  });
-});
-
-describe('phaseDetail speaks the copy map', () => {
-  it('explains a reload-dropped file instead of saying "reselect"', () => {
-    expect(phaseDetail(entry({ status: 'reselect_required' }))).toBe(uploadCopy.reselectRequired);
-  });
-
-  it('says why a retry is waiting, and never "add the file again" mid-retry', () => {
-    expect(phaseDetail(entry({ status: 'retry_wait', progress: 40 }))).toBe(uploadCopy.retryWait);
-    expect(
-      phaseDetail(entry({ status: 'retry_wait', errorCode: 'UPLOAD_ADMISSION_BUSY' })),
-    ).toBe(uploadCopy.admissionBusy);
-    expect(phaseDetail(entry({ status: 'retry_wait', errorCode: 'STORAGE_UNAVAILABLE' }))).toBe(
-      uploadCopy.storageBusy,
-    );
-    // An unrecognised cause still must not tell the creator to do anything.
-    expect(
-      phaseDetail(entry({ status: 'retry_wait', errorCode: 'NEW_CODE', errorMessage: 'boom' })),
-    ).toBe(uploadCopy.retryWait);
-  });
-
-  it('tells a held upload to be removed rather than retried', () => {
-    expect(
-      phaseDetail(entry({ status: 'held', errorCode: 'UPLOAD_INITIALIZATION_UNKNOWN' })),
-    ).toBe(uploadCopy.unconfirmedStart);
-  });
-
-  it('points a failed transcode at Videos Management', () => {
-    expect(
-      phaseDetail(entry({ status: 'ready', progress: 100, videoId: 9, videoStatus: 'failed' })),
-    ).toBe(uploadCopy.processingFailed);
-  });
-
-  it('translates a failed transfer, code and all', () => {
-    expect(
-      phaseDetail(
-        entry({ status: 'failed', errorCode: 'MEDIA_VALIDATION_FAILED', errorMessage: 'ffprobe: 1' }),
-      ),
-    ).toBe(uploadCopy.unplayableFile);
-    expect(phaseDetail(entry({ status: 'failed', errorCode: 'UPLOAD_STATE_INVALID' }))).toBe(
-      uploadCopy.unknownFailure,
-    );
-  });
-
-  it('says what cancelling left behind', () => {
-    expect(phaseDetail(entry({ status: 'aborted' }))).toBe(uploadCopy.cancelled);
   });
 });

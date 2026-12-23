@@ -149,7 +149,6 @@ base-tube-mockup/
 │   │   ├── ui/                # Base UI components (buttons, inputs)
 │   │   ├── pass/              # Pass-related components
 │   │   ├── animations/        # Animation components (Framer Motion)
-│   │   ├── ThumbnailGallery/  # Thumbnail gallery components
 │   │   │
 │   │   ├── common/            # Shared components
 │   │   │   ├── Header.tsx     # Main header/navbar
@@ -159,8 +158,6 @@ base-tube-mockup/
 │   │   │   ├── EmptyState.tsx # Empty state placeholder
 │   │   │   ├── ErrorBoundary.tsx # React error boundary
 │   │   │   ├── CategoryNav.tsx # Category navigation
-│   │   │   ├── AIThumbnailPanel.tsx # AI thumbnail UI
-│   │   │   ├── AIAssistantPanel.tsx # AI assistant UI
 │   │   │   ├── Video/         # Video player components
 │   │   │   │   ├── Comments/  # Comment system
 │   │   │   │   ├── DescriptionDock/ # Video description
@@ -168,7 +165,6 @@ base-tube-mockup/
 │   │   │   │   └── RadialMenu/ # Video action menu
 │   │   │   ├── Channel/       # Channel display components
 │   │   │   ├── Profile/       # Profile components
-│   │   │   ├── CreatorHub/    # Shared creator hub components
 │   │   │   ├── Home/          # Home page components
 │   │   │   ├── Notifications/ # Notification components
 │   │   │   ├── SharePopup/    # Social share popup
@@ -185,7 +181,6 @@ base-tube-mockup/
 │   │       ├── SingleVideo.tsx # /video/:id
 │   │       ├── ChannelDetailPage.tsx # /channel/:identifier
 │   │       ├── ChannelPage/   # /channel
-│   │       ├── CreateChannelPage.tsx # /create-channel
 │   │       ├── DiscoveryPage/ # /discover
 │   │       ├── SearchPage/    # /search
 │   │       ├── UserProfileWallet.tsx # /profile
@@ -217,35 +212,33 @@ base-tube-mockup/
 │   │       │
 │   │       ├── landingPage/   # /content-passes landing
 │   │       │
-│   │       ├── CreatorHub/    # Creator dashboard (/creator-hub/*)
-│   │       │   ├── CreatorHubLandingPage.tsx # /creator-hub
-│   │       │   ├── CreatorHubNav.tsx # Sidebar navigation
-│   │       │   ├── VideoUpload.tsx # /creator-hub/upload
-│   │       │   ├── Analytics/ # /creator-hub/analytics
-│   │       │   │   ├── AnalyticsPage.tsx
-│   │       │   │   ├── charts/
-│   │       │   │   ├── tables/
-│   │       │   │   └── tabs/
-│   │       │   ├── VideosManagement/ # /creator-hub/videos
-│   │       │   │   ├── index.tsx
-│   │       │   │   ├── EditVideoModal/
-│   │       │   │   └── components/
-│   │       │   ├── ChannelManagement/ # /creator-hub/channels/:id
-│   │       │   ├── ContentStudio/ # /creator-hub/content-studio
-│   │       │   ├── CreateContentPass/ # /creator-hub/create-content-pass
-│   │       │   │   ├── index.tsx
-│   │       │   │   └── steps/  # Multi-step form
-│   │       │   ├── ManagePasses/ # /creator-hub/passes
-│   │       │   ├── MonetizationInfo.tsx # /creator-hub/monetization
-│   │       │   └── YouTubeAuthCallback.tsx # /dashboard/creator
+│   │       ├── CreatorHub/    # StatsCard and LineChart, only for the profile page
 │   │       │
 │   │       └── NftContentPass/ # NFT Content Pass simulator
 │   │           └── NFTCPsimulator/
 │   │
+│   ├── studio/                # Everything that follows DESIGN.md
+│   │   ├── ui/                # Shared components (Button, Table, Dialog, LineChart...)
+│   │   ├── copy/              # Every word on screen, one file per area
+│   │   ├── tokens.css         # Colors and sizes
+│   │   ├── shell/             # Frame of the AI thumbnail Studio
+│   │   └── hub/               # Creator Hub
+│   │       ├── HubFrame.tsx   # Menu, channel switcher, account
+│   │       ├── dashboard/     # /creator-hub
+│   │       ├── videos/        # /creator-hub/videos
+│   │       ├── uploads/       # /creator-hub/uploads/:draftId (also /upload, /content-studio)
+│   │       ├── analytics/     # /creator-hub/analytics
+│   │       ├── channels/      # /creator-hub/channels/:channelId, /create-channel
+│   │       ├── gallery/       # /thumbnail-gallery
+│   │       ├── api/           # /creator-hub/api
+│   │       ├── monetization/  # /creator-hub/monetization, /creator-hub/revenue-simulator
+│   │       ├── business/      # /creator-hub/business/*
+│   │       ├── passes/        # /creator-hub/passes/:id, /creator-hub/create-content-pass, /dashboard/creator
+│   │       └── assist/        # Description and thumbnail written with AI
+│   │
 │   ├── pages/                 # Additional page components
 │   │   ├── FAQ/               # /faq routes
 │   │   ├── MomentNFTMint/     # /mint/moment-nft
-│   │   ├── thumbnail-gallery/ # /thumbnail-gallery
 │   │   ├── PassDetailsPage.tsx # /p/:slug (pass details)
 │   │   ├── CheckoutSuccessPage.tsx # /pay/success
 │   │   └── WatchPassPage.tsx  # /watch/:passId
@@ -495,7 +488,7 @@ base-tube-mockup/
 │                      └── AuthProvider (Web3 auth state)          │
 │                            └── Routes                            │
 │                                  └── ChannelSelectionProvider    │
-│                                        (in CreatorHubLayout)     │
+│                                        (in HubFrame)             │
 │                                                                  │
 │  Note: Clerk provider wraps at index.tsx level                   │
 │  Note: Wagmi/RainbowKit providers also at index.tsx level        │
@@ -554,7 +547,7 @@ base-tube-mockup/
 | `/p/:slug` | PassDetailsPage | No |
 | `/profile` | UserProfileWallet | **Yes** |
 | `/my-passes` | MyPasses | **Yes** |
-| `/creator-hub/*` | CreatorHubLayout | **Yes** |
+| `/creator-hub/*` | HubFrame | **Yes** |
 | `/pay/success` | CheckoutSuccessPage | No |
 | `/watch/:passId` | WatchPassPage | **Yes** |
 | `/monitoring` | SystemHealth | **Yes** |

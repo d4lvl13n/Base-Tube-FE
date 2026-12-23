@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState } from 'react';
-import { useMutation, useQueryClient, useQuery, useInfiniteQuery } from '@tanstack/react-query';
+import { useMutation, useQueryClient, useInfiniteQuery } from '@tanstack/react-query';
 import { thumbnailApi } from '../api/thumbnail';
 import {
   ThumbnailGenerationOptions,
@@ -63,119 +63,6 @@ const flattenUniqueThumbnails = (pages?: ThumbnailGalleryResponse[]): ThumbnailI
   });
 
   return thumbnails;
-};
-
-/**
- * Hook for AI thumbnail gallery browsing and downloading
- * 
- * @param params - Parameters for filtering and paginating the thumbnail gallery
- * @param enabled - Whether to enable the query (default: true)
- * @returns An object with thumbnail data, download functions, and query states
- * 
- * @example
- * // Basic usage:
- * const { thumbnails, isLoading } = useAIThumbnailGallery({ limit: 12 });
- * 
- * // With search:
- * const { thumbnails } = useAIThumbnailGallery({ search: 'gaming' });
- * 
- * // Downloading:
- * const { downloadThumbnail, triggerDownload } = useAIThumbnailGallery();
- * 
- * // Then in your component:
- * <button onClick={() => triggerDownload(thumbnailId)}>Download</button>
- */
-export const useAIThumbnailGallery = (params: ThumbnailGalleryParams = {}, enabled = true) => {
-  const {
-    data,
-    isLoading,
-    isError,
-    error,
-    refetch,
-    isFetching
-  } = useQuery<ThumbnailGalleryResponse>({
-    queryKey: ['thumbnailGallery', params],
-    queryFn: () => thumbnailApi.getThumbnailGallery(params),
-    enabled: enabled,
-    staleTime: 1000 * 60 * 5, // 5 minutes
-  });
-
-  /**
-   * Fetch a specific thumbnail by ID
-   * @param id - The thumbnail ID
-   * @returns Promise with the thumbnail details
-   */
-  const fetchThumbnailById = useCallback(async (id: string): Promise<ThumbnailItem> => {
-    return thumbnailApi.getThumbnailById(id);
-  }, []);
-
-  /**
-   * Download a thumbnail as a blob for programmatic use
-   * @param id - The thumbnail ID
-   * @param responseType - The response type ('blob' or 'arraybuffer')
-   * @returns Promise with the blob or arraybuffer data
-   */
-  const downloadThumbnail = useCallback(async (
-    id: string, 
-    responseType: 'blob' | 'arraybuffer' = 'blob'
-  ): Promise<Blob | ArrayBuffer> => {
-    return thumbnailApi.downloadThumbnail(id, { responseType });
-  }, []);
-
-  /**
-   * Create a URL from a blob for use in src attributes or other URL contexts
-   * @param blob - The downloaded blob
-   * @returns An object URL that can be used in src attributes
-   * @note Remember to release the URL with URL.revokeObjectURL when done
-   */
-  const createObjectURL = useCallback((blob: Blob): string => {
-    return URL.createObjectURL(blob);
-  }, []);
-
-  /**
-   * Trigger a direct download of the thumbnail in the browser
-   * @param id - The thumbnail ID
-   * @param filename - Optional custom filename
-   */
-  const triggerDownload = useCallback((id: string, filename?: string): void => {
-    thumbnailApi.triggerThumbnailDownload(id, filename);
-  }, []);
-
-  /**
-   * Fetch and create an object URL for the thumbnail in one step
-   * @param id - The thumbnail ID
-   * @returns Promise with the object URL
-   * @note Remember to release the URL with URL.revokeObjectURL when done
-   */
-  const fetchAndCreateObjectURL = useCallback(async (id: string): Promise<string> => {
-    const blob = await downloadThumbnail(id) as Blob;
-    return createObjectURL(blob);
-  }, [createObjectURL, downloadThumbnail]);
-
-  return {
-    // Thumbnail data
-    thumbnails: data?.thumbnails ?? EMPTY_THUMBNAILS,
-    totalCount: data?.count ?? 0,
-    limit: data?.limit || params.limit || 30,
-    offset: data?.offset || params.offset || 0,
-    hasMore: data?.hasMore ?? false,
-    
-    // Query states
-    isLoading,
-    isError,
-    error,
-    refetch,
-    isFetching,
-    
-    // Thumbnail operations
-    fetchThumbnailById,
-    
-    // Download operations
-    downloadThumbnail,
-    createObjectURL,
-    triggerDownload,
-    fetchAndCreateObjectURL
-  };
 };
 
 export const useAIThumbnailInfiniteGallery = (params: ThumbnailGalleryParams = {}, enabled = true) => {

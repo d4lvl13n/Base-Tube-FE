@@ -5,7 +5,7 @@ import { useUser } from '@clerk/clerk-react';
 import { Navigate, useLocation } from 'react-router-dom';
 import { AuthMethod } from '../../types/auth';
 
-const ProtectedRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+const ProtectedRoute: React.FC<{ children: React.ReactNode; /** Shown until the account is known. */ fallback?: React.ReactNode }> = ({ children, fallback = <div>Loading...</div> }) => {
   const { isAuthenticated, isRestoring, step } = useAuth();
   const { isSignedIn, isLoaded: isClerkLoaded } = useUser();
   const location = useLocation();
@@ -17,7 +17,7 @@ const ProtectedRoute: React.FC<{ children: React.ReactNode }> = ({ children }) =
     : !isClerkLoaded;
 
   if (isLoading) {
-    return <div>Loading...</div>;
+    return <>{fallback}</>;
   }
 
   const isAuthorized = authMethod === AuthMethod.WEB3 ? isAuthenticated : isSignedIn;

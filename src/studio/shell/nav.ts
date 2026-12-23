@@ -2,14 +2,17 @@ import type { LucideIcon } from 'lucide-react';
 import { ImagePlus, Images, ScanSearch, Settings } from 'lucide-react';
 import { shell } from '../copy/shell';
 
-export interface StudioNavItem {
+export interface NavItem {
   path: string;
   label: string;
   icon: LucideIcon;
+  /** Every address that belongs to this entry, with all that is under it. */
+  owns: readonly string[];
+}
+
+export interface StudioNavItem extends NavItem {
   /** Needs an account. */
   requiresAuth: boolean;
-  /** Every address that belongs to this entry. */
-  owns: readonly string[];
 }
 
 /** The four places of the Studio. Addresses are the ones people already bookmarked. */
@@ -23,10 +26,10 @@ export const STUDIO_NAV: readonly StudioNavItem[] = [
 const owns = (prefix: string, pathname: string) => pathname === prefix || pathname.startsWith(`${prefix}/`);
 
 /** The entry an address belongs to: the longest address that contains it. */
-export function activeNavPath(pathname: string): string | null {
+export function activeNavPath(pathname: string, items: readonly NavItem[] = STUDIO_NAV): string | null {
   const here = pathname.replace(/\/$/, '');
   let best: { path: string; length: number } | null = null;
-  for (const item of STUDIO_NAV) for (const prefix of item.owns) {
+  for (const item of items) for (const prefix of item.owns) {
     if (owns(prefix, here) && (!best || prefix.length > best.length)) best = { path: item.path, length: prefix.length };
   }
   return best?.path ?? null;

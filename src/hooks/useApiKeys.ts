@@ -30,6 +30,8 @@ export const useCreateApiKey = () => {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (input: CreateApiKeyInput) => createApiKey(input),
+    // The answer holds the full key: it leaves the memory with the window that shows it.
+    gcTime: 0,
     onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.apiKeys.all }),
   });
 };

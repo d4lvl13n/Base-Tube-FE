@@ -42,7 +42,7 @@ jest.mock('../../hooks/useUploadQueue', () => ({
 jest.mock('../../hooks/useDraftWorkspace', () => ({
   useDraftWorkspace: () => mockDraftWorkspace,
 }));
-jest.mock('../../components/upload/UploadQueuePanel', () => ({
+jest.mock('../../studio/hub/uploads/UploadQueue', () => ({
   __esModule: true,
   default: () => null,
 }));

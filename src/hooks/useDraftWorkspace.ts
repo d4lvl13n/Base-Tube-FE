@@ -148,6 +148,8 @@ export interface DraftWorkspaceApi {
   durable: boolean;
   items: WorkspaceDraft[];
   listError: string | null;
+  /** Reads the list again after `listError`. It touches no upload and no pending edit. */
+  retryList: () => Promise<void>;
   hasMore: boolean;
   loadMore: () => Promise<void>;
   selectedKey: string | null;
@@ -215,6 +217,10 @@ function isLostAnswer(error: unknown): boolean {
     (error.status === 0 || error.status === 429 || error.status >= 500)
   );
 }
+
+const listErrorMessage = (error: unknown): string => isAuthenticationRefusal(error)
+  ? 'Sign in again to see your drafts.'
+  : 'Your saved drafts could not be loaded. What is on this device is shown.';
 
 /** `DRAFT_NOT_FOUND` (404, also a foreign draft) or `DRAFT_DELETED` (410): the draft is gone for this account. */
 function isGoneError(error: unknown): boolean {
@@ -1030,11 +1036,7 @@ export function useDraftWorkspace(options: Options): DraftWorkspaceApi {
         }
       } catch (error) {
         if (!cancelled) {
-          setListError(
-            isAuthenticationRefusal(error)
-              ? 'Sign in again to see your drafts.'
-              : 'Your saved drafts could not be loaded. What is on this device is shown.',
-          );
+          setListError(listErrorMessage(error));
         }
       }
       if (cancelled) return;
@@ -1756,9 +1758,21 @@ export function useDraftWorkspace(options: Options): DraftWorkspaceApi {
       setNextCursor(page.nextCursor);
       setListError(null);
     } catch {
-      setListError('More drafts could not be loaded. Try again.');
+      setListError('More drafts could not be loaded.');
     }
   }, [draftsApi, mergeServerViews, nextCursor, run]);
+
+  const retryList = useCallback(async () => {
+    if (nextCursor) return loadMore();
+    try {
+      const page = await run(() => draftsApi.list({ state: 'draft', limit: LIST_PAGE_SIZE }));
+      await mergeServerViews(page.items);
+      setNextCursor(page.nextCursor);
+      setListError(null);
+    } catch (error) {
+      setListError(listErrorMessage(error));
+    }
+  }, [draftsApi, loadMore, mergeServerViews, nextCursor, run]);
 
   // ── derived view ─────────────────────────────────────────────────────────
 
@@ -1822,6 +1836,7 @@ export function useDraftWorkspace(options: Options): DraftWorkspaceApi {
     durable: storeRef.current.durable,
     items,
     listError,
+    retryList,
     hasMore: nextCursor !== null,
     loadMore,
     selectedKey,

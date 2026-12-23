@@ -26,8 +26,6 @@ export const uploadCopy = {
   reselectRequired:
     'Your browser let go of this file when the page reloaded. ' +
     'Choose the same file again to resume — only the missing parts are sent.',
-  /** The button under that sentence. */
-  reselectAction: 'Choose file',
 
   /** A transient network failure the queue will retry on its own. */
   retryWait: 'Connection hiccup — retrying in a moment.',
@@ -55,7 +53,7 @@ export const uploadCopy = {
 
   /** Transcoding gave up after its retries. Our fault, and it is retryable. */
   processingFailed:
-    'Processing failed on our side. Retry from Videos Management, or add the file again.',
+    'Processing failed on our side. Try again from your videos, or add the file again.',
 
   intakePaused: 'Uploads are paused for maintenance — try again shortly.',
   storageBusy: 'Our storage is busy — retrying automatically.',
@@ -69,9 +67,6 @@ export const uploadCopy = {
 
   /** Cancel was requested but the transfer did not stop. */
   abortFailed: "We couldn't stop this upload. It may still finish.",
-
-  /** The creator cancelled. */
-  cancelled: 'You stopped this upload — add the file again to start over.',
 
   signInRequired: 'Sign in to continue.',
   /** The session expired mid-upload; one silent renewal did not help. Nothing is lost. */
@@ -149,8 +144,8 @@ const ERROR_COPY: Record<string, string> = {
   DRAFT_ASSET_NOT_READY: 'The thumbnail is still being saved. Try again in a moment.',
   ASSET_STATE_CONFLICT: 'The thumbnail is still being saved. Try again in a moment.',
   // Legacy edits on a video that belongs to a draft (Videos Management).
-  DRAFT_WORKFLOW_REQUIRED: 'This video is prepared in the upload workspace. Make this change there.',
-  EXPLICIT_PUBLICATION_REQUIRED: 'Publish this video from the upload workspace.',
+  DRAFT_WORKFLOW_REQUIRED: 'This video is still a draft. Make this change in Add videos.',
+  EXPLICIT_PUBLICATION_REQUIRED: 'Publish this video from Add videos.',
 };
 
 /** Longest server sentence we are willing to hand to a creator unedited. */

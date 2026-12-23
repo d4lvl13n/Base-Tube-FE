@@ -62,11 +62,14 @@ export function Row({ label, children }: { label: React.ReactNode; children: Rea
 }
 
 /** One line of a list that opens something: all of it is the link, and a chevron says so. */
-export function LinkRow({ to, onClick, leading, title, trailing, current, className }: { to?: string; onClick?: () => void; leading?: React.ReactNode; title: React.ReactNode; trailing?: React.ReactNode; current?: boolean; className?: string }) {
+export function LinkRow({ to, onClick, leading, title, detail, trailing, current, className }: { to?: string; onClick?: () => void; leading?: React.ReactNode; title: React.ReactNode; /** A second, quieter line under the title. */ detail?: React.ReactNode; trailing?: React.ReactNode; current?: boolean; className?: string }) {
   const content = (
     <>
       {leading}
-      <span className="min-w-0 flex-1 truncate text-left font-medium text-st-fg">{title}</span>
+      <span className="min-w-0 flex-1 text-left">
+        <span className="block truncate font-medium text-st-fg">{title}</span>
+        {detail && <span className="mt-0.5 flex gap-3 text-ui-sm tabular-nums text-st-fg-2">{detail}</span>}
+      </span>
       {trailing && <span className="shrink-0 text-ui-sm tabular-nums text-st-fg-2">{trailing}</span>}
       <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-st-fg-3" />
     </>

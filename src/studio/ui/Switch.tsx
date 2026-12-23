@@ -1,6 +1,6 @@
 import React, { useId } from 'react';
 import * as Primitive from '@radix-ui/react-switch';
-import { Check } from 'lucide-react';
+import { Check, Minus } from 'lucide-react';
 import { cn } from '../../lib/utils';
 import { InfoTip } from './InfoTip';
 
@@ -36,19 +36,26 @@ export function Switch({ label, info, checked, onChange, disabled, className }: 
   );
 }
 
+export interface CheckboxProps extends ToggleProps {
+  /** It stands for several items, and only some are ticked. */
+  mixed?: boolean;
+}
+
 /** A choice that is sent with the rest of a form, or one item of a selection. */
-export function Checkbox({ label, info, checked, onChange, disabled, className }: ToggleProps) {
+export function Checkbox({ label, info, checked, mixed = false, onChange, disabled, className }: CheckboxProps) {
   const box = (
     <label className={cn("relative flex min-w-0 cursor-pointer items-start gap-2.5 text-ui-sm text-st-fg coarse:before:absolute coarse:before:-inset-y-2 coarse:before:inset-x-0 coarse:before:content-['']", disabled && 'cursor-not-allowed opacity-45', !info && className)}>
       <span className="relative mt-0.5 grid size-4 shrink-0 place-items-center">
         <input
+          ref={(node) => { if (node) node.indeterminate = mixed && !checked; }}
           type="checkbox"
           checked={checked}
           disabled={disabled}
           onChange={(event) => onChange(event.target.checked)}
-          className="peer size-4 cursor-[inherit] appearance-none rounded border border-st-line-strong bg-st-fill transition-colors duration-150 checked:border-st-fg checked:bg-st-fg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-st-focus"
+          className="peer size-4 cursor-[inherit] appearance-none rounded border border-st-line-strong bg-st-fill transition-colors duration-150 checked:border-st-fg checked:bg-st-fg indeterminate:border-st-fg indeterminate:bg-st-fg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-st-focus"
         />
         <Check aria-hidden="true" strokeWidth={3.5} className="pointer-events-none absolute size-3 text-st-shell opacity-0 peer-checked:opacity-100" />
+        <Minus aria-hidden="true" strokeWidth={3.5} className="pointer-events-none absolute size-3 text-st-shell opacity-0 peer-indeterminate:opacity-100" />
       </span>
       <span className="min-w-0">{label}</span>
     </label>

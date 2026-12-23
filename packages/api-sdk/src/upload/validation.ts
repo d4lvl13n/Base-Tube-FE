@@ -88,7 +88,7 @@ export function classifyUploadFile(file: File): ValidatedUploadFile | RejectedUp
     return {
       file,
       code: 'FILE_TOO_LARGE',
-      message: 'This file is over the 2 GB limit.',
+      message: file.size < 1 ? 'This file is empty.' : 'This file is over the 2 GB limit.',
     };
   }
 

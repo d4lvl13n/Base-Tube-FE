@@ -1,14 +1,15 @@
 import React from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { Lock, PanelLeft, Search } from 'lucide-react';
+import { Lock, Search } from 'lucide-react';
 import type { CTRUsageAccess } from '../../types/ctr';
 import { isProjectWorking, projectCover, useStudioProjects } from '../../hooks/useStudioProjects';
 import { shell } from '../copy/shell';
-import { cn, IconButton, Kbd, Skeleton, Spinner, Thumb, Tooltip } from '../ui';
+import { cn, IconButton, Kbd, Skeleton, Spinner, Thumb } from '../ui';
 import { AccountMenu } from './AccountMenu';
 import { Allowance } from './Allowance';
 import { activeNavPath, STUDIO_NAV } from './nav';
 import { commandKey } from './keys';
+import { MenuEntry, MenuFrame, menuRow } from './MenuParts';
 import ReferralPanel from './ReferralPanel';
 import { useSession } from './useSession';
 
@@ -23,7 +24,8 @@ export interface SidebarProps {
   onHelp?: () => void;
 }
 
-const row = 'group relative flex h-8 items-center gap-2.5 rounded-lg text-ui-sm font-medium transition-colors duration-150 coarse:h-11';
+/** Where the brand leads, in the menu and on a phone. */
+export const STUDIO_BRAND = { to: '/ai-thumbnails/generate', label: shell.home, area: shell.brandArea };
 
 /** The menu: four places, the latest projects, what is left to spend, the account. */
 export function Sidebar({ usageAccess, isLoadingQuota, isCollapsed: rail = false, onToggle, onSearch = () => undefined, onHelp = () => undefined }: SidebarProps) {
@@ -31,21 +33,7 @@ export function Sidebar({ usageAccess, isLoadingQuota, isCollapsed: rail = false
   const session = useSession();
   const active = activeNavPath(pathname);
   return (
-    <aside className={cn('fixed inset-y-0 left-0 z-st-nav flex flex-col bg-st-shell text-st-fg', rail ? 'w-[var(--st-rail)] items-center px-2' : 'w-[var(--st-sidebar)] px-2.5')}>
-      <div className={cn('flex h-14 shrink-0 items-center', rail ? 'justify-center' : 'w-full justify-between pl-1.5')}>
-        {!rail && (
-          <Link to="/ai-thumbnails/generate" aria-label={shell.home} className="flex items-center gap-2 rounded-md">
-            <img src="/assets/basetubelogo.png" alt="" width={22} height={22} className="size-[1.375rem]" />
-            <span className="text-ui font-semibold tracking-tight">{shell.brand} <span className="font-normal text-st-fg-2">{shell.brandArea}</span></span>
-          </Link>
-        )}
-        {onToggle ? (
-          <IconButton size="sm" label={rail ? shell.expand : shell.collapse} keys={`${commandKey} B`} side="right" onClick={onToggle}><PanelLeft aria-hidden="true" /></IconButton>
-        ) : rail && (
-          <Link to="/ai-thumbnails/generate" aria-label={shell.home} className="rounded-md"><img src="/assets/basetubelogo.png" alt="" width={22} height={22} className="size-[1.375rem]" /></Link>
-        )}
-      </div>
-
+    <MenuFrame brand={STUDIO_BRAND} rail={rail} onToggle={onToggle}>
       <div className={cn('mb-3 flex shrink-0 gap-1.5', rail ? 'flex-col items-center' : 'w-full')}>
         {rail ? (
           <IconButton label={shell.search} keys={`${commandKey} K`} side="right" onClick={onSearch}><Search aria-hidden="true" /></IconButton>
@@ -59,22 +47,20 @@ export function Sidebar({ usageAccess, isLoadingQuota, isCollapsed: rail = false
       </div>
 
       <nav aria-label={shell.mainNavigation} className={cn('shrink-0 space-y-0.5', !rail && 'w-full')}>
-        {STUDIO_NAV.map(({ path, label, icon: Icon, requiresAuth }) => {
+        {STUDIO_NAV.map(({ path, label, icon, requiresAuth }) => {
           const locked = requiresAuth && session === 'visitor';
-          const link = (
-            <Link
+          return (
+            <MenuEntry
               key={path}
               to={path}
-              aria-current={path === active ? 'page' : undefined}
-              aria-label={locked ? shell.nav.signInFirst(label) : rail ? label : undefined}
-              className={cn(row, rail ? 'size-9 justify-center coarse:size-11' : 'px-2.5', path === active ? 'bg-st-fill-hover text-st-fg' : 'text-st-fg-2 hover:bg-st-fill hover:text-st-fg')}
-            >
-              <Icon aria-hidden="true" className={cn('size-4 shrink-0', path === active ? 'text-st-fg' : 'text-st-fg-3 group-hover:text-st-fg-2')} />
-              {!rail && <span className="flex-1">{label}</span>}
-              {!rail && locked && <Lock aria-hidden="true" className="size-3 text-st-fg-3" />}
-            </Link>
+              label={label}
+              icon={icon}
+              active={path === active}
+              rail={rail}
+              name={locked ? shell.nav.signInFirst(label) : undefined}
+              trailing={locked && <Lock aria-hidden="true" className="size-3 text-st-fg-3" />}
+            />
           );
-          return rail ? <Tooltip key={path} label={label} side="right">{link}</Tooltip> : link;
         })}
       </nav>
 
@@ -85,7 +71,7 @@ export function Sidebar({ usageAccess, isLoadingQuota, isCollapsed: rail = false
         <Allowance usageAccess={usageAccess} isLoading={isLoadingQuota} rail={rail} />
         <AccountMenu shape={rail ? 'icon' : 'row'} side={rail ? 'right' : 'top'} onHelp={onHelp} />
       </div>
-    </aside>
+    </MenuFrame>
   );
 }
 
@@ -108,7 +94,7 @@ function Recents({ pathname }: { pathname: string }) {
             const cover = projectCover(project);
             return (
               <li key={project.id}>
-                <Link to={path} aria-current={here ? 'page' : undefined} className={cn(row, 'h-9 px-2 font-normal', here ? 'bg-st-fill-hover text-st-fg' : 'text-st-fg-2 hover:bg-st-fill hover:text-st-fg')}>
+                <Link to={path} aria-current={here ? 'page' : undefined} className={cn(menuRow, 'h-9 px-2 font-normal', here ? 'bg-st-fill-hover text-st-fg' : 'text-st-fg-2 hover:bg-st-fill hover:text-st-fg')}>
                   {isProjectWorking(project) ? (
                     <span className="grid h-[1.125rem] w-8 shrink-0 place-items-center rounded bg-st-fill"><Spinner className="size-3" /></span>
                   ) : (

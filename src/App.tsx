@@ -1,10 +1,11 @@
 import React, { lazy, Suspense } from 'react';
-import { Routes, Route, Navigate, useLocation } from 'react-router-dom';
+import { Routes, Route, Navigate, Outlet, useLocation } from 'react-router-dom';
 import { SignedOut, RedirectToSignIn } from '@clerk/clerk-react';
 import { ToastContainer } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
 import Header from './components/common/Header';
 import ProtectedRoute from './components/pages/ProtectedRoute';
+import PageLoading from './studio/shell/PageLoading';
 import AuthPageRoute from './components/pages/AuthPageRoute';
 import ErrorBoundary from './components/common/ErrorBoundary';
 import AccountBlockedNotice from './components/common/AccountBlockedNotice';
@@ -21,23 +22,22 @@ import { ConfigProvider } from './contexts/ConfigContext';
 import './styles/prosemirror.css';
 import MiniPlayer from './components/common/Video/MiniPlayer/MiniPlayer';
 import DescriptionDock from './components/common/Video/DescriptionDock/DescriptionDock';
-import { ChannelSelectionProvider } from './contexts/ChannelSelectionContext';
 import { TermsPage, PrivacyPage, RefundPage } from './pages/legal/LegalStubs';
 import { PassTermsOfSalePage, CreatorPassTermsPage } from './pages/legal/PassLegalPages';
 import LandingMoved from './components/pages/ThumbnailLanding/LandingMoved';
 import { UploadQueueProvider } from './contexts/UploadQueueContext';
 
-const CreatorHubShell = lazy(() => import('./components/pages/CreatorHub/CreatorHubShell'));
+const HubFrame = lazy(() => import('./studio/hub/HubFrame'));
 const SystemHealth = lazy(() => import('./health/SystemHealth').then(module => ({ default: module.SystemHealth })));
-const ManagePassesPage = lazy(() => import('./components/pages/CreatorHub/ManagePasses/ManagePassesPage'));
-const PassDetailView = lazy(() => import('./components/pages/CreatorHub/ManagePasses/PassDetailView'));
-const BusinessOverviewPage = lazy(() => import('./components/pages/CreatorHub/Business/BusinessOverviewPage'));
-const BusinessCustomersPage = lazy(() => import('./components/pages/CreatorHub/Business/CustomersPage'));
-const BusinessCustomerDetailPage = lazy(() => import('./components/pages/CreatorHub/Business/CustomerDetailPage'));
-const BusinessSourcesPage = lazy(() => import('./components/pages/CreatorHub/Business/SourcesPage'));
-const BusinessPayoutsPage = lazy(() => import('./components/pages/CreatorHub/Business/PayoutsPage'));
-const BusinessHelpPage = lazy(() => import('./components/pages/CreatorHub/Business/BusinessHelpPage'));
-const ApiKeysPage = lazy(() => import('./components/pages/CreatorHub/ApiKeys/ApiKeysPage'));
+const HubPassesPage = lazy(() => import('./studio/hub/passes/PassesPage'));
+const HubPassPage = lazy(() => import('./studio/hub/passes/PassPage'));
+const BusinessOverviewPage = lazy(() => import('./studio/hub/business/OverviewPage'));
+const BusinessCustomersPage = lazy(() => import('./studio/hub/business/CustomersPage'));
+const BusinessCustomerPage = lazy(() => import('./studio/hub/business/CustomerPage'));
+const BusinessSourcesPage = lazy(() => import('./studio/hub/business/SourcesPage'));
+const BusinessPayoutsPage = lazy(() => import('./studio/hub/business/PayoutsPage'));
+const BusinessHelpPage = lazy(() => import('./studio/hub/business/HelpPage'));
+const HubApiKeysPage = lazy(() => import('./studio/hub/api/ApiKeysPage'));
 const AIThumbnailsSignInPage = lazy(() => import('./components/pages/CTREngine/auth/AIThumbnailsAuthPage').then(module => ({ default: module.AIThumbnailsSignInPage })));
 const AIThumbnailsSignUpPage = lazy(() => import('./components/pages/CTREngine/auth/AIThumbnailsAuthPage').then(module => ({ default: module.AIThumbnailsSignUpPage })));
 const AIThumbnailsAuthContinue = lazy(() => import('./components/pages/CTREngine/auth/AIThumbnailsAuthContinue'));
@@ -54,20 +54,19 @@ const SignInPage = lazy(() => import('./components/pages/SignInPage'));
 const SignUpPage = lazy(() => import('./components/pages/SignUpPage'));
 const ChannelPage = lazy(() => import('./components/pages/ChannelPage'));
 const ChannelDetailPage = lazy(loadChannelPage);
-const CreateChannelPage = lazy(() => import('./components/pages/CreateChannelPage'));
+const HubCreateChannelPage = lazy(() => import('./studio/hub/channels/CreateChannelPage'));
 const ProfileSettings = lazy(() => import('./components/pages/ProfileSettings'));
-const CreatorHubLandingPage = lazy(() => import('./components/pages/CreatorHub/CreatorHubLandingPage'));
-const UploadEntry = lazy(() => import('./components/pages/CreatorHub/UploadEntry'));
-const AnalyticsPage = lazy(() => import('./components/pages/CreatorHub/Analytics/AnalyticsPage'));
-const CreatorResourcesPage = lazy(() => import('./components/common/CreatorHub/CreatorResourcesPage'));
-const VideosManagement = lazy(() => import('./components/pages/CreatorHub/VideosManagement'));
-const ChannelManagement = lazy(() => import('./components/pages/CreatorHub/ChannelManagement'));
-const ChannelList = lazy(() => import('./components/pages/CreatorHub/ChannelManagement/ChannelList'));
+const HubDashboardPage = lazy(() => import('./studio/hub/dashboard/DashboardPage'));
+const HubUploadsPage = lazy(() => import('./studio/hub/uploads/UploadsPage'));
+const HubAnalyticsPage = lazy(() => import('./studio/hub/analytics/AnalyticsPage'));
+const HubVideosPage = lazy(() => import('./studio/hub/videos/VideosPage'));
+const HubChannelSettingsPage = lazy(() => import('./studio/hub/channels/ChannelSettingsPage'));
+const HubChannelsPage = lazy(() => import('./studio/hub/channels/ChannelsPage'));
 const OnboardingModal = lazy(() => import('./components/pages/OnboardingModal'));
 const SignInWeb3 = lazy(() => import('./components/pages/SignInWeb3'));
 const OnboardingWeb3 = lazy(() => import('./components/pages/OnboardingWeb3'));
-const RevenueSimulatorPage = lazy(() => import('./components/pages/CreatorHub/RevenueSimulator/RevenueSimulatorPage'));
-const MonetizationInfo = lazy(() => import('./components/pages/CreatorHub/MonetizationInfo'));
+const HubSimulatorPage = lazy(() => import('./studio/hub/monetization/SimulatorPage'));
+const HubMonetizationPage = lazy(() => import('./studio/hub/monetization/MonetizationPage'));
 const Leaderboard = lazy(() => import('./components/pages/Leaderboard/Index'));
 const EmbedVideo = lazy(() => import('./components/pages/EmbedVideo'));
 const FAQPage = lazy(() => import('./pages/FAQ/index'));
@@ -78,7 +77,7 @@ const CheckoutSuccessPage = lazy(() => import('./pages/CheckoutSuccessPage'));
 const CreditsSuccessPage = lazy(() => import('./components/pages/CTREngine/CreditsSuccessPage'));
 const WatchPassPage = lazy(() => import('./pages/WatchPassPage'));
 const MyPasses = lazy(() => import('./components/pages/MyPasses'));
-const YouTubeAuthCallback = lazy(() => import('./components/pages/CreatorHub/YouTubeAuthCallback'));
+const YouTubeReturnPage = lazy(() => import('./studio/hub/passes/create/YouTubeReturnPage'));
 const LandingPage = lazy(() => import('./components/pages/landingPage'));
 const StudioFrame = lazy(() => import('./studio/shell/StudioShell'));
 const StudioNotFound = lazy(() => import('./studio/NotFound'));
@@ -90,8 +89,8 @@ const CTRSettingsPage = lazy(() => import('./components/pages/CTREngine/Settings
 const CTRGalleryPage = lazy(() => import('./components/pages/CTREngine/GalleryPage'));
 
 // Lazy-loaded components
-const ThumbnailGalleryPage = lazy(() => import('./pages/thumbnail-gallery'));
-const CreateContentPass = lazy(() => import('./components/pages/CreatorHub/CreateContentPass/index'));
+const HubGalleryPage = lazy(() => import('./studio/hub/gallery/GalleryPage'));
+const HubCreatePassPage = lazy(() => import('./studio/hub/passes/create/CreatePassPage'));
 const StudioProjectsPage = lazy(() => import('./components/pages/CTREngine/StudioProjectsPage'));
 const StudioProjectPage = lazy(() => import('./components/pages/CTREngine/StudioProjectPage'));
 const StudioProfilesPage = lazy(() => import('./components/pages/CTREngine/StudioProfilesPage'));
@@ -99,22 +98,6 @@ const StudioCompositionPage = lazy(() => import('./components/pages/CTREngine/St
 const StudioBatchReview = lazy(() => import('./components/pages/CTREngine/StudioBatchReview'));
 const AIThumbnailsPricingPage = lazy(() => import('./components/pages/CTREngine/PricingPage'));
 const AIThumbnailsBillingSuccessPage = lazy(() => import('./components/pages/CTREngine/BillingSuccessPage'));
-
-// Create a layout component for CreatorHub
-const CreatorHubLayout: React.FC<{ children: React.ReactNode }> = ({ children }) => (
-  <ChannelSelectionProvider>
-    <CreatorHubShell>{children}</CreatorHubShell>
-  </ChannelSelectionProvider>
-);
-
-// Update CreatorHubRoute to include monitoring routes
-const CreatorHubRoute: React.FC<{ element: React.ReactElement }> = ({ element }) => (
-  <ProtectedRoute>
-    <CreatorHubLayout>
-      {element}
-    </CreatorHubLayout>
-  </ProtectedRoute>
-);
 
 // Add a simpler layout for monitoring
 const MonitoringLayout: React.FC<{ children: React.ReactNode }> = ({ children }) => (
@@ -242,153 +225,47 @@ function App() {
                     </>
                   )}
 
-                  {/* Creator Hub routes with special layout */}
-                  <Route
-                    path="/creator-hub"
-                    element={
-                      <CreatorHubRoute
-                        element={<CreatorHubLandingPage />}
-                      />
-                    }
-                  />
-                  {/* Upload entry points: the old addresses and the workspace's own
-                      all open the single upload workspace (UP-UX §4). */}
-                  <Route
-                    path="/creator-hub/upload"
-                    element={<CreatorHubRoute element={<UploadEntry />} />}
-                  />
-                  <Route
-                    path="/creator-hub/uploads"
-                    element={<CreatorHubRoute element={<UploadEntry />} />}
-                  />
-                  <Route
-                    path="/creator-hub/uploads/:draftId"
-                    element={<CreatorHubRoute element={<UploadEntry />} />}
-                  />
-                  <Route
-                    path="/creator-hub/analytics"
-                    element={
-                      <CreatorHubRoute
-                        element={<AnalyticsPage />}
-                      />
-                    }
-                  />
-                  {/* Old address: it rendered the Growth tab with no channel at
-                      all. It now opens the analytics page on Growth, for the
-                      selected channel. */}
-                  <Route
-                    path="/creator-hub/analytics/growth"
-                    element={<Navigate to="/creator-hub/analytics?tab=growth" replace />}
-                  />
-                  <Route
-                    path="/creator-hub/resources"
-                    element={
-                      <CreatorHubRoute
-                        element={<CreatorResourcesPage />}
-                      />
-                    }
-                  />
-                  <Route
-                    path="/creator-hub/videos"
-                    element={
-                      <CreatorHubRoute
-                        element={<VideosManagement />}
-                      />
-                    }
-                  />
-                  <Route
-                    path="/creator-hub/channels"
-                    element={
-                      <CreatorHubRoute
-                        element={<ChannelList />}
-                      />
-                    }
-                  />
-                  <Route
-                    path="/creator-hub/channels/:channelId"
-                    element={
-                      <CreatorHubRoute
-                        element={<ChannelManagement />}
-                      />
-                    }
-                  />
-                  <Route
-                    path="/creator-hub/content-studio"
-                    element={<CreatorHubRoute element={<UploadEntry />} />}
-                  />
-                  <Route
-                    path="/creator-hub/revenue-simulator"
-                    element={<CreatorHubRoute element={<RevenueSimulatorPage />} />}
-                  />
+                  {/* Creator Hub: one frame for every page. Monetization and the gallery are open to visitors. */}
+                  <Route element={studioPage(<HubFrame />)}>
+                    <Route path="/creator-hub/monetization" element={<HubMonetizationPage />} />
+                    <Route path="/thumbnail-gallery" element={<HubGalleryPage />} />
+                    <Route element={<ProtectedRoute fallback={<PageLoading />}><Outlet /></ProtectedRoute>}>
+                      <Route path="/creator-hub" element={<HubDashboardPage />} />
+                      {/* The old addresses and the workspace's own all open the single
+                          upload workspace (UP-UX §4). */}
+                      <Route path="/creator-hub/upload" element={<HubUploadsPage />} />
+                      <Route path="/creator-hub/uploads" element={<HubUploadsPage />} />
+                      <Route path="/creator-hub/uploads/:draftId" element={<HubUploadsPage />} />
+                      <Route path="/creator-hub/content-studio" element={<HubUploadsPage />} />
+                      <Route path="/creator-hub/analytics" element={<HubAnalyticsPage />} />
+                      <Route path="/creator-hub/videos" element={<HubVideosPage />} />
+                      <Route path="/creator-hub/channels" element={<HubChannelsPage />} />
+                      <Route path="/create-channel" element={<HubCreateChannelPage />} />
+                      <Route path="/creator-hub/channels/:channelId" element={<HubChannelSettingsPage />} />
+                      <Route path="/creator-hub/revenue-simulator" element={<HubSimulatorPage />} />
+                      <Route path="/creator-hub/create-content-pass" element={<HubCreatePassPage />} />
+                      <Route path="/creator-hub/passes" element={<HubPassesPage />} />
+                      <Route path="/creator-hub/passes/:id" element={<HubPassPage />} />
+                      {/* Business: the creator's sales, customers, sources and payouts.
+                          /creator-hub/passes stays the same page as Business → Passes
+                          (old links and Stripe's return address use it). */}
+                      <Route path="/creator-hub/business" element={<BusinessOverviewPage />} />
+                      <Route path="/creator-hub/business/customers" element={<BusinessCustomersPage />} />
+                      <Route path="/creator-hub/business/customers/:customerId" element={<BusinessCustomerPage />} />
+                      <Route path="/creator-hub/business/passes" element={<HubPassesPage />} />
+                      <Route path="/creator-hub/business/sources" element={<BusinessSourcesPage />} />
+                      <Route path="/creator-hub/business/payouts" element={<BusinessPayoutsPage />} />
+                      <Route path="/creator-hub/business/help" element={<BusinessHelpPage />} />
+                      {/* API keys for the creator upload API (/v1 on the backend). */}
+                      <Route path="/creator-hub/api" element={<HubApiKeysPage />} />
+                    </Route>
+                  </Route>
+                  {/* Old addresses. The channel form never lived under /channels/new: that
+                      address opened the settings of a channel called "new". */}
+                  <Route path="/creator-hub/channels/new" element={<Navigate to="/create-channel" replace />} />
+                  <Route path="/creator-hub/resources" element={<Navigate to="/creator-hub/analytics" replace />} />
+                  <Route path="/creator-hub/analytics/growth" element={<Navigate to="/creator-hub/analytics?tab=growth" replace />} />
                   <Route path="/creator-hub/nft-simulator" element={<Navigate to="/creator-hub/revenue-simulator" replace />} />
-                  <Route
-                    path="/creator-hub/monetization"
-                    element={<MonetizationInfo />}
-                  />
-                  <Route
-                    path="/creator-hub/create-content-pass"
-                    element={
-                      <CreatorHubRoute
-                        element={
-                          <Suspense fallback={<div className="min-h-screen flex items-center justify-center">Loading...</div>}>
-                            <CreateContentPass />
-                          </Suspense>
-                        }
-                      />
-                    }
-                  />
-                  <Route
-                    path="/creator-hub/passes"
-                    element={
-                      <CreatorHubRoute
-                        element={<ManagePassesPage />}
-                      />
-                    }
-                  />
-                  <Route
-                    path="/creator-hub/passes/:id"
-                    element={
-                      <CreatorHubRoute
-                        element={<PassDetailView />}
-                      />
-                    }
-                  />
-                  {/* Business: the creator's sales, customers, sources and payouts.
-                      /creator-hub/passes stays the same page as Business → Passes
-                      (old links and Stripe's return address use it). */}
-                  <Route
-                    path="/creator-hub/business"
-                    element={<CreatorHubRoute element={<BusinessOverviewPage />} />}
-                  />
-                  <Route
-                    path="/creator-hub/business/customers"
-                    element={<CreatorHubRoute element={<BusinessCustomersPage />} />}
-                  />
-                  <Route
-                    path="/creator-hub/business/customers/:customerId"
-                    element={<CreatorHubRoute element={<BusinessCustomerDetailPage />} />}
-                  />
-                  <Route
-                    path="/creator-hub/business/passes"
-                    element={<CreatorHubRoute element={<ManagePassesPage />} />}
-                  />
-                  <Route
-                    path="/creator-hub/business/sources"
-                    element={<CreatorHubRoute element={<BusinessSourcesPage />} />}
-                  />
-                  <Route
-                    path="/creator-hub/business/payouts"
-                    element={<CreatorHubRoute element={<BusinessPayoutsPage />} />}
-                  />
-                  <Route
-                    path="/creator-hub/business/help"
-                    element={<CreatorHubRoute element={<BusinessHelpPage />} />}
-                  />
-                  {/* API keys for the creator upload API (/v1 on the backend). */}
-                  <Route
-                    path="/creator-hub/api"
-                    element={<CreatorHubRoute element={<ApiKeysPage />} />}
-                  />
 
                   {/* Protected routes */}
                   <Route
@@ -404,14 +281,6 @@ function App() {
                     element={
                       <ProtectedRoute>
                         <SubscribedChannelPage />
-                      </ProtectedRoute>
-                    }
-                  />
-                  <Route
-                    path="/create-channel"
-                    element={
-                      <ProtectedRoute>
-                        <CreateChannelPage />
                       </ProtectedRoute>
                     }
                   />
@@ -479,18 +348,6 @@ function App() {
                     }
                   />
 
-                  {/* Thumbnail Gallery route */}
-                  <Route path="/thumbnail-gallery" element={
-                    <div className="min-h-screen bg-black">
-                      <Header className="sticky top-0 z-50" />
-                      <div className="pt-16">
-                        <Suspense fallback={<div className="flex items-center justify-center h-screen">Loading...</div>}>
-                          <ThumbnailGalleryPage />
-                        </Suspense>
-                      </div>
-                    </div>
-                  } />
-
                   {/* FAQ routes */}
                   <Route path="/faq" element={<FAQPage />} />
                   <Route path="/faq/moment-nfts" element={<MomentNFTsPage />} />
@@ -518,7 +375,7 @@ function App() {
                   {/* Dashboard route */}
                   <Route
                     path="/dashboard/creator"
-                    element={<YouTubeAuthCallback />}
+                    element={<YouTubeReturnPage />}
                   />
 
                   {/* Catch-all redirect to sign-in */}

@@ -27,7 +27,6 @@ import {
   type PassWatchPeriod,
   type CustomersParams,
   type PageParams,
-  type PassesParams,
 } from '../api/creatorBusiness';
 import type {
   CheckVideoResponse,
@@ -40,7 +39,7 @@ import type {
   SaleActionResponse,
   SalesSwitch,
 } from '../types/creatorBusiness';
-import { applyPassSummary, findPassSummary, optimisticPaused } from '../components/pages/CreatorHub/Business/passActions';
+import { applyPassSummary, findPassSummary, optimisticPaused } from '../studio/hub/business/passActions';
 import { queryKeys } from '../utils/queryKeys';
 
 /**
@@ -72,14 +71,6 @@ export const useBusinessOverview = (params: BusinessScopeParams, options: { enab
   useQuery({
     queryKey: queryKeys.creatorBusiness.overview(params),
     queryFn: () => getBusinessOverview(params),
-    enabled: options.enabled ?? true,
-    ...common,
-  });
-
-export const useBusinessPasses = (params: PassesParams, options: { enabled?: boolean } = {}) =>
-  useQuery({
-    queryKey: queryKeys.creatorBusiness.passes(params),
-    queryFn: () => getBusinessPasses(params),
     enabled: options.enabled ?? true,
     ...common,
   });

@@ -1,11 +1,18 @@
-# Base.Tube Studio design system
+# Base.Tube design system
 
-How every screen of the Studio (`/ai-thumbnails/*`) looks, reads and behaves. The rest of
-base.tube (home, Creator Hub, passes, landing page) is not covered.
+How every screen of the Studio (`/ai-thumbnails/*`) and of the Creator Hub (`/creator-hub/*`)
+looks, reads and behaves. The rest of base.tube (home, profile, watch pages, landing page) is
+not covered yet.
+
+The Creator Hub lives in `src/studio/hub`. When another page of base.tube moves to this design,
+move it whole and delete the old one: never restyle half a page.
 
 A creator opens the Studio between two edits, on a laptop or a phone, to get a thumbnail
 they are proud of. The room is dark and neutral so that the thumbnail is the only thing
 with color. One screen, one job, one filled button.
+
+The Creator Hub is where the same creator runs a channel: what happened, what to do next. The
+same room, with figures and lists in place of images.
 
 `npm run lint:studio` checks what a script can check. CI runs it as a test.
 
@@ -40,6 +47,17 @@ with color. One screen, one job, one filled button.
 | Video / Short (16:9 / 9:16) | landscape, portrait |
 | credits | quota, balance, usage |
 | audience opinions (AI viewers) | personas, persona votes |
+
+In the Creator Hub:
+
+| Say | Never |
+| --- | --- |
+| Add videos | upload, import |
+| draft (a video not published yet) | upload, pending video |
+| pass | content pass, NFT, token |
+| customer (bought a pass) / holder (has one now) | buyer, collector, fan |
+| earnings | revenue, income, sales amount |
+| pause / resume sales | disable, deactivate, unpublish |
 
 ## Less UI
 
@@ -79,6 +97,10 @@ with color. One screen, one job, one filled button.
 Straight lines, square marks, isolated points always visible. One color for the creator's
 data, grey for the rest. Values in `tabular-nums`.
 
+- A figure is a `Figure`: its name, its value, one line that gives it a scale. Never a percentage of a very small number.
+- A figure that could not be read says so. It never shows 0.
+- A chart has one axis that starts at 0, and its values can be read without a mouse.
+
 ## Building blocks
 
 Import from `src/studio/ui`. If one is missing, add it there; never style around it.
@@ -92,10 +114,14 @@ Import from `src/studio/ui`. If one is missing, add it there; never style around
 | Field | `Field` around `Input`, `Textarea`, `Select`; `SearchInput`; `ImageField` for an upload |
 | Choice | `Segmented` (2–5 short options), `Select` (more), `Switch` (applies at once), `Checkbox` |
 | Views | `Tabs` + `TabPanel` (one page), `LinkTabs` (pages of a section) |
+| Before what cannot be undone | `ConfirmDialog` |
+| A link or a key to take | `CopyField` |
 | Layers | `Dialog` (a decision), `Sheet` (details beside the page), `Popover`, `Menu`, `Tooltip`, `InfoTip` |
-| Lists | `LinkRow` (whole row clickable), `Rows` + `Row` (label and value) |
+| Lists | `LinkRow` (whole row clickable), `Table` (several facts per row), `Rows` + `Row` (label and value) |
 | Feedback | `toast` (news), `Notice` (needs action), `LoadError`, `EmptyState`, `Skeleton`, `Working`, `ProgressBar` |
-| Images | `Thumb`, `MakingTile` |
+| Figures | `Figure`, `LineChart` (over time), `BarList` (side by side) |
+| Images | `Thumb`, `MakingTile`, `Avatar` |
+| A page about the chosen channel | `ChannelPage` (in `src/studio/hub`) |
 | Signed out | `SignInGate` |
 
 Colors are `st-*` classes; their values are written once, in `src/studio/tokens.css`.

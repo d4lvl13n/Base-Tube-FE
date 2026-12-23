@@ -8,7 +8,7 @@ import {
   type SessionRecovery,
 } from '@basetube/api';
 import { useUploadQueue, type UploadQueueApi } from '../hooks/useUploadQueue';
-import UploadQueuePanel from '../components/upload/UploadQueuePanel';
+import UploadQueuePanel from '../studio/hub/uploads/UploadQueue';
 import { showInfoToast } from '../components/common/Notifications/ErrorToast';
 import { uploadPhase } from '../components/upload/uploadPhase';
 import {

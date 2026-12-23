@@ -24,7 +24,8 @@ export function useIndicator<T extends HTMLElement>(active: string) {
           ? 'transform 220ms var(--st-ease-out), width 220ms var(--st-ease-out)'
           : 'none',
       });
-      placed.current = true;
+      // From the next frame on it slides: React can run this effect twice before anything is drawn.
+      requestAnimationFrame(() => { placed.current = true; });
     };
     measure();
     if (typeof ResizeObserver === 'undefined') return;
