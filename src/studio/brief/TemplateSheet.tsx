@@ -1,11 +1,14 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { Button, EmptyState, LoadError, SearchInput, Select, Sheet, Skeleton, Thumb } from '../ui';
 import { SavedTemplates, useSavedTemplates } from '../compose/SavedTemplates';
 import { brief as text } from '../copy/brief';
 import { common } from '../copy/common';
-import { INTENTS, searchTemplates, templateImageUrl, useStudioTemplates, variedTemplates, type StudioTemplate, type TemplateIntent } from './templates';
+import { closeTemplates, INTENTS, searchTemplates, templateImageUrl, useStudioTemplates, variedTemplates, type StudioTemplate, type TemplateIntent } from './templates';
 
 const FIRST = 24;
+/** Fewer results than this get other looks under them: any look can serve any subject. */
+const FEW = 9;
+const GRID = 'grid grid-cols-2 gap-3 sm:grid-cols-3';
 
 export function TemplateCard({ template, onUse, width }: { template: StudioTemplate; onUse: (template: StudioTemplate) => void; width?: 384 | 640 }) {
   return (
@@ -26,6 +29,7 @@ export function TemplateCard({ template, onUse, width }: { template: StudioTempl
 export function TemplateSheet({ open, onOpenChange, onUse }: { open: boolean; onOpenChange: (open: boolean) => void; onUse: (template: StudioTemplate) => void }) {
   const library = useStudioTemplates(open);
   const saved = useSavedTemplates(open);
+  const searchBox = useRef<HTMLInputElement>(null);
   const [intent, setIntent] = useState<TemplateIntent | 'all'>('all');
   const [page, setPage] = useState('all');
   const [search, setSearch] = useState('');
@@ -38,12 +42,13 @@ export function TemplateSheet({ open, onOpenChange, onUse }: { open: boolean; on
   const visible = all ? shown : shown.slice(0, FIRST);
   const named = saved.filter(({ name }) => name.toLowerCase().includes(search.trim().toLowerCase()));
   const nothing = Boolean(data) && !shown.length;
+  const others = data && shown.length < FEW ? closeTemplates(shown, every, FEW + 3) : [];
   // The creator's own come first. When the search finds nothing at all, they are all there.
   const mine = intent === 'all' && page === 'all' ? (nothing && !named.length ? saved : named) : [];
   return (
-    <Sheet open={open} onOpenChange={onOpenChange} title={text.chooseTemplate} size="lg">
+    <Sheet open={open} onOpenChange={onOpenChange} title={text.chooseTemplate} size="lg" initialFocus={searchBox}>
       <div className="sticky top-0 z-10 -mx-1 grid gap-2 bg-st-overlay px-1 pb-4 sm:grid-cols-2">
-        <SearchInput label={text.searchTemplates} clearLabel={common.clearSearch} placeholder={text.searchPlaceholder} value={search} onValueChange={(next) => { setSearch(next); setAll(false); }} className="sm:col-span-2" />
+        <SearchInput ref={searchBox} label={text.searchTemplates} clearLabel={common.clearSearch} placeholder={text.searchPlaceholder} value={search} onValueChange={(next) => { setSearch(next); setAll(false); }} className="sm:col-span-2" />
         <Select aria-label={text.templateIntent} value={intent} onChange={(event) => { setIntent(event.target.value as TemplateIntent | 'all'); setAll(false); }}>
           <option value="all">{text.everyIntent}</option>
           {INTENTS.map((value) => <option key={value} value={value}>{text.intents[value]}</option>)}
@@ -58,13 +63,19 @@ export function TemplateSheet({ open, onOpenChange, onUse }: { open: boolean; on
       {library.isError ? (
         <LoadError onRetry={() => { void library.refetch(); }} retrying={library.isFetching}>{text.templatesFailed}</LoadError>
       ) : (
-        <ul aria-busy={library.isPending} className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+        <ul aria-busy={library.isPending} className={GRID}>
           {library.isPending
             ? Array.from({ length: 12 }, (_, index) => <li key={index}><Skeleton className="aspect-video rounded-lg" /></li>)
             : visible.map((template) => <li key={template.id}><TemplateCard template={template} onUse={onUse} /></li>)}
         </ul>
       )}
       {visible.length < shown.length && <div className="mt-5 text-center"><Button onClick={() => setAll(true)}>{common.showMore}</Button></div>}
+      {others.length > 0 && (
+        <section aria-label={text.otherTemplates} className="mt-8">
+          <h3 className="mb-3 text-ui-sm font-medium text-st-fg">{text.otherTemplates}</h3>
+          <ul className={GRID}>{others.map((template) => <li key={template.id}><TemplateCard template={template} onUse={onUse} /></li>)}</ul>
+        </section>
+      )}
     </Sheet>
   );
 }

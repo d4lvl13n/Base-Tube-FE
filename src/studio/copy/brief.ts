@@ -123,6 +123,7 @@ export const brief = {
   },
   templatePages: 'Topic',
   everyPage: 'Every topic',
+  otherTemplates: 'Other templates',
   searchTemplates: 'Search templates',
   searchPlaceholder: 'Laptop, recipe, before and after…',
   noTemplate: 'No template matches your search.',

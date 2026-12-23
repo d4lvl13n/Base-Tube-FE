@@ -63,16 +63,19 @@ it('finds a template by type of video, topic and words, and fills what the image
   expect(global.fetch).toHaveBeenCalledWith('https://base.tube/thumbnail-templates.json');
   fireEvent.click(screen.getByRole('button', { name: 'Browse all' }));
   const dialog = await screen.findByRole('dialog', { name: 'Choose a template' });
-  expect(within(dialog).getAllByRole('listitem')).toHaveLength(4);
+  const found = () => within(dialog).getAllByRole('list')[0].children.length;
+  const others = () => within(within(dialog).getByRole('region', { name: 'Other templates' })).getAllByRole('listitem').length;
+  expect(found()).toBe(4);
   fireEvent.click(within(dialog).getByRole('combobox', { name: 'Type of video' }));
   fireEvent.click(await screen.findByRole('option', { name: 'Mistake' }));
-  expect(within(dialog).getAllByRole('listitem')).toHaveLength(1);
+  expect(found()).toBe(1);
   fireEvent.click(within(dialog).getByRole('combobox', { name: 'Type of video' }));
   fireEvent.click(await screen.findByRole('option', { name: 'Any type of video' }));
   fireEvent.change(within(dialog).getByRole('searchbox', { name: 'Search templates' }), { target: { value: 'queen' } });
-  expect(within(dialog).getAllByRole('listitem')).toHaveLength(1);
+  expect([found(), others()]).toEqual([1, 3]);
   fireEvent.change(within(dialog).getByRole('searchbox', { name: 'Search templates' }), { target: { value: 'fortnite' } });
   expect(within(dialog).getByText('No template matches your search.')).toBeInTheDocument();
+  expect(others()).toBe(4);
   fireEvent.change(within(dialog).getByRole('searchbox', { name: 'Search templates' }), { target: { value: 'queen' } });
   fireEvent.click(within(dialog).getByRole('button', { name: 'Use the template Brilliant move' }));
   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
@@ -120,6 +123,9 @@ it('finds templates by other words, plurals and accents, and the closest ones wh
   expect(found('Laptops')).toEqual(['worn-key']);
   expect(found('long term test of my computer')).toEqual(['worn-key']);
   expect(found('queen zzzz')).toEqual(['chess/01.webp']);
+  // "che" is on its way to chess, and a whole word wins over one that only starts alike.
+  expect(found('che')).toEqual(['worn-key', 'chess/01.webp', 'chess/02.webp']);
+  expect(found('cat')).toEqual(['meme/01.webp']);
   expect(found('zzzz')).toEqual([]);
 });
 

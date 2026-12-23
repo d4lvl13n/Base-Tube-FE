@@ -90,10 +90,13 @@ const SMALL_WORDS = new Set(['a', 'an', 'the', 'my', 'your', 'i', 'of', 'for', '
 /** "Laptops" and "laptop" are one word, and so are "café" and "cafe". */
 const wordsOf = (written: string) => (written.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().match(/[a-z0-9]+/g) ?? []).map((word) => (word.length > 3 ? word.replace(/s$/, '') : word));
 
-/** How many words of the search a template answers. A word still being typed counts. */
+/** How many words of the search a template answers. A word still being typed counts, a short one for less: "car" is a car before it is a card. */
 export function searchScore(template: StudioTemplate, pageName: string, wanted: string[]): number {
   const words = wordsOf([template.caption, template.title, template.alt, template.headline, template.layout, pageName, template.intent && text.intents[template.intent], template.direction, ...(template.search ?? [])].join(' '));
-  return wanted.filter((word) => words.some((own) => own.startsWith(word))).length;
+  return wanted.reduce((score, word) => {
+    if (words.includes(word)) return score + 1;
+    return words.some((own) => own.startsWith(word)) ? score + (word.length > 3 ? 1 : 0.5) : score;
+  }, 0);
 }
 
 /** The templates that answer every word of the search. When none does, those that answer the most. */
@@ -106,6 +109,15 @@ export function searchTemplates(templates: StudioTemplate[], pages: TemplateLibr
   const scored = templates.map((template) => ({ template, score: searchScore(template, names.get(template.page) ?? '', wanted) }));
   const best = Math.max(0, ...scored.map(({ score }) => score));
   return best ? scored.filter(({ score }) => score === best).map(({ template }) => template) : [];
+}
+
+/** Looks to add under a short list of results: the same topic first, then the same type of video, then the rest. */
+export function closeTemplates(results: StudioTemplate[], all: StudioTemplate[], count: number): StudioTemplate[] {
+  const pages = new Set(results.map(({ page }) => page));
+  const intents = new Set(results.flatMap(({ intent }) => intent ?? []));
+  const rest = all.filter((template) => !results.includes(template));
+  const near = (template: StudioTemplate) => (pages.has(template.page) ? 0 : template.intent && intents.has(template.intent) ? 1 : 2);
+  return [0, 1, 2].flatMap((rank) => rest.filter((template) => near(template) === rank)).slice(0, count);
 }
 
 /** A first look at the library: one template of each page in turn, so neighbors differ. */
