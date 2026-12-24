@@ -323,7 +323,7 @@ it("sends one atomic request even if Create unmounts before the response", async
 it("shows automatic language by the title, follows edits and sends French on first generation", async () => {
   open();
   const title = screen.getByLabelText(/Video title or idea/);
-  settings("Story");
+  settings("Your video");
   const language = screen.getByRole("combobox", { name: "Language" });
   fireEvent.change(title, { target: { value: "How to make bread" } });
   expect(language).toHaveTextContent("Automatic: English");
@@ -332,6 +332,31 @@ it("shows automatic language by the title, follows edits and sends French on fir
   fireEvent.click(await screen.findByRole("button", { name: "Create 2 thumbnails 30 credits" }));
   await screen.findByTestId("destination");
   expect(api.createGeneration.mock.calls[0][0].briefInput).toMatchObject({ detectedLanguage: "fr", profile: null });
+});
+
+it("sends no color until one is chosen, then all of them, and none again after Automatic", async () => {
+  const sent = async () => {
+    fireEvent.click(await screen.findByRole("button", { name: "Create 2 thumbnails 30 credits" }));
+    await screen.findByTestId("destination");
+    return api.createGeneration.mock.calls[0][0].briefInput.styleOverrides;
+  };
+  open();
+  fireEvent.change(screen.getByLabelText(/Video title or idea/), { target: { value: "Bread" } });
+  settings("Style");
+  expect(screen.getByRole("radio", { name: "Automatic" })).toBeChecked();
+  expect(screen.queryByLabelText("Main color")).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole("radio", { name: "My choice" }));
+  fireEvent.change(screen.getByLabelText("Main color"), { target: { value: "#ff0000" } });
+  expect(screen.getByRole("button", { name: /^Style/ })).toHaveTextContent("Colors and lettering");
+  fireEvent.click(screen.getByRole("radio", { name: "Automatic" }));
+  expect(screen.getByRole("button", { name: /^Style/ })).not.toHaveTextContent("Colors and lettering");
+  // Leaving an empty field asks for nothing.
+  fireEvent.blur(screen.getByRole("textbox", { name: "Other rules" }));
+  expect(screen.queryByRole("button", { name: "Reset style" })).not.toBeInTheDocument();
+  // The choice comes back with "My choice", whole: what was on screen is what is sent.
+  fireEvent.click(screen.getByRole("radio", { name: "My choice" }));
+  const { secondaryColor, accentColor, lettering } = defaultStudioSettings().style;
+  expect(await sent()).toMatchObject({ primaryColor: "#ff0000", secondaryColor, accentColor, lettering });
 });
 
 it("respects the selected profile then keeps an explicit language through edits and reload", async () => {
@@ -347,7 +372,7 @@ it("respects the selected profile then keeps an explicit language through edits 
   await waitFor(() => expect(channel).toBeEnabled());
   fireEvent.click(channel);
   fireEvent.click(screen.getByRole("option", { name: "My channel" }));
-  settings("Story");
+  settings("Your video");
   const language = screen.getByRole("combobox", { name: "Language" });
   expect(language).toHaveTextContent("Channel style: Italiano");
   fireEvent.click(language);
@@ -355,7 +380,7 @@ it("respects the selected profile then keeps an explicit language through edits 
   fireEvent.change(screen.getByLabelText(/Video title or idea/), { target: { value: "How to make bread" } });
   page.unmount();
   open();
-  settings("Story");
+  settings("Your video");
   expect(screen.getByRole("combobox", { name: "Language" })).toHaveTextContent("Deutsch");
   fireEvent.click(await screen.findByRole("button", { name: "Create 2 thumbnails 30 credits" }));
   await screen.findByTestId("destination");
@@ -445,7 +470,7 @@ it("keeps Create off until the words to write exactly are given, and gives them 
   open();
   fireEvent.change(screen.getByLabelText(/Video title or idea/), { target: { value: "Bread" } });
   const button = await screen.findByRole("button", { name: "Create 2 thumbnails 30 credits" });
-  settings("Image");
+  settings("Thumbnail");
   fireEvent.click(screen.getByRole("radio", { name: "My words" }));
   expect(button).toBeDisabled();
   expect(screen.getByText("Write your words, or let us suggest them.")).toBeInTheDocument();

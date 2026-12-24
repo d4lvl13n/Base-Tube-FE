@@ -3,6 +3,7 @@ import { RectangleHorizontal, RectangleVertical } from 'lucide-react';
 import { StudioErrorText } from '../../components/pages/CTREngine/components/studio/StudioErrorDetail';
 import { ImageFields, StoryFields, StyleTray } from '../brief/BriefFields';
 import { DropZones } from '../brief/DropZones';
+import { filledIn } from '../brief/filled';
 import { AddMenu, ReferenceTiles } from '../brief/ReferenceTiles';
 import { brief as briefText } from '../copy/brief';
 import { create as createText } from '../copy/create';
@@ -21,6 +22,7 @@ import { useWorkspace } from './useWorkspace';
 /** What the thumbnails are made from: the video, the image, the story, the style. */
 export function VideoTab() {
   const { brief, draft, references, styles, applyStyle, run, openStyles, view } = useWorkspace();
+  const filled = filledIn(brief, references);
   const tools = {
     references,
     ...styles,
@@ -57,8 +59,8 @@ export function VideoTab() {
         <FailedWork actions={['prepare_brief']} />
         <div className="border-t border-st-line">
           <Disclosure summary={briefText.image} defaultOpen><ImageFields narrow brief={brief} /></Disclosure>
-          <Disclosure summary={briefText.story}><StoryFields narrow brief={brief} /></Disclosure>
-          <Disclosure summary={briefText.style} value={brief.styleName}><StyleTray narrow brief={brief} tools={tools} /></Disclosure>
+          <Disclosure summary={briefText.story} value={filled.story}><StoryFields narrow brief={brief} /></Disclosure>
+          <Disclosure summary={briefText.style} value={filled.style}><StyleTray narrow brief={brief} tools={tools} /></Disclosure>
           <SourceFields />
         </div>
       </PanelBody>

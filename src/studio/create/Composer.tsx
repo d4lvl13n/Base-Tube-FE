@@ -1,11 +1,12 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
-import { ArrowRight, FileText, Image as ImageIcon, Trash2 } from 'lucide-react';
+import { ArrowRight, ChevronDown, FileText, Image as ImageIcon, Trash2 } from 'lucide-react';
 import type { StudioProfile, StudioProfileRef } from '../../types/thumbnailStudio';
 import { Button, cn, IconButton, MenuItem, Segmented, Textarea, YouTubeLogo } from '../ui';
 import { brief as text } from '../copy/brief';
 import { AddMenu, ReferenceTiles } from '../brief/ReferenceTiles';
 import { DropZones } from '../brief/DropZones';
 import { ImageFields, StoryFields, StyleTray } from '../brief/BriefFields';
+import { filledIn } from '../brief/filled';
 import type { Brief } from '../brief/useBrief';
 import type { References } from '../brief/useReferences';
 import { youtubeLink } from './youtube';
@@ -50,11 +51,8 @@ export function Composer({ brief, tools, action, onSubmit, onClear, disabled, op
   useEffect(() => { if (openTray) setTray(openTray.tray); }, [openTray]);
   const link = tools ? youtubeLink(value.videoTitle) : null;
 
-  const chips: Array<{ tray: Tray; label: string; set: string | null }> = [
-    { tray: 'image', label: text.image, set: imageSummary(brief) },
-    { tray: 'story', label: text.story, set: storySummary(brief) },
-    ...(tools ? [{ tray: 'style' as const, label: text.style, set: brief.value.profile ? brief.styleName : null }] : []),
-  ];
+  const filled = filledIn(brief, tools?.references);
+  const chips = (tools ? ['image', 'story', 'style'] as const : ['image', 'story'] as const).map((group) => ({ tray: group, label: text[group], set: filled[group] }));
 
   const onKeyDown = (event: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (event.nativeEvent.isComposing || event.keyCode === 229) return;
@@ -110,7 +108,7 @@ export function Composer({ brief, tools, action, onSubmit, onClear, disabled, op
           <Button size="sm" disabled={disabled} onClick={() => tools.onVideo(link.id)}>{text.readVideo}<ArrowRight aria-hidden="true" /></Button>
         </div>
       )}
-      {/* One line wherever it fits; the format loses its words before anything wraps. */}
+      {/* One line wherever it fits; the arrows go before anything wraps. */}
       <div className="[container-type:inline-size]">
         <div className="flex flex-wrap items-center gap-x-1 gap-y-3 p-3">
           {tools && (
@@ -135,7 +133,7 @@ export function Composer({ brief, tools, action, onSubmit, onClear, disabled, op
             <button
               key={chip.tray}
               type="button"
-              title={chip.set ?? undefined}
+              title={chip.set || undefined}
               aria-expanded={tray === chip.tray}
               aria-controls={`${trayId}-${chip.tray}`}
               onClick={() => setTray((current) => (current === chip.tray ? null : chip.tray))}
@@ -146,6 +144,7 @@ export function Composer({ brief, tools, action, onSubmit, onClear, disabled, op
             >
               {chip.label}
               {chip.set && <span className="size-1.5 shrink-0 rounded-full bg-st-fg"><span className="sr-only">{chip.set}</span></span>}
+              <ChevronDown aria-hidden="true" className={cn('-ml-0.5 size-3.5 shrink-0 text-st-fg-3 transition-transform duration-150 [@container(max-width:54rem)]:hidden', tray === chip.tray && 'rotate-180')} />
             </button>
           ))}
           <Segmented
@@ -153,7 +152,7 @@ export function Composer({ brief, tools, action, onSubmit, onClear, disabled, op
             label={text.format}
             value={value.outputFormat}
             disabled={disabled}
-            options={(['landscape', 'portrait'] as const).map((format) => ({ value: format, label: <span className="[@container(max-width:51rem)]:sr-only">{text.formats[format]}</span>, icon: <FormatMark portrait={format === 'portrait'} /> }))}
+            options={(['landscape', 'portrait'] as const).map((format) => ({ value: format, label: text.formats[format] }))}
             onChange={(outputFormat) => brief.patch({ outputFormat })}
             className="ml-1"
           />
@@ -170,14 +169,3 @@ export function Composer({ brief, tools, action, onSubmit, onClear, disabled, op
     </form>
   );
 }
-
-const FormatMark = ({ portrait }: { portrait: boolean }) => (
-  <svg aria-hidden="true" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.5"><rect x={portrait ? 4 : 1} y={portrait ? 1 : 3.5} width={portrait ? 6 : 12} height={portrait ? 12 : 7} rx="1.5" /></svg>
-);
-
-function imageSummary(brief: Brief): string | null {
-  if (brief.text.mode === 'exact' && brief.text.value.trim()) return brief.text.value.trim();
-  if (brief.value.layout !== 'auto') return text.compositions[brief.value.layout];
-  return brief.text.mode === 'none' ? text.textModes.none : null;
-}
-const storySummary = (brief: Brief): string | null => (brief.language.value ? brief.language.name : null);

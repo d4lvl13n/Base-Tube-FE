@@ -9,8 +9,8 @@ export const brief = {
   add: 'Add',
   clear: 'Clear',
 
-  image: 'Image',
-  story: 'Story',
+  image: 'Thumbnail',
+  story: 'Your video',
   style: 'Style',
 
   scene: 'What the image shows',
@@ -47,9 +47,13 @@ export const brief = {
   styleImageInfo: 'The new thumbnail takes its colors, lettering and layout. The subject and the words stay yours.',
   styleImageNone: 'None',
   uploadStyle: 'Upload a look',
+  uploadStyleShort: 'Upload',
   looksFailed: 'Your saved looks couldn’t load.',
   colors: { primaryColor: 'Main color', secondaryColor: 'Second color', accentColor: 'Accent color' },
   colorsLabel: 'Colors',
+  ownStyle: 'Colors and lettering',
+  ownStyleInfo: 'Automatic picks what suits each idea. My choice puts the same colors and lettering on every thumbnail.',
+  ownStyleModes: { automatic: 'Automatic', channel: 'As channel style', own: 'My choice' },
   lettering: 'Lettering',
   letterings: {
     heavy_block: 'Heavy block',
@@ -66,6 +70,7 @@ export const brief = {
   outline: 'Text outline',
   rules: { faces: 'Faces', logos: 'Logos', prices: 'Prices' },
   ruleChoices: { allow: 'Allow', forbid: 'Avoid' },
+  avoided: (rule: string) => `No ${rule.toLowerCase()}`,
   otherRules: 'Other rules',
   otherRulesInfo: 'One rule per line, for example “No red arrows”.',
   resetStyle: 'Reset to channel style',

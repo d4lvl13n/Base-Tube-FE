@@ -40,11 +40,11 @@ export function LookPicker({ references, disabled }: { references: References; d
       <legend className="mb-1.5 flex items-center gap-1.5 text-ui-sm font-medium text-st-fg">{text.styleImage}<InfoTip label={text.styleImage}>{text.styleImageInfo}</InfoTip></legend>
       <div className="grid grid-cols-3 gap-2 sm:grid-cols-6 [[data-narrow]_&]:grid-cols-3">
         <button type="button" aria-pressed={!current} aria-label={text.styleImageNone} title={text.styleImageNone} onClick={() => { setSavedId(undefined); if (current) references.remove('style', current.id); }} className={cn(tile, !current && 'text-st-fg outline-st-fg')}>
-          <Ban aria-hidden="true" className="size-4" />
+          <span className="flex flex-col items-center gap-1 text-ui-xs font-medium"><Ban aria-hidden="true" className="size-4" />{text.styleImageNone}</span>
         </button>
         <label className={cn(tile, 'cursor-pointer has-[:focus-visible]:outline-st-focus', off && 'pointer-events-none opacity-50')} title={text.uploadStyle}>
           <input type="file" aria-label={text.uploadStyle} accept="image/png,image/jpeg,image/webp" className="sr-only" onChange={(event) => { setSavedId(undefined); references.add('style', Array.from(event.target.files || [])); event.target.value = ''; }} />
-          {uploading ? <Spinner /> : <Upload aria-hidden="true" className="size-4" />}
+          {uploading ? <Spinner /> : <span className="flex flex-col items-center gap-1 text-ui-xs font-medium"><Upload aria-hidden="true" className="size-4" />{text.uploadStyleShort}</span>}
         </label>
         {own && (
           <span className={cn(tile, 'outline-st-fg')}>

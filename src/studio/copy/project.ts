@@ -105,7 +105,8 @@ export const project = {
     thumbnail: (title: string) => `Thumbnail for ${title}`,
   },
 
-  tabs: { label: 'Tools', video: 'Video', edit: 'Edit', audit: 'Audit' },
+  /** `first`: the same tab while the project has no thumbnail. */
+  tabs: { label: 'Tools', edit: 'Edit', audit: 'Audit', video: 'Create more', first: 'Create' },
 
   video: {
     title: 'Title',

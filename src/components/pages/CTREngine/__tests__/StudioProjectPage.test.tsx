@@ -197,8 +197,10 @@ const ago = (seconds: number) => new Date(Date.now() - seconds * 1000).toISOStri
 /** The page is ready once its project's name can be changed. */
 const opened = () => screen.findByRole("button", { name: /^Rename project/ });
 /** Tabs answer to the press, not to the release. */
-const pick = (name: string) => fireEvent.mouseDown(screen.getByRole("tab", { name }), { button: 0 });
-const openTab = async (name: "Video" | "Edit" | "Audit") => {
+/** The tab that creates reads "Create more" once there is a thumbnail. */
+const tab = (name: string) => screen.getByRole("tab", { name: name === "Create" ? /^Create/ : name });
+const pick = (name: string) => fireEvent.mouseDown(tab(name), { button: 0 });
+const openTab = async (name: "Create" | "Edit" | "Audit") => {
   await opened();
   pick(name);
 };
@@ -226,7 +228,7 @@ describe("opening a project", () => {
     fireEvent.click(screen.getByRole("button", { name: "Download" }));
     await waitFor(() => expect(api.exportVersion).toHaveBeenCalledWith("version-one", "png", "original"));
     await waitFor(() => expect(downloadStudioBlob).toHaveBeenCalled());
-    await openTab("Video");
+    await openTab("Create");
     expect(createButton()).toBeDisabled();
     fireEvent.click(createButton());
     expect(screen.getAllByText(/Starting new work is paused for now/).length).toBeGreaterThan(0);
@@ -243,7 +245,7 @@ describe("opening a project", () => {
     api.project.mockResolvedValue(project);
     open();
     await opened();
-    expect(screen.getByRole("tab", { name: "Video" })).toHaveAttribute("aria-selected", "true");
+    expect(tab("Create")).toHaveAttribute("aria-selected", "true");
     expect(screen.getByText("Your thumbnails will appear here")).toBeVisible();
     expect(screen.queryByRole("button", { name: "Download" })).toBeNull();
   });
@@ -330,7 +332,7 @@ describe("opening a project", () => {
 
   it("keeps the number chosen on Create, without starting anything", async () => {
     open({ state: { studioEntry: { conceptCount: 3 } } });
-    await openTab("Video");
+    await openTab("Create");
     expect(createButton("Create 3 thumbnails 45 credits")).toBeEnabled();
     spent();
   });
@@ -349,7 +351,7 @@ describe("opening a project", () => {
   it.each([["youtube", "YouTube link"], ["image", "Existing thumbnail"]] as const)("opens the %s source of the address without reading anything", async (source, label) => {
     open({ search: `?source=${source}` });
     await opened();
-    expect(screen.getByRole("tab", { name: "Video" })).toHaveAttribute("aria-selected", "true");
+    expect(tab("Create")).toHaveAttribute("aria-selected", "true");
     expect(screen.getAllByText(label).length).toBeGreaterThan(0);
     if (source === "youtube") expect(screen.getByRole("textbox", { name: label })).toBeInTheDocument();
     spent();
@@ -358,7 +360,7 @@ describe("opening a project", () => {
   it("works on a hidden project: saved, no way to archive it, and creating starts", async () => {
     project.archived = true;
     open();
-    await openTab("Video");
+    await openTab("Create");
     expect(screen.getByText("Saved")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /archive/i })).toBeNull();
     expect(screen.getByRole("textbox", { name: "Title" })).toBeEnabled();
@@ -382,7 +384,7 @@ describe("opening a project", () => {
 describe("saving", () => {
   it("says when details wait, are being saved and are saved", async () => {
     open();
-    await openTab("Video");
+    await openTab("Create");
     const title = screen.getByRole("textbox", { name: "Title" });
     fireEvent.change(title, { target: { value: "A sharper video" } });
     expect(screen.getByText("Not saved yet")).toBeInTheDocument();
@@ -398,7 +400,7 @@ describe("saving", () => {
     errors.studioError = (e: any) => ({ code: e.code || "ERROR", message: e.message });
     try {
       open();
-      await openTab("Video");
+      await openTab("Create");
       const title = screen.getByRole("textbox", { name: "Title" });
       fireEvent.change(title, { target: { value: "A sharper video" } });
       fireEvent.blur(title);
@@ -427,7 +429,7 @@ describe("saving", () => {
 describe("creating", () => {
   it("takes one click: price of the button, stored key, start, and every thumbnail holds its place", async () => {
     open();
-    await openTab("Video");
+    await openTab("Create");
     fireEvent.click(createButton());
     await waitFor(() => expect(api.start).toHaveBeenCalledTimes(1));
     expect(api.quote).toHaveBeenCalledTimes(1);
@@ -447,7 +449,7 @@ describe("creating", () => {
 
   it("counts a double click once", async () => {
     open();
-    await openTab("Video");
+    await openTab("Create");
     const button = createButton();
     fireEvent.click(button);
     fireEvent.click(button);
@@ -459,7 +461,7 @@ describe("creating", () => {
   it("asks once when the price is not the one on the button", async () => {
     api.quote.mockImplementation(async (input) => quoteOf(input, 2));
     open();
-    await openTab("Video");
+    await openTab("Create");
     fireEvent.click(createButton());
     const change = await screen.findByText("The price is now 32 credits.", { ignore: ".sr-only" });
     expect(api.start).not.toHaveBeenCalled();
@@ -474,7 +476,7 @@ describe("creating", () => {
     const ctr = require("../../../../api/ctr").ctrApi;
     ctr.getQuota.mockResolvedValue(credits(5));
     open();
-    await openTab("Video");
+    await openTab("Create");
     await waitFor(() => expect(createButton()).toBeDisabled());
     await waitFor(() => expect(creditsNotice()).toBeDefined());
     expect(screen.getAllByRole("alert").filter((alert) => alert.textContent?.startsWith("Not enough credits"))).toHaveLength(1);
@@ -490,7 +492,7 @@ describe("creating", () => {
   it("explains it the same way when the server refuses for credits", async () => {
     api.start.mockRejectedValue({ response: { status: 402, data: { error: { code: "INSUFFICIENT_CREDITS", message: "You do not have enough available credits." } } } });
     open();
-    await openTab("Video");
+    await openTab("Create");
     fireEvent.click(createButton());
     await waitFor(() => expect(creditsNotice()).toBeDefined());
     expect(within(creditsNotice()!).getByRole("button", { name: "Get credits" })).toBeInTheDocument();
@@ -502,7 +504,7 @@ describe("creating", () => {
       .mockRejectedValueOnce({ response: { status: 409, data: { error: { code: "BRIEF_CHANGED", message: "The brief changed. Review a new quote." } } } })
       .mockImplementation(async (id) => startOf(id));
     open();
-    await openTab("Video");
+    await openTab("Create");
     fireEvent.click(createButton());
     await waitFor(() => expect(api.start).toHaveBeenCalledTimes(2));
     expect(api.quote).toHaveBeenCalledTimes(2);
@@ -515,7 +517,7 @@ describe("creating", () => {
   it("gives a plain error when the second try is refused too", async () => {
     api.start.mockRejectedValue({ response: { status: 409, data: { error: { code: "QUOTE_EXPIRED", message: "Request a new quote." } } } });
     open();
-    await openTab("Video");
+    await openTab("Create");
     fireEvent.click(createButton());
     expect(await screen.findByText(/Couldn.t start/)).toBeVisible();
     expect(api.start).toHaveBeenCalledTimes(2);
@@ -524,7 +526,7 @@ describe("creating", () => {
 
   it("asks for all of them with the way of varying chosen just before", async () => {
     open();
-    await openTab("Video");
+    await openTab("Create");
     fireEvent.click(screen.getByRole("button", { name: "Number of thumbnails and ideas" }));
     fireEvent.click(await screen.findByRole("radio", { name: "Same idea, variations" }));
     fireEvent.keyDown(document.activeElement!, { key: "Escape" });
@@ -817,7 +819,7 @@ describe("audits and suggestions", () => {
 
   it("suggests titles for free", async () => {
     open();
-    await openTab("Video");
+    await openTab("Create");
     fireEvent.click(screen.getByRole("button", { name: "Suggest titles" }));
     await waitFor(() => expect(api.start).toHaveBeenCalledTimes(1));
     expect(api.quote).toHaveBeenCalledWith({ items: [expect.objectContaining({ action: "suggest_titles" })] });
@@ -828,7 +830,7 @@ describe("audits and suggestions", () => {
     ready.items = [{ ...ready.items[0], action: "suggest_titles", state: "succeeded", artifact: { kind: "title_suggestions", titles: [{ title: "A sharper title", explanation: "Shorter" }] } }];
     track(ready);
     open();
-    await openTab("Video");
+    await openTab("Create");
     fireEvent.click(await screen.findByRole("button", { name: "A sharper title" }));
     expect(screen.getByRole("textbox", { name: "Title" })).toHaveValue("A sharper title");
     expect(screen.getByRole("button", { name: "A sharper title" })).toHaveAttribute("aria-pressed", "true");
@@ -839,7 +841,7 @@ describe("audits and suggestions", () => {
     empty.items = [{ ...empty.items[0], action: "suggest_titles", state: "succeeded", artifact: { kind: "title_suggestions", titles: [] } }];
     track(empty);
     open();
-    await openTab("Video");
+    await openTab("Create");
     const notice = (await screen.findByText("The AI gave no usable title. Try again.")).closest<HTMLElement>("[role=alert]")!;
     expect(screen.queryByRole("region", { name: "Suggested titles" })).toBeNull();
     fireEvent.click(within(notice).getByRole("button", { name: "Retry" }));
@@ -851,7 +853,7 @@ describe("audits and suggestions", () => {
     lost.items = [{ ...lost.items[0], action: "suggest_titles", state: "dispatching" }];
     track(lost);
     open();
-    await openTab("Video");
+    await openTab("Create");
     expect(await screen.findByText("It’s taking too long. Try again.")).toBeVisible();
     expect(screen.getByRole("button", { name: "Suggest titles" })).toBeEnabled();
   });
@@ -861,7 +863,7 @@ describe("audits and suggestions", () => {
     ready.items = [{ ...ready.items[0], action: "prepare_brief", state: "succeeded", artifact: { kind: "brief_proposal", language: "fr", briefInput: { ...project.currentRevision.briefInput, videoTitle: "From the script" }, sourceAvailability: { contentsRead: ["script"], limitations: [] } } as any }];
     track(ready);
     open();
-    await openTab("Video");
+    await openTab("Create");
     const review = await screen.findByRole("button", { name: "Review" });
     review.focus();
     fireEvent.click(review);

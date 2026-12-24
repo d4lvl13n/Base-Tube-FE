@@ -1,7 +1,7 @@
 import { useCallback, useRef } from 'react';
 import { useSearchParams } from 'react-router-dom';
 
-export const TABS = ['video', 'edit', 'audit'] as const;
+export const TABS = ['edit', 'audit', 'video'] as const;
 export const VIEWS = ['ideas', 'one', 'all', 'compare', 'youtube'] as const;
 export type Tab = typeof TABS[number];
 export type View = typeof VIEWS[number];

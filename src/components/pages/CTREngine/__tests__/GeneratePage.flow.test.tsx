@@ -107,7 +107,7 @@ it('opens the account gate for "generate", keeps the brief and starts nothing', 
   render(page());
   fireEvent.change(screen.getByLabelText('Video title or idea'), { target: { value: 'Ocean music' } });
   fireEvent.click(screen.getByRole('radio', { name: 'Short' }));
-  settings('Image');
+  settings('Thumbnail');
   fireEvent.click(screen.getByRole('radio', { name: 'My words' }));
   fireEvent.change(screen.getByLabelText('Your words'), { target: { value: 'CALM WAVES' } });
   fireEvent.click(screen.getByRole('radio', { name: 'Before, after' }));
@@ -135,7 +135,7 @@ it('opens the account gate for "generate", keeps the brief and starts nothing', 
 it('restores the visitor’s brief after a full remount and discards it on request', () => {
   const view = render(page());
   fireEvent.change(screen.getByLabelText('Video title or idea'), { target: { value: 'Keep my idea' } });
-  settings('Image');
+  settings('Thumbnail');
   fireEvent.click(screen.getByRole('radio', { name: 'My words' }));
   fireEvent.change(screen.getByLabelText('Your words'), { target: { value: 'EXACT WORDS' } });
   expect(loadStudioDraft()?.draft).toMatchObject({ videoTitle: 'Keep my idea', headline: 'EXACT WORDS', textMode: 'exact' });

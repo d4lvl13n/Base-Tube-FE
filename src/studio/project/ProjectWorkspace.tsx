@@ -64,7 +64,7 @@ export function ProjectWorkspace({ project }: { project: LoadedProject }) {
             label={text.tabs.label}
             value={workspace.tab}
             onChange={(tab) => go({ tab, ...(address.source ? { source: null, video: null } : {}) })}
-            items={TABS.map((value) => ({ value, label: text.tabs[value] }))}
+            items={TABS.map((value) => ({ value, label: value === 'video' && !workspace.tiles.length ? text.tabs.first : text.tabs[value] }))}
             className="flex flex-col border-st-line max-lg:border-t lg:min-h-0 lg:w-80 lg:shrink-0 lg:border-l xl:w-[22.5rem]"
             listClassName="mx-4 mb-2 mt-4 w-auto shrink-0"
           >

@@ -1,6 +1,6 @@
 import React from 'react';
 import type { StudioProfile, StudioProfileRef } from '../../types/thumbnailStudio';
-import { cn, Button, Field, Input, LoadError, Segmented, Select, Textarea } from '../ui';
+import { cn, Button, Field, InfoTip, Input, LoadError, Segmented, Select, Textarea } from '../ui';
 import { brief as text } from '../copy/brief';
 import { CompositionPicker } from './CompositionPicker';
 import { LookPicker } from './LookPicker';
@@ -90,13 +90,38 @@ export function StyleTray({ brief, tools, disabled, narrow }: FieldsProps & { to
         {tools.profilesError && <LoadError className="mt-2" onRetry={tools.onRetryProfiles}>{text.channelStylesFailed}</LoadError>}
       </Labelled>
       <LookPicker references={tools.references} disabled={disabled} />
+      <OwnStyle brief={brief} disabled={disabled} narrow={narrow} />
       <Grid narrow={narrow}>
-        <ColorFields style={brief.style} disabled={disabled} onChange={brief.setStyle} />
-        <LetteringField style={brief.style} disabled={disabled} onChange={brief.setStyle} />
         <RuleSwitches value={brief.rules as Record<'faces' | 'logos' | 'prices', 'allow' | 'forbid'>} disabled={disabled} onChange={brief.setRule} />
         <OtherRulesField value={brief.value.overrides.rules?.additional || []} placeholder={brief.inherited.rules.additional.join('\n')} disabled={disabled} onChange={brief.setOtherRules} />
       </Grid>
       {brief.styleChanged && <Button size="sm" variant="ghost" disabled={disabled} onClick={brief.resetStyle} className="-ml-2.5">{brief.styleName ? text.resetStyle : text.resetPlain}</Button>}
     </div>
+  );
+}
+
+/** The colors and the lettering are on screen only once they are chosen: seen, they are used. */
+function OwnStyle({ brief, disabled, narrow }: FieldsProps) {
+  const modes = text.ownStyleModes;
+  return (
+    <fieldset disabled={disabled} className="min-w-0">
+      <legend className="mb-1.5 flex items-center gap-1.5 text-ui-sm font-medium text-st-fg">{text.ownStyle}{!brief.styleName && <InfoTip label={text.ownStyle}>{text.ownStyleInfo}</InfoTip>}</legend>
+      <Segmented
+        label={text.ownStyle}
+        block={narrow}
+        value={brief.ownStyle ? 'own' : 'automatic'}
+        disabled={disabled}
+        options={[{ value: 'automatic', label: brief.styleName ? modes.channel : modes.automatic }, { value: 'own', label: modes.own }]}
+        onChange={(mode) => brief.setOwnStyle(mode === 'own')}
+      />
+      {brief.ownStyle && (
+        <div className="mt-4">
+          <Grid narrow={narrow}>
+            <ColorFields style={brief.style} disabled={disabled} onChange={brief.setStyle} />
+            <LetteringField style={brief.style} disabled={disabled} onChange={brief.setStyle} />
+          </Grid>
+        </div>
+      )}
+    </fieldset>
   );
 }

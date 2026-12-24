@@ -33,6 +33,8 @@ export function useBrief({ value, onChange, profile, revision }: {
   // Words written before trying another choice come back with "My words".
   const words = useRef('');
   if (value.overrides.text?.value) words.current = value.overrides.text.value;
+  // So do the colors and lettering chosen before going back to "Automatic".
+  const look = useRef<StudioBriefInputV1['styleOverrides']>({});
   const settings = profile?.settings || revision?.profileSnapshot?.settings;
   const inherited = useMemo(() => settings || defaultStudioSettings(), [settings]);
 
@@ -61,18 +63,31 @@ export function useBrief({ value, onChange, profile, revision }: {
         else rules[key] = rule;
         override({ rules });
       },
-      setOtherRules: (additional: string[]) => override({ rules: { ...latest.current.overrides.rules, additional } }),
+      /** An empty field shows the channel style's rules: they stay, an empty list would drop them. */
+      setOtherRules: (additional: string[]) => {
+        const rules = { ...latest.current.overrides.rules, additional };
+        if (!additional.length) delete (rules as Partial<typeof rules>).additional;
+        override({ rules });
+      },
       setStyle: (next: StudioStyle) =>
         update((current) => {
           const resolved = normalizeStudioStyle({ ...inherited.style, ...studioStyleOverrides(current.styleOverrides) });
           const changed = Object.fromEntries(Object.entries(next).filter(([key, setting]) => resolved[key as keyof StudioStyle] !== setting));
           return { ...current, styleOverrides: { ...current.styleOverrides, ...changed } };
         }),
-      /** Colors, lettering and rules as the channel style says. */
+      /** Every color and the lettering are stored at once: what is on screen is what the image gets. */
+      setOwnStyle: (own: boolean) =>
+        update((current) => {
+          if (!own) { look.current = current.styleOverrides; return { ...current, styleOverrides: {} }; }
+          const { primaryColor, secondaryColor, accentColor, lettering } = normalizeStudioStyle({ ...inherited.style, ...studioStyleOverrides(look.current) });
+          return { ...current, styleOverrides: { ...look.current, ...studioStyleOverrides({ primaryColor, secondaryColor, accentColor, lettering }) } };
+        }),
+      /** The look, colors, lettering and rules as the channel style says, or nothing without one. */
       resetStyle: () =>
         update((current) => {
           const overrides = { ...current.overrides };
           delete overrides.rules;
+          delete overrides.styleAssetId;
           return { ...current, overrides, styleOverrides: {} };
         }),
     };
@@ -90,8 +105,10 @@ export function useBrief({ value, onChange, profile, revision }: {
     wordsMissing: chosen.mode === 'exact' && !chosen.value.trim(),
     language: { value: value.overrides.language || '', name: languageName(value.overrides.language || ''), automatic: languageName(styleLanguage || studioAutoLanguage(value)), fromStyle: Boolean(styleLanguage) },
     style: normalizeStudioStyle({ ...inherited.style, ...studioStyleOverrides(value.styleOverrides) }),
+    /** Off, the channel style decides or, without one, each idea: the server imposes nothing. */
+    ownStyle: Object.keys(value.styleOverrides).length > 0,
     rules: { ...inherited.rules, ...value.overrides.rules },
-    styleChanged: Object.keys(value.styleOverrides).length > 0 || Object.keys(value.overrides.rules || {}).length > 0,
+    styleChanged: Object.keys(value.styleOverrides).length > 0 || Object.keys(value.overrides.rules || {}).length > 0 || (value.overrides.styleAssetId !== undefined && value.overrides.styleAssetId !== inherited.styleAssetId),
     ...actions,
   };
 }
