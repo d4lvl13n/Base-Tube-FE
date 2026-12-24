@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { brief as text } from '../copy/brief';
+import { plain } from '../search';
 
 /**
  * Two libraries in one. Ours (public/studio-templates) covers the everyday subjects. The one of
@@ -88,7 +89,7 @@ export function templateDirection({ layout, direction, look }: Pick<StudioTempla
 
 const SMALL_WORDS = new Set(['a', 'an', 'the', 'my', 'your', 'i', 'of', 'for', 'to', 'in', 'on', 'with', 'and', 'or', 'vs', 'about', 'video', 'videos', 'thumbnail', 'thumbnails', 'template', 'templates']);
 /** "Laptops" and "laptop" are one word, and so are "café" and "cafe". */
-const wordsOf = (written: string) => (written.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().match(/[a-z0-9]+/g) ?? []).map((word) => (word.length > 3 ? word.replace(/s$/, '') : word));
+const wordsOf = (written: string) => (plain(written).match(/[a-z0-9]+/g) ?? []).map((word) => (word.length > 3 ? word.replace(/s$/, '') : word));
 
 /** How many words of the search a template answers. A word still being typed counts, a short one for less: "car" is a car before it is a card. */
 export function searchScore(template: StudioTemplate, pageName: string, wanted: string[]): number {
@@ -99,7 +100,13 @@ export function searchScore(template: StudioTemplate, pageName: string, wanted: 
   }, 0);
 }
 
-/** The templates that answer every word of the search. When none does, those that answer the most. */
+/** How many words of the search are in the picture or its title, not only among its other words: a search for "SSD" starts with the SSD. */
+function shownScore({ title, alt, caption }: StudioTemplate, wanted: string[]): number {
+  const words = wordsOf([title, alt, caption].join(' '));
+  return wanted.filter((word) => words.some((own) => own.startsWith(word))).length;
+}
+
+/** The templates that answer every word of the search, those that show it first. When none does, those that answer the most. */
 export function searchTemplates(templates: StudioTemplate[], pages: TemplateLibrary['pages'], search: string): StudioTemplate[] {
   const typed = wordsOf(search);
   const telling = typed.filter((word) => !SMALL_WORDS.has(word));
@@ -108,7 +115,11 @@ export function searchTemplates(templates: StudioTemplate[], pages: TemplateLibr
   const names = new Map(pages.map(({ slug, name }) => [slug, name] as const));
   const scored = templates.map((template) => ({ template, score: searchScore(template, names.get(template.page) ?? '', wanted) }));
   const best = Math.max(0, ...scored.map(({ score }) => score));
-  return best ? scored.filter(({ score }) => score === best).map(({ template }) => template) : [];
+  if (!best) return [];
+  return scored.filter(({ score }) => score === best)
+    .map(({ template }) => ({ template, shown: shownScore(template, wanted) }))
+    .sort((a, b) => b.shown - a.shown)
+    .map(({ template }) => template);
 }
 
 /** Looks to add under a short list of results: the same topic first, then the same type of video, then the rest. */

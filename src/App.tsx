@@ -348,7 +348,8 @@ function App() {
                 <MiniPlayerPlace />
                 <ToastContainer />
                 <AccountBlockedNotice />
-                <ReactQueryDevtools initialIsOpen={false} />
+                {/* Its round button hides what is under it: only when asked for. */}
+                {process.env.REACT_APP_QUERY_DEVTOOLS === 'true' && <ReactQueryDevtools initialIsOpen={false} />}
               </div>
               </UploadQueueProvider>
         </ConfigProvider>

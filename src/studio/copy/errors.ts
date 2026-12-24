@@ -33,7 +33,7 @@ export const errors = {
 
   batch: {
     howMany: 'Choose one to three projects.',
-    oneChannel: 'Choose videos from the same YouTube channel. Each project needs its YouTube link.',
+    oneChannel: 'Choose videos from the same YouTube channel.',
     needsTitle: 'Give each project a video title first.',
     perVideo: 'Choose one or two thumbnails per video.',
     limit: 'You can create up to six thumbnails at once.',

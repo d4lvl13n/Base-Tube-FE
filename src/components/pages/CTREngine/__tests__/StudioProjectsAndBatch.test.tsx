@@ -29,7 +29,7 @@ jest.mock("../../../../api/thumbnailStudio", () => ({
   thumbnailStudioApi: {
     projects: jest.fn(),
     project: jest.fn(),
-    patchProject: jest.fn(), youtubeSource: jest.fn(),
+    patchProject: jest.fn(),
     asset: jest.fn(),
     quote: jest.fn(),
     start: jest.fn(),
@@ -180,26 +180,12 @@ describe("batch", () => {
     expect(await screen.findByRole("button", { name: "Create 2 thumbnails 30 credits" })).toBeEnabled();
     expect(screen.getByText("For 1 of 2 videos")).toBeInTheDocument();
   });
-  it("prices only the videos it can create for, and takes a missing link in place", async () => {
+  it("creates for a video without a YouTube link together with the others", async () => {
     projects[1] = { ...projects[1], youtubeChannelId: null };
-    api.youtubeSource.mockResolvedValue({ id: "source-one", state: "succeeded", artifact: { kind: "youtube_source", metadata: { videoId: "dQw4w9WgXcQ", title: "From YouTube", description: "About", channelId: "channel-one", channelTitle: "Channel" } } } as never);
-    api.patchProject.mockImplementation(async (id, _lock, patch) => {
-      projects = projects.map((project) => (project.id === id ? { ...project, youtubeChannelId: projects[0].youtubeChannelId } : project));
-      expect(patch).toMatchObject({ sourceProposalOperationId: "source-one", briefInput: { videoTitle: projects[1].currentRevision.briefInput.videoTitle } });
-      return projects.find((project) => project.id === id)!;
-    });
     page(`/ai-thumbnails/projects/batch?projects=${ids.join(",")}`, <StudioBatchReview />);
-    expect(await screen.findByRole("button", { name: "Create 2 thumbnails 30 credits" })).toBeEnabled();
-    expect(row("Video 2").getByText("With other videos, creating needs its YouTube link.")).toBeInTheDocument();
-    fireEvent.click(row("Video 2").getByRole("button", { name: "Add the link" }));
-    const link = row("Video 2").getByRole("textbox", { name: "YouTube link" });
-    fireEvent.change(link, { target: { value: "https://youtu.be/short" } });
-    fireEvent.click(row("Video 2").getByRole("button", { name: "Save" }));
-    expect(await row("Video 2").findByRole("alert")).toHaveTextContent("This link leads to no YouTube video.");
-    fireEvent.change(link, { target: { value: "https://youtu.be/dQw4w9WgXcQ" } });
-    fireEvent.click(row("Video 2").getByRole("button", { name: "Save" }));
-    await waitFor(() => expect(screen.getByRole("button", { name: "Create all 60 credits" })).toBeEnabled());
-    expect(api.youtubeSource).toHaveBeenCalledWith(ids[1], 1, "https://youtu.be/dQw4w9WgXcQ");
+    fireEvent.click(await screen.findByRole("button", { name: "Create all 60 credits" }));
+    await waitFor(() => expect(api.start).toHaveBeenCalledTimes(1));
+    expect(api.quote.mock.calls[0][0].items.map((item) => item.projectId)).toEqual([ids[0], ids[0], ids[1], ids[1]]);
   });
   it("keeps the number chosen for a video after a reload", async () => {
     const first = page(`/ai-thumbnails/projects/batch?projects=${ids.join(",")}`, <StudioBatchReview />);
@@ -210,15 +196,14 @@ describe("batch", () => {
     expect(await screen.findByRole("button", { name: "Create all 45 credits" })).toBeEnabled();
   });
   it("says from the choice which videos can only be downloaded together with the others", async () => {
-    projects[1] = { ...projects[1], youtubeChannelId: null };
+    projects[1] = { ...projects[1], youtubeChannelId: "another-channel" };
     api.projects.mockResolvedValue({ items: projects, nextCursor: null });
     page("/ai-thumbnails/projects/batch", <StudioBatchReview />);
     const [first, second] = [await screen.findByRole("checkbox", { name: "Video 1" }), screen.getByRole("checkbox", { name: "Video 2" })];
-    expect(second).toHaveAccessibleDescription("No YouTube link: create it on its own");
     fireEvent.click(first);
-    expect(second).toHaveAccessibleDescription("Needs its YouTube link");
+    expect(second).toHaveAccessibleDescription("Another channel: create it on its own");
     fireEvent.click(second);
-    expect(screen.getByRole("status")).toHaveTextContent("New thumbnails can be created for 1 of the 2 videos. You can add a missing YouTube link next.");
+    expect(screen.getByRole("status")).toHaveTextContent("New thumbnails can be created for 1 of the 2 videos.");
     expect(screen.getByRole("button", { name: "Continue with 2 videos" })).toBeEnabled();
   });
   it("retries only what failed, at its own price", async () => {
@@ -246,18 +231,18 @@ describe("batch", () => {
     fireEvent.click(await screen.findByRole("checkbox", { name: "Video 1" }));
     fireEvent.click(screen.getByRole("checkbox", { name: "Video 2" }));
     fireEvent.click(screen.getByRole("button", { name: "Continue with 2 videos" }));
-    // One per video is ticked already. Making more is the second choice, at its price.
+    // One per video is ticked already, the newest: made together, they stand in the order they were asked. Making more is the second choice, at its price.
     expect(await screen.findByRole("button", { name: "Download 2 thumbnails" })).toBeEnabled();
     expect(await screen.findByRole("button", { name: "Create 4 more 60 credits" })).toBeEnabled();
-    fireEvent.click(row("Video 1").getByRole("button", { name: "Select thumbnail 2" }));
+    fireEvent.click(row("Video 1").getByRole("button", { name: "Select thumbnail 1" }));
     fireEvent.click(screen.getByRole("button", { name: "Download 3 thumbnails" }));
     await waitFor(() => expect(downloadStudioBlob).toHaveBeenCalledWith(expect.any(Blob), "thumbnail-choices.zip"));
-    expect(api.exportSelection).toHaveBeenCalledWith(["v0a", "v0b", "v1a"], "png", "original");
+    expect(api.exportSelection).toHaveBeenCalledWith(["v0b", "v0a", "v1a"], "png", "original");
     expect(api.patchProject).not.toHaveBeenCalled();
     // Nothing ticked: one click ticks them all.
     fireEvent.click(row("Video 1").getByRole("button", { name: "Select thumbnail 1" }));
     fireEvent.click(row("Video 1").getByRole("button", { name: "Select thumbnail 2" }));
-    fireEvent.click(row("Video 2").getByRole("button", { name: "Select thumbnail 1" }));
+    fireEvent.click(row("Video 2").getByRole("button", { name: "Select thumbnail 2" }));
     expect(screen.getByRole("button", { name: /^Download/ })).toBeDisabled();
     fireEvent.click(screen.getByRole("button", { name: "Select all" }));
     expect(await screen.findByRole("button", { name: "Download 4 thumbnails" }, { timeout: 3000 })).toBeEnabled();

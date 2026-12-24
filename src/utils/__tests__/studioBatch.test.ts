@@ -12,7 +12,7 @@ it("builds at most two concepts per video and six in total with their saved revi
     input: { conceptIndex: 0, conceptCount: 2 },
   });
 });
-it("rejects mixed or unverified channels before any quote", () => {
+it("rejects two different channels before any quote, and takes videos without a link", () => {
   expect(() =>
     buildStudioBatchQuote(
       [
@@ -22,15 +22,12 @@ it("rejects mixed or unverified channels before any quote", () => {
       {},
     ),
   ).toThrow(/same YouTube channel/);
-  expect(() =>
+  expect(
     buildStudioBatchQuote(
-      [
-        studioProject({ youtubeChannelId: null }),
-        studioProject({ id: "two", youtubeChannelId: null }),
-      ],
+      [studioProject({ youtubeChannelId: null }), studioProject({ id: "two" })],
       {},
-    ),
-  ).toThrow(/same YouTube channel/);
+    ).items,
+  ).toHaveLength(4);
 });
 it("rejects oversized batches, invalid counts and empty briefs, and includes hidden projects", () => {
   expect(() =>

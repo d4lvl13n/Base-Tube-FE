@@ -127,21 +127,28 @@ it('finds templates by other words, plurals and accents, and the closest ones wh
   expect(found('che')).toEqual(['worn-key', 'chess/01.webp', 'chess/02.webp']);
   expect(found('cat')).toEqual(['meme/01.webp']);
   expect(found('zzzz')).toEqual([]);
+  // A picture of the thing itself comes before those that only have the word among their other words.
+  const [first] = all;
+  const near = { ...first, id: 'near', search: ['drone'] };
+  const drone = { ...first, id: 'drone', title: 'My drone fell in the sea' };
+  expect(searchTemplates([near, drone], own.pages, 'drone').map(({ id }) => id)).toEqual(['drone', 'near']);
 });
 
 it('finds a design saved in Compose, and shows them all when no example matches', async () => {
-  api.designLibrary.mockResolvedValue({ fonts: [], assets: [], videos: [], nextPage: null, templates: [{ templateId: 'duo', name: 'City Duo B', design: emptyDesign() }] });
+  api.designLibrary.mockResolvedValue({ fonts: [], assets: [], videos: [], nextPage: null, templates: [{ templateId: 'duo', name: 'Cité Duo B', design: emptyDesign() }] });
   show();
   fireEvent.click(await screen.findByRole('button', { name: 'Browse all' }));
   const dialog = await screen.findByRole('dialog', { name: 'Choose a template' });
   const search = (value: string) => fireEvent.change(within(dialog).getByRole('searchbox', { name: 'Search templates' }), { target: { value } });
-  search('city');
-  expect(await within(dialog).findByRole('link', { name: 'City Duo B' })).toHaveAttribute('href', '/ai-thumbnails/projects/compose?template=duo');
+  // Found without its accent, and nothing says that there is no result.
+  search('cite duo');
+  expect(await within(dialog).findByRole('link', { name: 'Cité Duo B' })).toHaveAttribute('href', '/ai-thumbnails/projects/compose?template=duo');
+  expect(within(dialog).queryByText('No template matches your search.')).not.toBeInTheDocument();
   search('chess');
-  expect(within(dialog).queryByRole('link', { name: 'City Duo B' })).not.toBeInTheDocument();
+  expect(within(dialog).queryByRole('link', { name: 'Cité Duo B' })).not.toBeInTheDocument();
   search('zzzz');
   expect(within(dialog).getByText('No template matches your search.')).toBeInTheDocument();
-  expect(within(dialog).getByRole('link', { name: 'City Duo B' })).toBeInTheDocument();
+  expect(within(dialog).getByRole('link', { name: 'Cité Duo B' })).toBeInTheDocument();
 });
 
 it('shows one library when the other cannot be read', async () => {

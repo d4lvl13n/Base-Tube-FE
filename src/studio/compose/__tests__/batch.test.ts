@@ -20,9 +20,9 @@ it('tells what keeps a video from being made with the others', () => {
   const unlinked = studioProject({ id: 'p3', youtubeChannelId: null });
   const stranger = studioProject({ id: 'p4', youtubeChannelId: 'channel-two' });
   expect(gapOf(untitled, [untitled])).toBe('title');
-  // Alone, a video needs no channel.
+  // Its details are enough: a video needs no YouTube link, alone or with others.
   expect(gapOf(unlinked, [unlinked])).toBeNull();
-  expect(gapOf(unlinked, [unlinked, project])).toBe('link');
+  expect(gapOf(unlinked, [unlinked, project])).toBeNull();
   expect(gapOf(project, [unlinked, project])).toBeNull();
   expect(gapOf(stranger, [project, stranger])).toBe('channel');
   // One that cannot be created anyway neither sets the channel nor counts as another video.
@@ -36,8 +36,7 @@ it('tells before anything is priced which ticked videos only have a download', (
   const linked = { id: 'a', youtubeChannelId: 'channel-one' };
   const unlinked = { id: 'b', youtubeChannelId: null };
   const stranger = { id: 'c', youtubeChannelId: 'channel-two' };
-  expect(pairGap(unlinked, [unlinked])).toBeNull();
-  expect([linked, unlinked, stranger].map((one) => pairGap(one, [linked, unlinked, stranger]))).toEqual([null, 'link', 'channel']);
+  expect([linked, unlinked, stranger].map((one) => pairGap(one, [linked, unlinked, stranger]))).toEqual([null, null, 'channel']);
 });
 
 describe('the thumbnails ticked for the download', () => {
@@ -73,6 +72,14 @@ it('keeps the place of an image from the click to its arrival', () => {
   expect(after.map((slot) => 'version' in slot && slot.version.id)).toEqual(['first', 'second', 'old']);
   // Long after, an image that is not in this project's page of versions leaves no empty place.
   expect(slotsOf(before, [finished], NOW + 3_600_000).map((slot) => slot.key)).toEqual(['old']);
+});
+
+it('lists the thumbnails of a finished creation as its project does, and downloads them in that order', () => {
+  const made = (id: string, minute: number) => ({ ...version(id), revisionId: 'r1', parentVersionId: null, createdAt: `2026-09-26T09:0${minute}:00Z` }) as StudioVersion;
+  // The server gives the newest first; the creator asked for them the other way round.
+  const versions = [made('third', 3), made('second', 2), made('first', 1)];
+  expect(slotsOf({ ...project, versions }, [], NOW).map((slot) => slot.key)).toEqual(['first', 'second', 'third']);
+  expect(pickedOf({ ...project, versions }, [], { ids: ['third', 'first'], work: null })).toEqual(['first', 'third']);
 });
 
 it('always shows the ticked thumbnails among the first ones', () => {

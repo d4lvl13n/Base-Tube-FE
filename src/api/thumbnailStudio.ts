@@ -35,8 +35,10 @@ interface Envelope<T> {
   success: true;
   data: T;
 }
-const read = async <T>(path: string, params?: object) =>
-  (await api.get<Envelope<T>>(BASE + path, { params })).data.data;
+const read = async <T>(path: string, params?: object, options?: { signal?: AbortSignal; timeout?: number }) =>
+  (await api.get<Envelope<T>>(BASE + path, { params, ...options })).data.data;
+/** Work is read again every two seconds: a read left without an answer must not hold back the next ones. */
+const OPERATION_TIMEOUT = 15_000;
 async function exportRequest(request: Promise<{ data: Blob; headers?: unknown }>): Promise<Blob> {
   try {
     const { data, headers } = await request;
@@ -203,7 +205,7 @@ export const thumbnailStudioApi = {
       {},
       { "Idempotency-Key": key },
     ),
-  operation: (id: string) => read<StudioOperation>(`/operations/${id}`),
+  operation: (id: string) => read<StudioOperation>(`/operations/${id}`, undefined, { timeout: OPERATION_TIMEOUT }),
   channelContext: (auditId: number) =>
     read<StudioChannelContext>(`/channel-audits/${auditId}/context`),
   channelProjects: (

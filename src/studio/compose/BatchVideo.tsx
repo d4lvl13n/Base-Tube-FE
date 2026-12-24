@@ -1,20 +1,18 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { X } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { studioError } from '../../api/thumbnailStudio';
 import type { StudioProject } from '../../types/thumbnailStudio';
 import { common } from '../copy/common';
 import { batch as text } from '../copy/compose';
 import { project as projectText } from '../copy/project';
-import { youtubeLink } from '../create/youtube';
-import { Button, ButtonLink, Field, IconButton, Input, Segmented, Skeleton, Working } from '../ui';
+import { ButtonLink, IconButton, Segmented, Skeleton, Working } from '../ui';
 import { gapOf, isActive } from './batch';
 import { BatchDetails } from './BatchDetails';
 import { BatchFailures } from './BatchFailures';
 import { BatchThumbnails } from './BatchThumbnails';
 import type { Batch } from './useBatch';
 
-/** Where the missing piece is added; the link is added right here. */
+/** Where the missing piece is added. */
 const FIX = { title: '?tab=video', channel: '' };
 const SURFACE = 'rounded-2xl bg-st-raised px-4 pb-2 pt-4 sm:px-5';
 
@@ -22,7 +20,6 @@ const SURFACE = 'rounded-2xl bg-st-raised px-4 pb-2 pt-4 sm:px-5';
 export function BatchVideo({ batch, project, onRemove }: { batch: Batch; project: StudioProject; onRemove: () => void }) {
   const making = !batch.open.includes(project);
   const gap = making ? null : gapOf(project, batch.open);
-  const [linking, setLinking] = useState(false);
   const count = batch.counts.of(project);
   const price = batch.priceOf(project);
   const address = `/ai-thumbnails/projects/${project.id}`;
@@ -37,9 +34,7 @@ export function BatchVideo({ batch, project, onRemove }: { batch: Batch; project
             <h2 tabIndex={-1} data-studio-focus className="line-clamp-2 break-words text-title font-semibold text-st-fg outline-none"><Link to={address} className="hover:underline hover:underline-offset-4 coarse:-my-2 coarse:inline-block coarse:py-2">{project.name}</Link></h2>
             {gap && <p className="mt-1 text-ui-sm text-st-warning-fg">{text.missing[gap](project.versions.length > 0)}</p>}
           </div>
-          {gap === 'link' ? (
-            <Button size="sm" aria-expanded={linking} disabled={batch.busy} onClick={() => setLinking(!linking)}>{text.fix.link}</Button>
-          ) : gap ? (
+          {gap ? (
             <ButtonLink size="sm" to={`${address}${FIX[gap]}`}>{text.fix[gap]}</ButtonLink>
           ) : !making && (
             <div className="flex items-center gap-2.5 text-ui-sm text-st-fg-2 max-sm:-mr-9 max-sm:w-[calc(100%+2.25rem)]">
@@ -51,34 +46,11 @@ export function BatchVideo({ batch, project, onRemove }: { batch: Batch; project
         </div>
         <IconButton size="sm" label={text.remove(project.name)} disabled={batch.busy} className="-mr-1.5 text-st-fg-3 coarse:-mt-1.5" onClick={onRemove}><X aria-hidden="true" /></IconButton>
       </div>
-      {gap === 'link' && linking && <LinkForm batch={batch} project={project} />}
       {other && <p role="status" className="mt-3 text-ui-sm"><Working>{projectText.running[other.action]}</Working></p>}
       <BatchThumbnails batch={batch} project={project} />
       <BatchFailures batch={batch} projectId={project.id} />
       <BatchDetails project={project} />
     </li>
-  );
-}
-
-/** The missing link, added without leaving the page. Its form goes away once the video has it. */
-function LinkForm({ batch, project }: { batch: Batch; project: StudioProject }) {
-  const [url, setUrl] = useState('');
-  const [error, setError] = useState<string | null>(null);
-  const words = projectText.video;
-  const save = async (event: React.FormEvent) => {
-    event.preventDefault();
-    if (!youtubeLink(url)) { setError(words.linkIncomplete); return; }
-    setError(null);
-    try { await batch.link(project.id, url.trim()); }
-    catch (failure) { setError(studioError(failure).message); }
-  };
-  return (
-    <form noValidate onSubmit={(event) => void save(event)} className="mt-4 flex items-start gap-2">
-      <Field hideLabel label={words.videoLink} error={error} className="flex-1">
-        <Input type="url" inputMode="url" autoFocus value={url} placeholder={words.videoLinkPlaceholder} onChange={(event) => { setUrl(event.target.value); setError(null); }} />
-      </Field>
-      <Button type="submit" loading={batch.linking === project.id} disabled={!url.trim()}>{common.save}</Button>
-    </form>
   );
 }
 

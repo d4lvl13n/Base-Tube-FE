@@ -3,6 +3,7 @@ import { Button, EmptyState, LoadError, SearchInput, Select, Sheet, Skeleton, Th
 import { SavedTemplates, useSavedTemplates } from '../compose/SavedTemplates';
 import { brief as text } from '../copy/brief';
 import { common } from '../copy/common';
+import { saysAll } from '../search';
 import { closeTemplates, INTENTS, searchTemplates, templateImageUrl, useStudioTemplates, variedTemplates, type StudioTemplate, type TemplateIntent } from './templates';
 
 const FIRST = 24;
@@ -40,11 +41,13 @@ export function TemplateSheet({ open, onOpenChange, onUse }: { open: boolean; on
   const topics = useMemo(() => [...(data?.pages || [])].sort((a, b) => a.name.localeCompare(b.name)), [data]);
   const shown = searchTemplates(every.filter((template) => (intent === 'all' || template.intent === intent) && (page === 'all' || template.page === page)), topics, search);
   const visible = all ? shown : shown.slice(0, FIRST);
-  const named = saved.filter(({ name }) => name.toLowerCase().includes(search.trim().toLowerCase()));
-  const nothing = Boolean(data) && !shown.length;
+  const named = saved.filter(({ name }) => saysAll(name, search));
+  // The creator's own templates have no type and no topic: they are looked for by name alone.
+  const byName = intent === 'all' && page === 'all';
+  const nothing = Boolean(data) && !shown.length && !(byName && named.length);
   const others = data && shown.length < FEW ? closeTemplates(shown, every, FEW + 3) : [];
   // The creator's own come first. When the search finds nothing at all, they are all there.
-  const mine = intent === 'all' && page === 'all' ? (nothing && !named.length ? saved : named) : [];
+  const mine = byName ? (nothing ? saved : named) : [];
   return (
     <Sheet open={open} onOpenChange={onOpenChange} title={text.chooseTemplate} size="lg" initialFocus={searchBox}>
       <div className="sticky top-0 z-10 -mx-1 grid gap-2 bg-st-overlay px-1 pb-4 sm:grid-cols-2">

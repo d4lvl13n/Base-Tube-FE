@@ -105,6 +105,7 @@ function Fix({ finding, checked, disabled, onChange, onPoint }: { finding: Studi
   const { editTitle } = useWorkspace();
   const point = () => onPoint(finding.box ?? null);
   const away = () => onPoint(null);
+  const notes = [finding.evidence === 'hypothesis' && text.audit.guess, !finding.editable && !isTitle(finding) && text.audit.byHand].filter(Boolean);
   return (
     <li onPointerEnter={point} onPointerLeave={away} onFocus={point} onBlur={away} className="rounded-lg px-2 py-2 transition-colors duration-150 hover:bg-st-fill">
       {finding.editable
@@ -112,9 +113,9 @@ function Fix({ finding, checked, disabled, onChange, onPoint }: { finding: Studi
         : <p className="text-ui-sm font-medium text-st-fg">{finding.proposedChange}</p>}
       <p className={finding.editable ? 'mt-0.5 pl-[1.625rem] text-ui-sm text-st-fg-2' : 'mt-0.5 text-ui-sm text-st-fg-2'}>
         {finding.observation}
-        {finding.evidence === 'hypothesis' && <> {text.audit.guess}</>}
-        {!finding.editable && !isTitle(finding) && <> {text.audit.byHand}</>}
       </p>
+      {/* The audit speaks the video's language, this line the app's: apart, so they never make one sentence. */}
+      {notes.length > 0 && <p className={finding.editable ? 'mt-1 pl-[1.625rem] text-ui-xs text-st-fg-3' : 'mt-1 text-ui-xs text-st-fg-3'}>{notes.join(' ')}</p>}
       {isTitle(finding) && <Button size="sm" className="mt-2" onClick={editTitle}>{text.audit.changeTitle}</Button>}
     </li>
   );

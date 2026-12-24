@@ -136,14 +136,11 @@ export const batch = {
     title: 'Choose up to 3 videos',
     open: 'Add a video',
     go: (count: number) => (count === 1 ? 'Continue with this video' : `Continue with ${count} videos`),
-    /** Under a video that new thumbnails can only be created for on its own. */
-    noLink: 'No YouTube link: create it on its own',
     /** Under a video that gets no new thumbnails together with the ones already ticked. */
-    only: { link: 'Download only: no YouTube link', channel: 'Download only: another channel' },
+    only: { channel: 'Download only: another channel' },
     /** The same, for one that has no thumbnail to download either. */
-    needs: { link: 'Needs its YouTube link', channel: 'Another channel: create it on its own' },
+    needs: { channel: 'Another channel: create it on its own' },
     outcome: (count: number, total: number) => `New thumbnails can be created for ${count < total ? `${count} of the ${total}` : total === 2 ? 'both' : `all ${total}`} videos.`,
-    canLink: 'You can add a missing YouTube link next.',
   },
   remove: (name: string) => `Remove ${name}`,
   unread: 'this video',
@@ -152,10 +149,9 @@ export const batch = {
   /** What keeps new thumbnails from being created for a video, and the way to repair it. */
   missing: {
     title: () => 'This video has no title yet.',
-    link: (some: boolean) => (some ? 'Download only: with other videos, creating needs its YouTube link.' : 'With other videos, creating needs its YouTube link.'),
     channel: (some: boolean) => (some ? 'Download only: this video is from another channel.' : 'This video is from another channel. Create it on its own.'),
   },
-  fix: { title: 'Add a title', link: 'Add the link', channel: 'Open project' },
+  fix: { title: 'Add a title', channel: 'Open project' },
   /** Beside the price: the videos it is for. */
   some: (count: number, total: number) => `For ${count} of ${total} videos`,
 

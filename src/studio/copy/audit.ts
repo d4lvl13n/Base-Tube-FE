@@ -32,6 +32,8 @@ export const audit = {
     scope: 'A quick look: a score and general advice.',
     scopeLabel: 'this audit',
     scopeInfo: 'It looks at the image and its title. Free audits read a smaller copy of the image. In a project, an audit reads the full image, also checks its text, your rules and your channel style, and you apply its fixes in one click.',
+    /** The price of the audit of a project, after the words above. */
+    projectPrice: (credits: string) => `It costs ${credits}.`,
     submit: 'Audit thumbnail',
     working: 'Auditing your thumbnail…',
     noneLeft: 'No audits left today.',

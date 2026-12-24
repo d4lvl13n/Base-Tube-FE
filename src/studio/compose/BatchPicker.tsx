@@ -43,12 +43,11 @@ const chosenOf = ({ list, picked, known = [] }: Pick<PickerProps, 'list' | 'pick
 /** Before any price: how many of the ticked videos can have new thumbnails, and what happens to the others. */
 function Outcome({ className, ...props }: Pick<PickerProps, 'list' | 'picked' | 'known' | 'className'>) {
   const chosen = chosenOf(props);
-  const left = chosen.flatMap((project) => pairGap(project, chosen) ?? []);
+  const left = chosen.filter((project) => pairGap(project, chosen));
   if (chosen.length < 2) return null;
   return (
     <p role="status" className={cn('text-ui-sm text-st-fg-2', className)}>
       {text.add.outcome(chosen.length - left.length, chosen.length)}
-      {left.includes('link') && ` ${text.add.canLink}`}
     </p>
   );
 }
@@ -89,7 +88,7 @@ function Picker({ list, picked, known, onPick, disabled, className }: PickerProp
 
 function Choice({ project, on, gap, disabled, onChange }: { project: StudioProjectSummary; on: boolean; gap: ReturnType<typeof pairGap>; disabled: boolean; onChange: () => void }) {
   const cover = projectCover(project);
-  const note = gap ? (cover ? text.add.only : text.add.needs)[gap] : project.youtubeChannelId ? null : text.add.noLink;
+  const note = gap ? (cover ? text.add.only : text.add.needs)[gap] : null;
   return (
     <li>
       <label className={cn('group relative block cursor-pointer rounded-lg transition-opacity duration-150 has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-4 has-[:focus-visible]:outline-st-focus', disabled && 'cursor-default opacity-45')}>

@@ -23,7 +23,6 @@ export function useBatch(account: string) {
   const [params, setParams] = useSearchParams();
   const [chosen, setChosen] = useState(() => readChosen(params.get('projects')));
   const [kept, setKept] = useState(() => readChoices(account));
-  const [linking, setLinking] = useState<string | null>(null);
   const keep = (projectId: string, change: KeptChoice) => setKept((current) => saveChoice(account, current, projectId, change));
 
   const reads = useQueries({
@@ -125,21 +124,6 @@ export function useBatch(account: string) {
     },
   };
 
-  /** Adds its YouTube link to a video without leaving the page. What is already written stays. */
-  const link = async (projectId: string, url: string) => {
-    setLinking(projectId);
-    try {
-      const project = await thumbnailStudioApi.project(projectId);
-      const { id, artifact: { metadata } } = await thumbnailStudioApi.youtubeSource(projectId, project.lockVersion, url);
-      const written = project.currentRevision.briefInput;
-      const briefInput = { ...written, videoTitle: written.videoTitle.trim() ? written.videoTitle : metadata.title.slice(0, 500), summary: written.summary.trim() ? written.summary : metadata.description.slice(0, 3000) };
-      await thumbnailStudioApi.patchProject(projectId, project.lockVersion, { briefInput, sourceProposalOperationId: id });
-      await reread([projectId]);
-    } finally {
-      setLinking(null);
-    }
-  };
-
   return {
     chosen,
     choose,
@@ -156,13 +140,11 @@ export function useBatch(account: string) {
     create,
     retry: { key: retryKey, credits: retryCredits, run: retry },
     picked,
-    link,
-    linking,
     operation,
     progress: progressOf(operation.operations),
     /** Every video is read, and nothing else is being sent. */
     ready: projects.length === chosen.length,
-    busy: operation.busy || linking !== null,
+    busy: operation.busy,
     available,
     blocked: start.message,
     checking,

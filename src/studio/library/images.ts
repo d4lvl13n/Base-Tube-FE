@@ -1,5 +1,6 @@
 import type { GalleryId, GalleryThumbnail } from '../../api/galleryThumbnails';
 import { library } from '../copy/library';
+import { saysAll } from '../search';
 import type { ThumbShape } from '../ui';
 
 export type LibraryImage = GalleryThumbnail;
@@ -35,11 +36,9 @@ export function imageTitle(image: { title?: string | null; prompt?: string | nul
 export const needsEveryImage = ({ search, format, order }: ImageFilter) => Boolean(search.trim()) || format !== 'all' || order !== 'newest';
 
 export function filterImages(images: readonly LibraryImage[], { search, format, order }: ImageFilter): LibraryImage[] {
-  const words = search.trim().toLowerCase().split(/\s+/).filter(Boolean);
   const kept = images.filter((image) => {
     if (format !== 'all' && (imageShape(image.size) === 'portrait') !== (format === 'short')) return false;
-    const text = `${image.title ?? ''} ${ownWords(image)}`.toLowerCase();
-    return words.every((word) => text.includes(word));
+    return saysAll(`${image.title ?? ''} ${ownWords(image)}`, search);
   });
   return order === 'oldest' ? kept.reverse() : kept;
 }

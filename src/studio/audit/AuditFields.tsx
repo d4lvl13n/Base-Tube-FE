@@ -33,6 +33,7 @@ export function AuditFields({ form, access, refused, blocked, children }: AuditF
   const price = auditPrice(access, form.opinions);
   const [plain, asked] = [auditPrice(access, false), auditPrice(access, true)];
   const added = plain && asked ? asked - plain : 0;
+  const inProject = access?.mode === 'credits' ? access.pricing?.ctr.audit : undefined;
   const available = access?.mode === 'credits' ? access.creditInfo.available : undefined;
   const submit = (event: React.SyntheticEvent) => {
     event.preventDefault();
@@ -57,7 +58,7 @@ export function AuditFields({ form, access, refused, blocked, children }: AuditF
       <div className="mt-auto space-y-4">
         {form.needsTitle && <CategoryField value={form.category} onChange={form.setCategory} />}
         <Switch label={audit.form.opinions} info={added > 0 ? `${audit.form.opinionsInfo} ${common.adds(added)}` : audit.form.opinionsInfo} checked={form.opinions} onChange={form.setOpinions} className="min-h-9" />
-        <p className="flex items-center gap-1.5 text-ui-sm text-st-fg-2">{audit.form.scope}<InfoTip label={audit.form.scopeLabel}>{audit.form.scopeInfo}</InfoTip></p>
+        <p className="flex items-center gap-1.5 text-ui-sm text-st-fg-2">{audit.form.scope}<InfoTip label={audit.form.scopeLabel}>{audit.form.scopeInfo}{inProject ? ` ${audit.form.projectPrice(common.credits(inProject))}` : ''}</InfoTip></p>
         <StudioPaidAction
           type="submit"
           label={audit.form.submit}

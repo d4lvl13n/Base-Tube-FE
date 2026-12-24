@@ -6,7 +6,12 @@ export const VIEWS = ['ideas', 'one', 'all', 'compare', 'youtube'] as const;
 export type Tab = typeof TABS[number];
 export type View = typeof VIEWS[number];
 
-type Key = 'tab' | 'view' | 'version' | 'source' | 'video';
+/** Where the YouTube preview shows the thumbnail. A Short is never shown in the frame of a video. */
+export const PLACES = ['home', 'watch', 'phone'] as const;
+export const SHORT_PLACES = ['player', 'row'] as const;
+export const THEMES = ['dark', 'light'] as const;
+
+type Key = 'tab' | 'view' | 'version' | 'source' | 'video' | 'place' | 'theme' | 'covered';
 export type AddressChange = Partial<Record<Key, string | null>>;
 
 const read = <T extends string>(value: string | null, allowed: readonly T[]) => (allowed.includes(value as T) ? value as T : null);
@@ -38,6 +43,10 @@ export function useProjectAddress() {
     version: params.get('version'),
     source: params.get('source'),
     video: params.get('video'),
+    place: read(params.get('place'), PLACES),
+    shortPlace: read(params.get('place'), SHORT_PLACES),
+    theme: read(params.get('theme'), THEMES),
+    covered: params.get('covered') === '1',
     go,
   };
 }

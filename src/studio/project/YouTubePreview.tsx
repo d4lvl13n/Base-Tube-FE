@@ -1,36 +1,33 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { templateImageUrl, useStudioTemplates, variedTemplates } from '../brief/templates';
 import { thumbnailMediaUrl } from '../../utils/thumbnailMediaUrl';
 import { project as text } from '../copy/project';
 import { cn, Segmented, Switch } from '../ui';
 import { useViewport } from '../useViewport';
+import { PLACES, SHORT_PLACES, THEMES } from './address';
 import { ShortsPlayer, ShortsRow } from './ShortsPreview';
 import { useWorkspace } from './useWorkspace';
 import { shapeOf } from './versions';
 
-const PLACES = ['home', 'watch', 'phone'] as const;
 type Place = typeof PLACES[number];
-/** A Short is never shown in the frame of a video. */
-const SHORT_PLACES = ['player', 'row'] as const;
-type ShortPlace = typeof SHORT_PLACES[number];
 
 /** YouTube's own colors and sizes, measured on youtube.com: they are the point here, not the Studio's. */
-const THEMES = {
+const COLORS = {
   dark: { page: '#0f0f0f', title: '#f1f1f1', meta: 'rgb(248 248 250 / 0.7)', blank: 'rgb(255 255 255 / 0.1)' }, // design-check: allow YouTube's colors
   light: { page: '#ffffff', title: '#0f0f0f', meta: 'rgb(9 9 10 / 0.7)', blank: 'rgb(0 0 0 / 0.08)' }, // design-check: allow YouTube's colors
 };
-type Theme = keyof typeof THEMES;
+type Theme = typeof THEMES[number];
 
 /** The thumbnail at the size viewers meet it. `title`: the one tested with this image, else the title of the video. */
 export function YouTubePreview({ title: own }: { title?: string | null }) {
-  const { current, title: videoTitle, channel: channelName, history } = useWorkspace();
+  const { current, title: videoTitle, channel: channelName, history, address, go } = useWorkspace();
   const title = own?.trim() || videoTitle;
   const channel = channelName || text.youtube.channel;
   const phone = useViewport() === 'phone';
-  const [place, setPlace] = useState<Place>(phone ? 'phone' : 'home');
-  const [shortPlace, setShortPlace] = useState<ShortPlace>('player');
-  const [covered, setCovered] = useState(false);
-  const [theme, setTheme] = useState<Theme>('dark');
+  const place = address.place ?? (phone ? 'phone' : 'home');
+  const shortPlace = address.shortPlace ?? 'player';
+  const { covered } = address;
+  const theme = address.theme ?? 'dark';
   // Examples of our own library stand around it. Grey boxes while they load, and without them.
   const short = current ? shapeOf(current) === 'portrait' : false;
   const library = useStudioTemplates(!short).data;
@@ -50,12 +47,12 @@ export function YouTubePreview({ title: own }: { title?: string | null }) {
     <div className="flex min-h-0 flex-1 flex-col gap-4">
       <div className="flex flex-wrap items-center justify-center gap-2">
         {short
-          ? <Segmented label={text.youtube.place} size="sm" value={shortPlace} onChange={setShortPlace} options={SHORT_PLACES.map((value) => ({ value, label: text.youtube.shortPlaces[value] }))} />
-          : <Segmented label={text.youtube.place} size="sm" value={place} onChange={setPlace} options={PLACES.map((value) => ({ value, label: text.youtube.places[value] }))} />}
-        {inPlayer ? <Switch label={text.youtube.covered} checked={covered} onChange={setCovered} className="min-h-8 gap-2.5 px-2" /> : <Segmented label={text.youtube.theme} size="sm" value={theme} onChange={setTheme} options={(['dark', 'light'] as const).map((value) => ({ value, label: text.youtube[value] }))} />}
+          ? <Segmented label={text.youtube.place} size="sm" value={shortPlace} onChange={(value) => go({ place: value })} options={SHORT_PLACES.map((value) => ({ value, label: text.youtube.shortPlaces[value] }))} />
+          : <Segmented label={text.youtube.place} size="sm" value={place} onChange={(value) => go({ place: value })} options={PLACES.map((value) => ({ value, label: text.youtube.places[value] }))} />}
+        {inPlayer ? <Switch label={text.youtube.covered} checked={covered} onChange={(on) => go({ covered: on ? '1' : null })} className="min-h-8 gap-2.5 px-2" /> : <Segmented label={text.youtube.theme} size="sm" value={theme} onChange={(value) => go({ theme: value })} options={THEMES.map((value) => ({ value, label: text.youtube[value] }))} />}
       </div>
-      <section aria-label={text.youtube.title} tabIndex={0} className="flex min-h-0 flex-1 justify-center overflow-auto rounded-xl p-4 sm:p-6" style={{ background: THEMES[inPlayer ? 'dark' : theme].page, fontFamily: 'Roboto, Arial, sans-serif' }}>
-        {short && (inPlayer ? <ShortsPlayer src={src} title={title} channel={channel} covered={covered} /> : <ShortsRow src={src} title={title} colors={THEMES[theme]} />)}
+      <section aria-label={text.youtube.title} tabIndex={0} className="flex min-h-0 flex-1 justify-center overflow-auto rounded-xl p-4 sm:p-6" style={{ background: COLORS[inPlayer ? 'dark' : theme].page, fontFamily: 'Roboto, Arial, sans-serif' }}>
+        {short && (inPlayer ? <ShortsPlayer src={src} title={title} channel={channel} covered={covered} /> : <ShortsRow src={src} title={title} colors={COLORS[theme]} />)}
         {!short && place === 'home' && <div className="m-auto grid w-full max-w-[46rem] gap-x-4 gap-y-8 sm:grid-cols-2">{mine}{(phone ? [1] : [1, 2, 3]).map(other)}</div>}
         {!short && place === 'watch' && <div className="m-auto flex w-full max-w-[26rem] flex-col gap-2">{other(1)}{mine}{[2, 3].map(other)}</div>}
         {!short && place === 'phone' && <div className="m-auto flex w-full max-w-[390px] flex-col gap-4">{mine}{other(1)}</div>}
@@ -73,7 +70,7 @@ const FRAME: Record<Place, string> = { home: 'rounded-xl', watch: 'w-[168px] shr
 
 /** One video. Only the creator's own is read aloud; the others are the scenery. */
 function Card({ place, theme, mine = false, src, title, channel }: { place: Place; theme: Theme; mine?: boolean; src?: string; title?: string; channel?: string }) {
-  const colors = THEMES[theme];
+  const colors = COLORS[theme];
   const line = (width: string) => <span className="block h-3.5 rounded" style={{ width, background: colors.blank }} />;
   return (
     <div aria-hidden={mine ? undefined : true} className={cn('min-w-0', place === 'watch' && 'flex gap-2')}>

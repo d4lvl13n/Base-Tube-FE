@@ -1,5 +1,6 @@
 import { studioRetries } from '../../hooks/useStudioOperation';
 import type { StudioOperation, StudioOperationItem, StudioProject, StudioProjectSummary, StudioVersion } from '../../types/thumbnailStudio';
+import { boardTiles } from '../project/versions';
 import type { KeptChoice } from './batchMemory';
 
 /** The server takes three videos at a time. */
@@ -13,7 +14,7 @@ export const SHOWN = 4;
 export const readChosen = (value: string | null) =>
   Array.from(new Set((value || '').split(',').filter((id) => /^[0-9a-f-]{36}$/i.test(id)))).slice(0, BATCH_LIMIT);
 
-export type Gap = 'title' | 'link' | 'channel';
+export type Gap = 'title' | 'channel';
 type Linked = Pick<StudioProjectSummary, 'id' | 'youtubeChannelId'>;
 
 const untitled = (project: StudioProject) => !project.currentRevision.brief.videoTitle.trim();
@@ -23,10 +24,9 @@ export function gapOf(project: StudioProject, projects: StudioProject[]): Gap | 
   return untitled(project) ? 'title' : pairGap(project, projects.filter((other) => !untitled(other)));
 }
 
-/** Alone, a video needs no link. Among several, the first one with a channel sets it for all. */
-export function pairGap(project: Linked, others: Linked[]): 'link' | 'channel' | null {
-  if (!others.some((other) => other.id !== project.id)) return null;
-  if (!project.youtubeChannelId) return 'link';
+/** Videos of two channels are not created together: the first one with a known channel sets it. A video without a link goes with any other. */
+export function pairGap(project: Linked, others: Linked[]): 'channel' | null {
+  if (!project.youtubeChannelId) return null;
   const channel = others.find((other) => other.youtubeChannelId)?.youtubeChannelId;
   return !channel || channel === project.youtubeChannelId ? null : 'channel';
 }
@@ -41,7 +41,7 @@ export type Slot = { key: string; version: StudioVersion } | { key: string; maki
 /** How long a finished image may take to show up in its project. */
 const ARRIVAL = 30_000;
 
-/** The thumbnails of a video, those of the current work first and in the order they were asked. */
+/** The thumbnails of a video, those of the current work first and in the order they were asked. The others are in the order of its project. */
 export function slotsOf(project: StudioProject, operations: StudioOperation[], now = Date.now()): Slot[] {
   const versions = Array.from(new Map([...project.versions, ...(project.selectedVersion ? [project.selectedVersion] : [])].map((version) => [version.id, version])).values());
   const slots: Slot[] = [];
@@ -57,7 +57,8 @@ export function slotsOf(project: StudioProject, operations: StudioOperation[], n
       } else if (isActive(item) || operation.state === 'running' || now - Date.parse(operation.finishedAt || '') < ARRIVAL) slots.push({ key: item.id, making: item });
     }
   }
-  return [...slots, ...versions.filter((version) => !placed.has(version.id)).map((version) => ({ key: version.id, version }))];
+  const others = boardTiles([], versions.filter((version) => !placed.has(version.id)));
+  return [...slots, ...others.flatMap(({ key, version }) => (version ? [{ key, version }] : []))];
 }
 
 /** The first thumbnails of a video, always with the ones that are ticked. */
@@ -85,13 +86,14 @@ export const lastWork = (projectId: string, operations: StudioOperation[]) =>
 export function pickedOf(project: StudioProject, operations: StudioOperation[], kept?: KeptChoice['picked']): string[] {
   const work = lastWork(project.id, operations);
   const slots = slotsOf(project, operations);
-  const exists = (id: string) => slots.some((slot) => 'version' in slot && slot.version.id === id);
-  if (kept && Array.isArray(kept.ids) && (!work || work.id === kept.work)) return kept.ids.filter(exists);
+  const all = slots.flatMap((slot) => ('version' in slot ? [slot.version.id] : []));
+  // In the order on screen, whatever the order of the clicks: the files are numbered in this order.
+  if (kept && Array.isArray(kept.ids) && (!work || work.id === kept.work)) return all.filter((id) => kept.ids.includes(id));
   const own = new Set(work?.items.map((item) => item.id));
   for (const item of newestFirst(operations).reverse().flatMap((operation) => operation.items)) if (item.retryOfItemId && own.has(item.retryOfItemId)) own.add(item.id);
   const fresh = slots.flatMap((slot) => ('version' in slot && own.has(slot.key) ? [slot.version.id] : []));
   if (fresh.length || (work && isMaking(project.id, operations))) return fresh;
-  if (project.selectedVersionId && exists(project.selectedVersionId)) return [project.selectedVersionId];
+  if (project.selectedVersionId && all.includes(project.selectedVersionId)) return [project.selectedVersionId];
   return created(project).slice(0, 1).map((version) => version.id);
 }
 
