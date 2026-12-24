@@ -54,7 +54,7 @@ export function PlanNext({ audit }: { audit: ChannelPackagingAuditV2 }) {
 function Lead({ section, title, video, children }: { section: string; title: string; video?: PlanVideo; children: React.ReactNode }) {
   return (
     <Section title={section}>
-      <div className="grid items-center gap-x-8 gap-y-5 md:grid-cols-2">
+      <div className="grid items-start gap-x-8 gap-y-5 md:grid-cols-2">
       {video && (
         <figure className="min-w-0">
           <Thumb src={video.thumbnailUrl} alt="" eager className="rounded-xl" />

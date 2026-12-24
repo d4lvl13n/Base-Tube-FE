@@ -13,7 +13,7 @@ export function ReportSkeleton({ name, back, children }: { name?: string; back?:
           : <><Skeleton className="size-12 shrink-0 rounded-full" /><Skeleton className="h-7 w-48" /></>}
       </header>
       <div className="mt-6 flex flex-wrap items-center gap-x-3 gap-y-1.5">{children}</div>
-      <div aria-hidden="true" className="mt-10 grid items-center gap-x-8 gap-y-5 md:grid-cols-2">
+      <div aria-hidden="true" className="mt-10 grid items-start gap-x-8 gap-y-5 md:grid-cols-2">
         <Skeleton className="aspect-video rounded-xl" />
         <div className="space-y-3">
           <Skeleton className="h-6 w-4/5" />
