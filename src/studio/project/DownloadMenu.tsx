@@ -1,9 +1,10 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Check, ChevronDown, Download } from 'lucide-react';
 import { studioDownloadErrorMessage, studioExportChoiceLabel, studioSuggestedExport } from '../../api/studioErrors';
 import { project as text } from '../copy/project';
 import { Labelled } from '../brief/StyleFields';
 import { useDownload } from '../library/useDownload';
+import { Tip } from '../tips/Tip';
 import type { StudioVersion } from '../../types/thumbnailStudio';
 import { Button, IconButton, Notice, Popover, Segmented, Thumb } from '../ui';
 import { useWorkspace } from './useWorkspace';
@@ -11,12 +12,15 @@ import { shapeOf } from './versions';
 
 /** Download, joined to the choice of file and size. With several thumbnails and none open, it asks which one. A refusal says which file would work. */
 export function DownloadMenu() {
-  const { current, target, data, download, downloadChoice, setDownloadChoice } = useWorkspace();
+  const { current, target, data, versions, download, downloadChoice, setDownloadChoice } = useWorkspace();
   const { status, failure, start } = useDownload();
   const suggested = studioSuggestedExport(failure);
   const [choosing, setChoosing] = useState(false);
   /** Taken from the choice, with no thumbnail open: the one another file is offered for. */
   const [picked, setPicked] = useState<StudioVersion>();
+  /** Something was downloaded here: YouTube can test it against another one, 16:9 only. */
+  const [taken, setTaken] = useState(false);
+  useEffect(() => { if (status === 'done') setTaken(true); }, [status]);
   if (!current) return null;
   const version = target ?? picked;
   // Once a thumbnail is kept, taking it is what is left to do.
@@ -29,7 +33,7 @@ export function DownloadMenu() {
     </Button>
   );
   return (
-    <div className="relative flex">
+    <Tip id="test" when={taken && versions.length > 1 && shapeOf(current) === 'landscape'} className="relative flex">
       {target ? button : (
         <Popover label={text.download.which} align="end" open={choosing} onOpenChange={setChoosing} trigger={button} className="w-80 space-y-3">
           <p className="text-ui-sm font-medium text-st-fg">{text.download.which}</p>
@@ -56,7 +60,7 @@ export function DownloadMenu() {
           </Notice>
         </div>
       )}
-    </div>
+    </Tip>
   );
 }
 

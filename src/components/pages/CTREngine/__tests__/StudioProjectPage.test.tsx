@@ -10,6 +10,7 @@ import {
 import { studioProject, studioOperation, projectId } from "../../../../tests/fixtures/studio";
 import { useStudioStartAvailability } from "../../../../hooks/useStudioCapabilities";
 import { defaultStudioSettings } from "../../../../types/thumbnailStudio";
+import { tips } from "../../../../studio/copy/tips";
 import type { StudioAudit, StudioOperation, StudioProject, StudioQuoteInput } from "../../../../types/thumbnailStudio";
 jest.mock("../../../../api/ctr", () => ({ ctrApi: { applyFinalAdjustments: jest.fn(), auditThumbnail: jest.fn(), getQuota: jest.fn() } }));
 jest.mock("../../../../api/thumbnail", () => ({ thumbnailApi: { editThumbnail: jest.fn() } }));
@@ -248,6 +249,32 @@ describe("opening a project", () => {
     expect(tab("Create")).toHaveAttribute("aria-selected", "true");
     expect(screen.getByText("Your thumbnails will appear here")).toBeVisible();
     expect(screen.queryByRole("button", { name: "Download" })).toBeNull();
+  });
+
+  it("says what comes next: compare, add a logo by hand, then test a second one, each once", async () => {
+    const real = window.IntersectionObserver;
+    window.IntersectionObserver = class {
+      seen: (entries: Array<{ isIntersecting: boolean }>) => void;
+      constructor(seen: any) { this.seen = seen; }
+      observe() { this.seen([{ isIntersecting: true }]); }
+      disconnect() {}
+    } as unknown as typeof IntersectionObserver;
+    const { steps, close } = tips;
+    const shown = (words: string) => screen.findByText(words, undefined, { timeout: 3000 });
+    try {
+      project.versions = [{ ...project.versions[0], id: "newer", createdAt: "2026-09-27T10:00:00Z" }, project.versions[0]];
+      project.selectedVersionId = null;
+      open({ search: "?view=all" });
+      expect(await shown(steps.compare)).toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: close }));
+      await lookAt("Thumbnail");
+      expect(await shown(steps.byHand)).toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: close }));
+      expect(screen.queryByText(steps.test)).toBeNull();
+      fireEvent.click(screen.getByRole("button", { name: "Download" }));
+      expect(await shown(steps.test)).toBeInTheDocument();
+      expect(screen.queryByText(steps.compare)).toBeNull();
+    } finally { window.IntersectionObserver = real; }
   });
 
   it("reads the tab, the view and the version from the address", async () => {

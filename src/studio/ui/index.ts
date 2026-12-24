@@ -10,6 +10,7 @@ export * from './Dialog';
 export * from './Popover';
 export * from './Tooltip';
 export * from './InfoTip';
+export * from './TipBubble';
 export * from './Kbd';
 export * from './Spinner';
 export * from './Switch';

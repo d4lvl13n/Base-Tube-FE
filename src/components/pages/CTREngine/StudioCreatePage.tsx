@@ -39,7 +39,9 @@ import { CreateFrame, useTemplateFill } from '../../../studio/create/CreateFrame
 import { CreateOptions } from '../../../studio/create/CreateAction';
 import { brokenYoutubeLink, youtubeLink } from '../../../studio/create/youtube';
 import { uploadMaterial } from '../../../studio/project/uploadMaterial';
+import { Tip } from '../../../studio/tips/Tip';
 import { Button, ButtonLink, Notice, Price, YouTubeLogo } from '../../../studio/ui';
+import { useViewport } from '../../../studio/useViewport';
 import { StudioErrorText } from './components/studio/StudioErrorDetail';
 import { StudioCreditsScope, StudioPaidAction } from './components/studio/StudioPaidAction';
 
@@ -63,6 +65,7 @@ interface Start {
 /** Create, for an account: one click on the priced button makes the project and its thumbnails. */
 export default function StudioCreatePage({ access }: { access: ReturnType<typeof useCTREngine> }) {
   const account = useStudioAccount();
+  const phone = useViewport() === 'phone';
   const [params] = useSearchParams();
   const navigate = useNavigate();
   const location = useLocation();
@@ -276,7 +279,10 @@ export default function StudioCreatePage({ access }: { access: ReturnType<typeof
                 <Button type="submit" variant="primary" loading={busy} disabled={waiting}>{briefText.readVideo}<ArrowRight aria-hidden="true" /></Button>
               ) : (<>
                 {value.conceptMode !== 'variations' && (
-                  <Button disabled={blocked || Boolean(start.message)} onClick={() => void seeIdeas()}>{ideasText.see}<Price credits={0} sayFree /></Button>
+                  // On a phone the priced button is right under it: the tip goes above, not over the price.
+                  <Tip id="ideas" when={!blocked && !start.message} settle={value.videoTitle} side={phone ? 'top' : 'bottom'} untilUsed className="flex">
+                    <Button className="flex-1" disabled={blocked || Boolean(start.message)} onClick={() => void seeIdeas()}>{ideasText.see}<Price credits={0} sayFree /></Button>
+                  </Tip>
                 )}
                 <StudioPaidAction
                   type="submit"

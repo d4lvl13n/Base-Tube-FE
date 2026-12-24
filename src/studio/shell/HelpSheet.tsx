@@ -1,8 +1,11 @@
 import React from 'react';
 import { useLocation } from 'react-router-dom';
+import { useStudioAccount } from '../../hooks/useStudioAccount';
 import { helpTopics, shortcuts } from '../copy/help';
 import { shell } from '../copy/shell';
-import { Kbd, Sheet } from '../ui';
+import { tips } from '../copy/tips';
+import { replayTips } from '../tips/store';
+import { Button, Kbd, Sheet, toast } from '../ui';
 import { commandKey } from './keys';
 
 const topicFor = (pathname: string) =>
@@ -11,9 +14,13 @@ const topicFor = (pathname: string) =>
 /** Help for the page a person is on, and the keys that work there. */
 export function HelpSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
   const topic = topicFor(useLocation().pathname);
+  const account = useStudioAccount();
   return (
     <Sheet open={open} onOpenChange={onOpenChange} title={topic.title}>
       <ul className="list-disc space-y-2.5 pl-4 text-ui text-st-fg-2 marker:text-st-fg-3">{topic.tips.map((line) => <li key={line}>{line}</li>)}</ul>
+      {account !== 'anonymous' && (
+        <Button className="mt-5" onClick={() => { replayTips(account); onOpenChange(false); toast.success(tips.replayed); }}>{tips.replay}</Button>
+      )}
       <div className="coarse:hidden">
         <h3 className="mt-7 text-ui-sm font-medium text-st-fg">{shell.help.shortcuts}</h3>
         <dl className="mt-1 divide-y divide-st-line">

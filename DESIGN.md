@@ -154,7 +154,7 @@ Import from `src/studio/ui`. If one is missing, add it there; never style around
 | Views | `Tabs` + `TabPanel` (one page; `floating` on the public site), `LinkTabs` (pages of a section) |
 | Before what cannot be undone | `ConfirmDialog` |
 | A link or a key to take | `CopyField` |
-| Layers | `Dialog` (a decision), `Sheet` (details beside the page), `Popover`, `Menu`, `Tooltip`, `InfoTip` |
+| Layers | `Dialog` (a decision), `Sheet` (details beside the page), `Popover`, `Menu`, `Tooltip`, `InfoTip`, `Tip` (in `src/studio/tips`: what to do next, shown once) |
 | Lists | `LinkRow` (whole row clickable), `Table` (several facts per row), `Rows` + `Row` (label and value) |
 | Feedback | `toast` (news), `Notice` (needs action), `LoadError`, `EmptyState`, `Skeleton`, `Working`, `ProgressBar` |
 | Figures | `Figure`, `LineChart` (over time), `BarList` (side by side) |

@@ -3,7 +3,9 @@ import { Link } from 'react-router-dom';
 import { type ControlledThumbnailEditor, PreciseThumbnailEditor, type ThumbnailEditAction } from '../../components/common/PreciseThumbnailEditor';
 import type { StudioVersion } from '../../types/thumbnailStudio';
 import { project as text } from '../copy/project';
+import { Tip } from '../tips/Tip';
 import { buttonClass, Price } from '../ui';
+import { useViewport } from '../useViewport';
 import { editLimits, editRole } from './edits';
 import { ImageChecks } from './ImageChecks';
 import { PanelBody } from './panel';
@@ -13,7 +15,8 @@ import { headlineOf, shapeOf } from './versions';
 
 /** Changing the thumbnail on screen: anything in the image, or its text. */
 export function EditTab() {
-  const { target: current, versions, work, project, checking, fixes } = useWorkspace();
+  const { target: current, versions, work, project, checking, fixes, view } = useWorkspace();
+  const wide = useViewport() === 'wide';
   if (!current) return <PanelBody><p className="py-10 text-center text-ui text-st-fg-2">{versions.length ? text.edit.choose : text.edit.none}</p></PanelBody>;
   const editor: ControlledThumbnailEditor = {
     version: { id: current.id, imageUrl: '', editing: current.editing ?? undefined, parentVersionId: current.parentVersionId },
@@ -30,7 +33,9 @@ export function EditTab() {
       <ImageChecks version={current} checking={checking} />
       {/* By hand, on top of the image: it costs nothing, so this way comes first. Compose makes 16:9 only. */}
       {shapeOf(current) === 'landscape' && (
-        <Link to={`/ai-thumbnails/projects/compose?version=${current.id}`} className={buttonClass({ variant: 'secondary', block: true })}>{current.kind === 'composition' ? text.edit.compose : text.edit.addByHand}<Price credits={0} sayFree /></Link>
+        <Tip id="byHand" when={view === 'one' && current.kind !== 'composition'} side={wide ? 'left' : 'bottom'} untilUsed>
+          <Link to={`/ai-thumbnails/projects/compose?version=${current.id}`} className={buttonClass({ variant: 'secondary', block: true })}>{current.kind === 'composition' ? text.edit.compose : text.edit.addByHand}<Price credits={0} sayFree /></Link>
+        </Tip>
       )}
       <PreciseThumbnailEditor controlled={{ ...editor, panel: 'change' }} />
       <div className="border-t border-st-line pt-5"><PreciseThumbnailEditor controlled={{ ...editor, panel: 'text' }} /></div>

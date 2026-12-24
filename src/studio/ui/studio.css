@@ -180,8 +180,11 @@
   background: linear-gradient(to top, rgb(0 0 0 / 0.92), rgb(0 0 0 / 0.72) 45%, transparent);
 }
 
-/* What a key opens or closes does so at once (inputMode.ts). */
-:root[data-keys] :is(.st-pop, .st-scrim, .st-dialog, .st-panel)[data-state] { animation: none; }
+/*
+ * What a key opens or closes does so at once (inputMode.ts). The animation stays, with no length:
+ * taken off, it would play when the mouse comes back, and move the button away under the press.
+ */
+:root[data-keys] :is(.st-pop, .st-scrim, .st-dialog, .st-panel)[data-state] { animation-duration: 0s; }
 
 @media (prefers-reduced-motion: reduce) {
   .st-pop[data-state],
