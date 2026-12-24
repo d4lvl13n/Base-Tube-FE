@@ -333,6 +333,7 @@ export default function VideoScreen() {
               ref={inputRef}
               value={comment}
               onChangeText={setComment}
+              maxLength={1000}
               placeholder={editingId ? 'Edit your comment…' : 'Add a comment…'}
               placeholderTextColor={theme.colors.textFaint}
               style={styles.commentInput}

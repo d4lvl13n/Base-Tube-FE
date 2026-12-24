@@ -117,7 +117,7 @@ export function createEngagementApi(http: AxiosInstance) {
   };
 
   return {
-    /** `GET /api/v1/comments/video/:videoId` (public) */
+    /** `GET /api/v1/comments/video/:videoId` (public; 404 for a video the caller may not open) */
     async listComments(videoId: string | number, page = 1, limit = 20): Promise<CommentsResponse> {
       const res = await http.get<CommentsResponse>(`/api/v1/comments/video/${videoId}`, {
         params: { page, limit },
@@ -125,7 +125,7 @@ export function createEngagementApi(http: AxiosInstance) {
       return res.data;
     },
 
-    /** `POST /api/v1/comments` (auth) */
+    /** `POST /api/v1/comments` (auth; 1 to 1000 characters; 404 for a video the caller may not open) */
     async addComment(videoId: string | number, content: string, parentId?: number): Promise<Comment> {
       const res = await http.post<SuccessEnvelope<Comment>>('/api/v1/comments', {
         video_id: videoId,

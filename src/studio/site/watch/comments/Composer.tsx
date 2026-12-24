@@ -54,6 +54,8 @@ export function Composer({ label, action, initial = '', onSend, onCancel, autoFo
         ref={field}
         id={id}
         rows={1}
+        // The server refuses a longer comment.
+        maxLength={1000}
         value={text}
         placeholder={label}
         disabled={busy}
