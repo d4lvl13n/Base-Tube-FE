@@ -310,6 +310,20 @@ test("a version that cannot load offers a retry and a new design", async () => {
   expect(await screen.findByRole("group", { name: "Thumbnail" })).toBeInTheDocument();
 });
 
+test("a thumbnail made by the AI opens as one image and stays in its project", async () => {
+  const whole = { ...design, layout: "single", a: { ...design.a, assetId: "ai-image" }, logo: null } as any;
+  delete whole.b;
+  api.designLibrary.mockResolvedValue({ ...library, design: whole, opened: { projectId: "p7", kind: "generation" } } as any);
+  start("ai-version");
+  expect(await screen.findByRole("link", { name: "Open project" })).toHaveAttribute("href", "/ai-thumbnails/projects/p7?version=ai-version");
+  // It has no layers to reuse: it is not offered as a template.
+  expect(screen.queryByRole("button", { name: "More actions" })).not.toBeInTheDocument();
+  tool("Text");
+  fireEvent.change(screen.getByRole("textbox", { name: "Text" }), { target: { value: "New words" } });
+  fireEvent.click(button("Save new version"));
+  await waitFor(() => expect(api.compose).toHaveBeenCalledWith(expect.objectContaining({ versionId: "ai-version", changes: expect.objectContaining({ layout: "single" }) })));
+});
+
 test("opening a saved composition leaves the unsaved one where it was", async () => {
   const first = start();
   await chooseTemplate();

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { downloadStudioBlob, thumbnailStudioApi as api } from '../../api/thumbnailStudio';
 import { invalidateStudioProjectLists, studioProjectKey } from '../../hooks/useStudioProject';
-import { activeDesign, emptyDesign, slots, type Design, type Gallery, type Output, type RenderRequest, type Template } from '../../types/studioComposition';
+import { activeDesign, emptyDesign, slots, type Design, type Gallery, type Library, type Output, type RenderRequest, type Template } from '../../types/studioComposition';
 import { compose } from '../copy/compose';
 import { fileName } from '../fileName';
 import { toast } from '../ui';
@@ -28,6 +28,7 @@ export function useComposition(account: string, opened?: string) {
   const [name, setName] = useState(recovered?.name ?? '');
   const [saved, setSaved] = useState<Record<string, string>>({});
   const [gallery, setGallery] = useState<Gallery>();
+  const [origin, setOrigin] = useState<Library['opened']>();
   const [fonts, setFonts] = useState<string[]>(['condensed', 'sans', 'serif', 'mono']);
   const [reading, setReading] = useState<'loading' | 'ready' | 'failed'>('loading');
   const [readError, setReadError] = useState('');
@@ -60,6 +61,7 @@ export function useComposition(account: string, opened?: string) {
         setFonts(value.fonts);
         putTemplates(() => value.templates, value.nextPage);
         if (value.design && opened) {
+          setOrigin(value.opened);
           const base = value.design;
           setSaved((was) => ({ ...was, [opened]: JSON.stringify(base) }));
           history.reset({ design: base, version: opened, template: '' });
@@ -201,7 +203,10 @@ export function useComposition(account: string, opened?: string) {
     selected: presentLayer(design, selected), select,
     change, patch, place, upload, takeFrames, save, open, startFrom, saveTemplate, download,
     undo: history.undo, redo: history.redo, canUndo: history.canUndo, canRedo: history.canRedo,
-    gallery, preview, mediaOf: media.mediaOf, remember: media.remember,
+    gallery, projectId: version ? gallery?.projectId ?? origin?.projectId : undefined,
+    /** A thumbnail opened as it is, one image, is no design to start others from. */
+    composed: version !== opened || !origin || origin.kind === 'composition',
+    preview, mediaOf: media.mediaOf, remember: media.remember,
     busy, failure, clearFailure: () => setFailure(null),
     untouched: isUntouched(draft) && !version,
   };

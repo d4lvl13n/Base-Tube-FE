@@ -110,51 +110,55 @@ export function Composer({ brief, tools, action, onSubmit, onClear, disabled, op
           <Button size="sm" disabled={disabled} onClick={() => tools.onVideo(link.id)}>{text.readVideo}<ArrowRight aria-hidden="true" /></Button>
         </div>
       )}
-      <div className="flex flex-wrap items-center gap-x-1 gap-y-3 p-3">
-        {tools && (
-          <AddMenu references={tools.references} disabled={disabled}>
-            <MenuItem icon={<YouTubeLogo label="" className="h-auto" />} onSelect={() => tools.onVideo(link?.id)}>{text.sources.youtube}</MenuItem>
-            <MenuItem icon={<FileText aria-hidden="true" />} onSelect={() => files.current.script?.click()}>{text.sources.script}</MenuItem>
-            <MenuItem icon={<ImageIcon aria-hidden="true" />} onSelect={() => files.current.image?.click()}>{text.sources.image}</MenuItem>
-          </AddMenu>
-        )}
-        {tools && (['script', 'image'] as const).map((source) => (
-          <input
-            key={source}
-            ref={(node) => { files.current[source] = node; }}
-            type="file"
-            hidden
-            accept={source === 'script' ? '.txt,.srt,.vtt' : 'image/png,image/jpeg,image/webp'}
-            aria-label={text.sources[source]}
-            onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ''; if (file) tools.onFile(source, file); }}
+      {/* One line wherever it fits; the format loses its words before anything wraps. */}
+      <div className="[container-type:inline-size]">
+        <div className="flex flex-wrap items-center gap-x-1 gap-y-3 p-3">
+          {tools && (
+            <AddMenu references={tools.references} disabled={disabled}>
+              <MenuItem icon={<YouTubeLogo label="" className="h-auto" />} onSelect={() => tools.onVideo(link?.id)}>{text.sources.youtube}</MenuItem>
+              <MenuItem icon={<FileText aria-hidden="true" />} onSelect={() => files.current.script?.click()}>{text.sources.script}</MenuItem>
+              <MenuItem icon={<ImageIcon aria-hidden="true" />} onSelect={() => files.current.image?.click()}>{text.sources.image}</MenuItem>
+            </AddMenu>
+          )}
+          {tools && (['script', 'image'] as const).map((source) => (
+            <input
+              key={source}
+              ref={(node) => { files.current[source] = node; }}
+              type="file"
+              hidden
+              accept={source === 'script' ? '.txt,.srt,.vtt' : 'image/png,image/jpeg,image/webp'}
+              aria-label={text.sources[source]}
+              onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ''; if (file) tools.onFile(source, file); }}
+            />
+          ))}
+          {chips.map((chip) => (
+            <button
+              key={chip.tray}
+              type="button"
+              title={chip.set ?? undefined}
+              aria-expanded={tray === chip.tray}
+              aria-controls={`${trayId}-${chip.tray}`}
+              onClick={() => setTray((current) => (current === chip.tray ? null : chip.tray))}
+              className={cn(
+                'flex h-8 min-w-0 items-center gap-1.5 rounded-lg px-2.5 text-ui-sm font-medium text-st-fg-2 transition-colors duration-150 hover:bg-st-fill-hover hover:text-st-fg coarse:h-10',
+                tray === chip.tray && 'bg-st-fill-active text-st-fg',
+              )}
+            >
+              {chip.label}
+              {chip.set && <span className="size-1.5 shrink-0 rounded-full bg-st-fg"><span className="sr-only">{chip.set}</span></span>}
+            </button>
+          ))}
+          <Segmented
+            size="sm"
+            label={text.format}
+            value={value.outputFormat}
+            disabled={disabled}
+            options={(['landscape', 'portrait'] as const).map((format) => ({ value: format, label: <span className="[@container(max-width:51rem)]:sr-only">{text.formats[format]}</span>, icon: <FormatMark portrait={format === 'portrait'} /> }))}
+            onChange={(outputFormat) => brief.patch({ outputFormat })}
+            className="ml-1"
           />
-        ))}
-        {chips.map((chip) => (
-          <button
-            key={chip.tray}
-            type="button"
-            aria-expanded={tray === chip.tray}
-            aria-controls={`${trayId}-${chip.tray}`}
-            onClick={() => setTray((current) => (current === chip.tray ? null : chip.tray))}
-            className={cn(
-              'flex h-8 min-w-0 items-center gap-1.5 rounded-lg px-2.5 text-ui-sm font-medium text-st-fg-2 transition-colors duration-150 hover:bg-st-fill-hover hover:text-st-fg coarse:h-10',
-              tray === chip.tray && 'bg-st-fill-active text-st-fg',
-            )}
-          >
-            {chip.label}
-            {chip.set && <span className="max-w-32 truncate font-normal text-st-fg">{chip.set}</span>}
-          </button>
-        ))}
-        <Segmented
-          size="sm"
-          label={text.format}
-          value={value.outputFormat}
-          disabled={disabled}
-          options={(['landscape', 'portrait'] as const).map((format) => ({ value: format, label: text.formats[format], icon: <FormatMark portrait={format === 'portrait'} /> }))}
-          onChange={(outputFormat) => brief.patch({ outputFormat })}
-          className="ml-1"
-        />
-        <div className="ml-auto flex flex-wrap items-center gap-2 max-sm:w-full [&>*]:max-sm:flex-1">{action}</div>
+          <div className="ml-auto flex flex-wrap items-center gap-2 max-sm:w-full [&>*]:max-sm:flex-1">{action}</div>
+        </div>
       </div>
       {chips.map((chip) => (
         <div key={chip.tray} id={`${trayId}-${chip.tray}`} hidden={tray !== chip.tray} className="border-t border-st-line p-5">

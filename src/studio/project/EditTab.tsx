@@ -9,7 +9,7 @@ import { ImageChecks } from './ImageChecks';
 import { PanelBody } from './panel';
 import { FailedWork, Paid } from './parts';
 import { useWorkspace } from './useWorkspace';
-import { headlineOf } from './versions';
+import { headlineOf, shapeOf } from './versions';
 
 /** Changing the thumbnail on screen: anything in the image, or its text. */
 export function EditTab() {
@@ -28,9 +28,9 @@ export function EditTab() {
     <PanelBody>
       <FailedWork actions={['edit', 'overlay']} />
       <ImageChecks version={current} checking={checking} />
-      {/* Its images and its text are layers: moving them costs nothing, so this way comes first. */}
-      {current.kind === 'composition' && (
-        <Link to={`/ai-thumbnails/projects/compose?version=${current.id}`} className={buttonClass({ variant: 'secondary', block: true })}>{text.edit.compose}<Price credits={0} sayFree /></Link>
+      {/* By hand, on top of the image: it costs nothing, so this way comes first. Compose makes 16:9 only. */}
+      {shapeOf(current) === 'landscape' && (
+        <Link to={`/ai-thumbnails/projects/compose?version=${current.id}`} className={buttonClass({ variant: 'secondary', block: true })}>{current.kind === 'composition' ? text.edit.compose : text.edit.addByHand}<Price credits={0} sayFree /></Link>
       )}
       <PreciseThumbnailEditor controlled={{ ...editor, panel: 'change' }} />
       <div className="border-t border-st-line pt-5"><PreciseThumbnailEditor controlled={{ ...editor, panel: 'text' }} /></div>

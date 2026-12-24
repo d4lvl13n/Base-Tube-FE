@@ -73,7 +73,7 @@ export function StudioShell({ usageAccess, isLoadingQuota, children }: StudioShe
         {workspace ? children : (
           <PageArea>
             {/* A new account from AI Thumbnails: its welcome, in place of base.tube's onboarding. */}
-            <StudioWelcomeCard className="mx-auto max-w-[47.5rem] group-data-[whole]/frame:hidden" />
+            <StudioWelcomeCard className="mx-auto max-w-[52rem] group-data-[whole]/frame:hidden" />
             {children}
           </PageArea>
         )}

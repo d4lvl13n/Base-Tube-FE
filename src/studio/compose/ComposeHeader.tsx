@@ -8,7 +8,7 @@ import type { Composition } from './useComposition';
 
 /** The name of the work and what can be done with it now: save it, then download it or open its project. */
 export function ComposeHeader({ composition }: { composition: Composition }) {
-  const { design, version, dirty, complete, name, setName, variants, currentTemplate, gallery, preview, busy, save, download } = composition;
+  const { design, version, dirty, complete, name, setName, variants, currentTemplate, projectId, composed, preview, busy, save, download } = composition;
   const [naming, setNaming] = useState(false);
   const ready = complete && !preview.error && (!busy || busy === 'save');
   const clean = Boolean(version) && !dirty;
@@ -32,13 +32,15 @@ export function ComposeHeader({ composition }: { composition: Composition }) {
       <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
         {clean ? (
           <>
-            <Menu label={compose.more} trigger={<IconButton label={compose.more}><MoreHorizontal aria-hidden="true" /></IconButton>}>
-              {variants && <MenuItem icon={<SquareStack aria-hidden="true" />} disabled={!ready} onSelect={() => save(true)}>{threeLabel(design)}</MenuItem>}
-              {currentTemplate
-                ? <MenuItem icon={<LayoutTemplate aria-hidden="true" />} disabled onSelect={() => undefined}>{compose.savedAsTemplate(currentTemplate.name)}</MenuItem>
-                : <MenuItem icon={<LayoutTemplate aria-hidden="true" />} disabled={Boolean(busy)} onSelect={() => setNaming(true)}>{compose.saveTemplate}</MenuItem>}
-            </Menu>
-            {gallery && <ButtonLink to={`/ai-thumbnails/projects/${gallery.projectId}?version=${version}`} className="flex-1 sm:flex-none">{compose.openProject}</ButtonLink>}
+            {composed && (
+              <Menu label={compose.more} trigger={<IconButton label={compose.more}><MoreHorizontal aria-hidden="true" /></IconButton>}>
+                {variants && <MenuItem icon={<SquareStack aria-hidden="true" />} disabled={!ready} onSelect={() => save(true)}>{threeLabel(design)}</MenuItem>}
+                {currentTemplate
+                  ? <MenuItem icon={<LayoutTemplate aria-hidden="true" />} disabled onSelect={() => undefined}>{compose.savedAsTemplate(currentTemplate.name)}</MenuItem>
+                  : <MenuItem icon={<LayoutTemplate aria-hidden="true" />} disabled={Boolean(busy)} onSelect={() => setNaming(true)}>{compose.saveTemplate}</MenuItem>}
+              </Menu>
+            )}
+            {projectId && <ButtonLink to={`/ai-thumbnails/projects/${projectId}?version=${version}`} className="flex-1 sm:flex-none">{compose.openProject}</ButtonLink>}
             <Button variant="solid" loading={busy === 'export'} disabled={Boolean(busy)} onClick={download} className="flex-1 sm:flex-none"><Download aria-hidden="true" />{common.download}</Button>
           </>
         ) : (

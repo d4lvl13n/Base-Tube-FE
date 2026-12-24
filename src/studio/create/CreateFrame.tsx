@@ -16,7 +16,7 @@ export function CreateFrame({ above, below, children, onUseTemplate }: {
 }) {
   return (
     <Page>
-      <div className="mx-auto w-full max-w-[47.5rem] pt-4 md:pt-[8vh]">
+      <div className="mx-auto w-full max-w-[52rem] pt-4 md:pt-[8vh]">
         <h1 className="mb-7 text-center text-hero font-semibold text-st-fg">{text.heading}</h1>
         <div className="flex flex-col gap-3">
           {above}

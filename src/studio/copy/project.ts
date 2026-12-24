@@ -159,6 +159,7 @@ export const project = {
     replaceText: (text: string) => `New text: “${text}”`,
     removeText: 'Removing the text',
     compose: 'Move images and text by hand',
+    addByHand: 'Add a logo or text by hand',
   },
 
   checks: {

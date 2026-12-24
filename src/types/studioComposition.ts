@@ -34,6 +34,8 @@ export type Template = { name: string; templateId: string; design: Design };
 export type Library = {
   fonts: string[];
   design?: Design;
+  /** With a version: its project, and how it was made. */
+  opened?: { projectId: string; kind: string };
   templates: Template[];
   nextPage: number | null;
   assets: { assetId: string; name: string; width: number; height: number; url: string; urlExpiresAt: string }[];
