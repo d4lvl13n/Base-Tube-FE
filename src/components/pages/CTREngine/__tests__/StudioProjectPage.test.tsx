@@ -264,10 +264,10 @@ describe("opening a project", () => {
     try {
       project.versions = [{ ...project.versions[0], id: "newer", createdAt: "2026-09-27T10:00:00Z" }, project.versions[0]];
       project.selectedVersionId = null;
-      open({ search: "?view=all" });
+      open({ search: "?version=version-one" });
       expect(await shown(steps.compare)).toBeInTheDocument();
+      expect(screen.queryByText(steps.byHand)).toBeNull();
       fireEvent.click(screen.getByRole("button", { name: close }));
-      await lookAt("Thumbnail");
       expect(await shown(steps.byHand)).toBeInTheDocument();
       fireEvent.click(screen.getByRole("button", { name: close }));
       expect(screen.queryByText(steps.test)).toBeNull();

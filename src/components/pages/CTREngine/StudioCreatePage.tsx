@@ -279,8 +279,9 @@ export default function StudioCreatePage({ access }: { access: ReturnType<typeof
                 <Button type="submit" variant="primary" loading={busy} disabled={waiting}>{briefText.readVideo}<ArrowRight aria-hidden="true" /></Button>
               ) : (<>
                 {value.conceptMode !== 'variations' && (
-                  // On a phone the priced button is right under it: the tip goes above, not over the price.
-                  <Tip id="ideas" when={!blocked && !start.message} settle={value.videoTitle} side={phone ? 'top' : 'bottom'} untilUsed className="flex">
+                  // It shows on arrival, before a title: it is the first step. On a phone the priced
+                  // button is right under it: the tip goes above, not over the price.
+                  <Tip id="ideas" when={!start.message} settle={value.videoTitle} side={phone ? 'top' : 'bottom'} untilUsed className="flex">
                     <Button className="flex-1" disabled={blocked || Boolean(start.message)} onClick={() => void seeIdeas()}>{ideasText.see}<Price credits={0} sayFree /></Button>
                   </Tip>
                 )}

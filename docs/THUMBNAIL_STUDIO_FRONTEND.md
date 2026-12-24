@@ -162,7 +162,7 @@ The shared balance refreshes after accepted starts and settlement changes, on fo
 - Audit tab: the verdict, what to fix first, and the fixes an edit can make, chosen in one click with their price.
 - Create more tab ("Create" while the project has no thumbnail, `?tab=video`): the brief of the project, its material, and "Create N thumbnails" with its price.
 
-Four tips follow a creator from the idea to the test (`src/studio/tips`, words in `copy/tips.ts`): "See ideas" once a title is written, Compare once the thumbnails are made, the way to add a logo by hand once one is open, YouTube's Test & Compare after a download. Each shows once per account on this browser, one at a time, only when its control is in view; one that left the screen in under two seconds comes back. Help shows them again.
+Four tips follow a creator from the idea to the test (`src/studio/tips`, words in `copy/tips.ts`): "See ideas" on arrival, Compare once there are two thumbnails and none is kept, the way to add a logo by hand once one is open, YouTube's Test & Compare after a download. Each shows once per account on this browser, one at a time, only when its control is in view; one that left the screen in under two seconds comes back. Help shows them again.
 
 A new version selects itself, unless the creator is writing or looking at something else. Shortcuts (arrows, C, Y, Escape) never act while typing.
 

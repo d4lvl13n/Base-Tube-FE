@@ -43,7 +43,7 @@ export function ViewSwitch({ className }: { className?: string }) {
   if (!current && !(ideas.cards.length && tiles.length)) return null;
   const views: View[] = [...(ideas.cards.length || view === 'ideas' ? ['ideas' as const] : []), ...(tiles.length > 1 || !current ? ['all' as const] : []), ...(current ? ['one' as const] : []), ...(versions.length > 1 ? ['compare' as const] : []), ...(current ? ['youtube' as const] : [])];
   // Several to choose from, none kept, and all of them made. YouTube tests 16:9 thumbnails only.
-  const choosing = view === 'all' && versions.length > 1 && shape === 'landscape' && !data.selectedVersionId && !creation && tiles.every((tile) => tile.version || tile.operation);
+  const choosing = (view === 'all' || view === 'one') && versions.length > 1 && shape === 'landscape' && !data.selectedVersionId && !creation && tiles.every((tile) => tile.version || tile.operation);
   return (
     <Tip id="compare" when={choosing} at={`[aria-label="${text.views.compare}"]`} className={cn('flex shrink-0', className)}>
       <Segmented
