@@ -49,7 +49,7 @@ export function ViewSwitch({ className }: { className?: string }) {
       <Segmented
         label={text.views.label}
         value={view}
-        onChange={(next) => go({ view: next, version: next === 'all' || next === 'ideas' || !current ? null : current.id })}
+        onChange={(next) => go({ view: next, version: next === 'all' || next === 'ideas' || !current ? null : current.id, ...(next === 'ideas' && { tab: null }) })}
         options={views.map((value) => ({ value, label: '', icon: ICONS[value], 'aria-label': text.views[value], keys: KEYS[value] }))}
       />
     </Tip>

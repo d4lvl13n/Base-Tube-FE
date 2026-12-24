@@ -66,7 +66,7 @@ export function useWorkspaceState(project: LoadedProject) {
   const { operations } = work.operation;
   const references = useReferences(brief, work.operation.busy);
   const material = useMaterial(project, work);
-  const ideas = useIdeas({ work, projectId: data.id, revisionId: data.currentRevisionId, dirty: project.dirty, count, onOpen: () => go({ view: 'ideas' }) });
+  const ideas = useIdeas({ work, projectId: data.id, revisionId: data.currentRevisionId, dirty: project.dirty, count, onOpen: () => go({ view: 'ideas', tab: null }) });
 
   // The version on screen: opened by hand, else kept, else the newest.
   const [compared, setCompared] = useState<string[]>([]);
@@ -98,7 +98,9 @@ export function useWorkspaceState(project: LoadedProject) {
   // Among several thumbnails, none opened and none kept, the tools have nothing to act on yet: never a guess that costs credits.
   const target = view === 'all' && !opened && !kept && (versions.length > 1 || creating) ? undefined : current;
   const [firstTab] = useState<Tab>(() => (data.versions.length ? 'edit' : 'video'));
-  const tab: Tab = address.tab ?? (address.source ? 'video' : firstTab);
+  // Choosing ideas is one job: the details they come from open beside them only when asked for.
+  const details = address.tab === 'video' || Boolean(address.source);
+  const tab: Tab = view === 'ideas' ? 'video' : address.tab ?? (address.source ? 'video' : firstTab);
 
   onArrived.current = (arrived) => {
     setCompared([]);
@@ -137,6 +139,8 @@ export function useWorkspaceState(project: LoadedProject) {
     go,
     tab,
     view,
+    /** What stands beside the canvas: the tools, the details of the ideas, or nothing. */
+    beside: view !== 'ideas' ? 'tools' as const : details ? 'details' as const : null,
     show: (version: StudioVersion) => go({ version: version.id, view: view === 'all' ? null : address.view }),
     history,
     versions,

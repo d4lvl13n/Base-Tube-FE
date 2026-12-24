@@ -1234,6 +1234,8 @@ describe("ideas before paying", () => {
 
     fireEvent.click(box("Two sides"));
     const card = box("Extreme close-up").closest("li")!;
+    expect(within(card).queryByLabelText("Text")).toBeNull();
+    fireEvent.click(within(card).getByRole("button", { name: "Rewrite" }));
     fireEvent.change(within(card).getByLabelText("Text"), { target: { value: "6 MONTHS" } });
     fireEvent.change(within(card).getByLabelText("Title"), { target: { value: "I typed on it for 6 months" } });
     fireEvent.click(screen.getByRole("button", { name: "Create 1 thumbnail 15 credits" }));
@@ -1263,7 +1265,21 @@ describe("ideas before paying", () => {
     open({ search: "?view=ideas" });
     await read();
     expect(box("Map or route")).toBeChecked();
-    expect(screen.getByText("Your video details changed.")).toBeInTheDocument();
+    expect(screen.getByText("You changed the video details. These ideas were made before that.")).toBeInTheDocument();
+    // One button for it, not two.
+    expect(screen.getAllByRole("button", { name: /^New ideas/ })).toHaveLength(1);
+    expect(screen.queryByRole("button", { name: /^More ideas/ })).toBeNull();
+  });
+
+  it("shows the video details beside the ideas only when asked for", async () => {
+    track(found(first, three));
+    open({ search: "?view=ideas" });
+    await read();
+    expect(screen.queryByRole("heading", { name: "Video details" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Change video details" }));
+    expect(screen.getByRole("heading", { name: "Video details" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    expect(screen.queryByRole("heading", { name: "Video details" })).toBeNull();
   });
 
   it("asks once for ideas when Create sent the person here for them", async () => {

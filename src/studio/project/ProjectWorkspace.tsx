@@ -1,11 +1,12 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ArrowLeftRight, Check } from 'lucide-react';
+import { ArrowLeftRight, Check, X } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { StudioErrorText } from '../../components/pages/CTREngine/components/studio/StudioErrorDetail';
 import { StudioCreditsScope } from '../../components/pages/CTREngine/components/studio/StudioPaidAction';
 import { useContentReady } from '../../performance/useContentReady';
 import { generationProgress } from '../../utils/studioGeneration';
 import { common } from '../copy/common';
+import { ideas as ideasText } from '../copy/ideas';
 import { project as text } from '../copy/project';
 import { Button, cn, IconButton, Notice, TabPanel, Tabs } from '../ui';
 import { usePageTitle } from '../usePageTitle';
@@ -33,7 +34,7 @@ import { YouTubePreview } from './YouTubePreview';
 /** A project: its thumbnails on one side, the tools on the other, every version below. */
 export function ProjectWorkspace({ project }: { project: LoadedProject }) {
   const workspace = useWorkspaceState(project);
-  const { data, creation, work, address, go, account } = workspace;
+  const { data, creation, work, address, go, account, beside } = workspace;
   useContentReady('studio_editor_ready', true);
   const progress = creation && generationProgress(creation);
   usePageTitle(progress ? `${text.tabTitle(progress.ready, progress.total)}, ${data.name}` : data.name);
@@ -65,9 +66,16 @@ export function ProjectWorkspace({ project }: { project: LoadedProject }) {
             value={workspace.tab}
             onChange={(tab) => go({ tab, ...(address.source ? { source: null, video: null } : {}) })}
             items={TABS.map((value) => ({ value, label: value === 'video' && !workspace.tiles.length ? text.tabs.first : text.tabs[value] }))}
-            className="flex flex-col border-st-line max-lg:border-t lg:min-h-0 lg:w-80 lg:shrink-0 lg:border-l xl:w-[22.5rem]"
-            listClassName="mx-4 mb-2 mt-4 w-auto shrink-0"
+            // Hidden, never removed: what was typed in a tool stays.
+            className={cn('flex flex-col border-st-line max-lg:border-t lg:min-h-0 lg:w-80 lg:shrink-0 lg:border-l xl:w-[22.5rem]', !beside && 'hidden')}
+            listClassName={cn('mx-4 mb-2 mt-4 w-auto shrink-0', beside !== 'tools' && 'hidden')}
           >
+            {beside === 'details' && (
+              <div className="flex shrink-0 items-center justify-between gap-2 pl-4 pr-2 pt-3">
+                <h2 className="text-title font-semibold text-st-fg">{ideasText.details}</h2>
+                <IconButton label={common.close} onClick={() => go({ tab: null, source: null, video: null })}><X aria-hidden="true" /></IconButton>
+              </div>
+            )}
             {TABS.map((value) => (
               <TabPanel key={value} keep value={value} className="flex min-h-0 flex-1 flex-col">
                 <StudioCreditsScope availableCredits={workspace.available} noticeClassName="mx-4 mt-4">
@@ -88,7 +96,7 @@ export function ProjectWorkspace({ project }: { project: LoadedProject }) {
 
 /** The thumbnails, as large as the page allows. */
 function Canvas({ workspace, onRevise }: { workspace: Workspace; onRevise: () => void }) {
-  const { view, current, tiles, parent, data, keep, history, shape } = workspace;
+  const { view, current, tiles, parent, data, keep, history, shape, beside } = workspace;
   const { holding, setHolding } = useShortcuts(workspace);
   const release = () => setHolding(false);
   const hold = {
@@ -103,14 +111,14 @@ function Canvas({ workspace, onRevise }: { workspace: Workspace; onRevise: () =>
   const kept = current && data.selectedVersionId === current.id;
   const pinned = view === 'one' && shape === 'landscape' && Boolean(current);
   return (
-    <section aria-label={text.views.one} className={cn('flex min-w-0 flex-col gap-3 bg-st-surface px-3 pb-3 sm:px-5 lg:min-h-0 lg:flex-1 lg:pb-3', pinned && 'max-lg:sticky max-lg:top-0 max-lg:z-20')}>
+    <section aria-label={text.views.one} className={cn('flex min-w-0 flex-col gap-3 bg-st-surface px-3 pb-3 sm:px-5 lg:min-h-0 lg:flex-1 lg:pb-3', pinned && 'max-lg:sticky max-lg:top-0 max-lg:z-20', beside === 'details' && 'max-lg:hidden')}>
       {view === 'ideas' ? <IdeasView /> : !tiles.length
         ? <Frame shape={shape}><div className="grid size-full place-items-center rounded-xl bg-st-fill p-6 text-center text-ui text-st-fg-2">{text.empty}</div></Frame>
         : view === 'all' || !current ? <BoardView onRevise={onRevise} />
           : view === 'compare' ? <CompareView />
             : view === 'youtube' ? <YouTubePreview title={current.title} />
               : <OneView holding={holding} />}
-      {(current || view === 'ideas') && (
+      {(current || (view === 'ideas' && tiles.length > 0)) && (
         <div className={cn('flex min-h-9 shrink-0 flex-wrap items-center gap-2', view !== 'one' && view !== 'youtube' && 'lg:hidden', view === 'ideas' && '-order-1')}>
           <ViewSwitch className="lg:hidden" />
           {current && (view === 'one' || view === 'youtube') && <VersionTitle version={current} className="max-lg:order-last lg:w-auto lg:min-w-0 lg:flex-1" />}
