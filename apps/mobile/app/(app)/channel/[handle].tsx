@@ -1,152 +1,124 @@
-import React, { useCallback, useMemo } from 'react';
-import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
-import { Image } from 'expo-image';
-import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
+import React, { useCallback, useMemo, useState } from 'react';
+import { ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery } from '@tanstack/react-query';
+import type { Channel } from '@basetube/api';
+import { copy } from '../../../src/copy';
 import { api } from '../../../src/lib/client';
-import { theme } from '../../../src/theme';
-import { EmptyState, ErrorState, LoadingState, VideoCard } from '../../../src/components/media';
-import { AccentHairline, GlassCircleButton, Scrim } from '../../../src/components/primitives';
-import { channelAvatarUrl, channelImageUrl, formatCount } from '../../../src/lib/format';
-import { haptics } from '../../../src/lib/haptics';
+import { isMissing } from '../../../src/lib/errors';
+import { plainText } from '../../../src/lib/format';
+import { useRefresh } from '../../../src/lib/useRefresh';
+import { coverOf, once, ownFaceOf, type SiteVideo } from '../../../src/site/content';
+import { linesOf } from '../../../src/site/places';
+import { PartTitle } from '../../../src/site/Rail';
+import { Rising } from '../../../src/site/Rising';
+import { SubscribeButton } from '../../../src/site/SubscribeButton';
+import { channelFacts, ChannelGround, VideoLine } from '../../../src/site/Tile';
+import { goOn, useWide, WallEnd } from '../../../src/site/Wall';
+import { colors, GUTTER } from '../../../src/theme';
+import { Avatar, Button, EmptyState, FloatingBack, LoadError, Shade, Sheet, Skeleton, StatusShade, Txt } from '../../../src/ui';
 
-const LIMIT = 12;
-const NO_HEADER = { headerShown: false } as const;
+const words = copy.channel;
+const LIMIT = 20;
+const hasPicture = (video: SiteVideo) => Boolean(coverOf(video));
+
+/** These two answers count their pages instead of saying whether there are more. */
+const hasMore = (paging?: { page: number; totalPages: number }) => Boolean(paging && paging.page < paging.totalPages);
+
+interface ChannelPage { channel?: Channel; videos: SiteVideo[]; more: boolean }
 
 export default function ChannelScreen() {
   const { handle } = useLocalSearchParams<{ handle: string }>();
   const router = useRouter();
-  const insets = useSafeAreaInsets();
-  const queryClient = useQueryClient();
+  const wide = useWide();
+  const { top, bottom } = useSafeAreaInsets();
+  const { height } = useWindowDimensions();
+  const stageHeight = Math.round(height * 0.58);
 
-  const channel = useQuery({ queryKey: ['channel', handle], queryFn: () => api.channels.getByHandle(handle), enabled: !!handle });
-  const channelId = channel.data?.id;
-
-  const videos = useInfiniteQuery({
-    queryKey: ['channel-videos', channelId],
-    queryFn: ({ pageParam }) => api.channels.getVideos(channelId as number, pageParam, LIMIT),
-    initialPageParam: 1,
-    getNextPageParam: (last) => (last.pagination?.hasMore ? (last.pagination.page ?? 1) + 1 : undefined),
-    enabled: !!channelId,
-  });
-
-  const subscribe = useMutation({
-    mutationFn: () => (channel.data?.isSubscribed ? api.channels.unsubscribe(handle) : api.channels.subscribe(handle)),
-    onMutate: async () => {
-      haptics.medium();
-      await queryClient.cancelQueries({ queryKey: ['channel', handle] });
-      const prev = queryClient.getQueryData<any>(['channel', handle]);
-      queryClient.setQueryData(['channel', handle], (old: any) =>
-        old
-          ? { ...old, isSubscribed: !old.isSubscribed, subscribers_count: (old.subscribers_count || 0) + (old.isSubscribed ? -1 : 1) }
-          : old
-      );
-      return { prev };
+  // The first answer holds the channel and its first videos.
+  const pages = useInfiniteQuery({
+    queryKey: ['channel', handle],
+    queryFn: async ({ pageParam: { page, id } }): Promise<ChannelPage> => {
+      if (page === 1) {
+        const { data } = await api.channels.overview(handle, LIMIT);
+        return { channel: data.channel, videos: data.videos ?? [], more: hasMore(data.pagination) };
+      }
+      const { data, pagination } = await api.channels.getVideos(id, page, LIMIT);
+      return { videos: data ?? [], more: hasMore(pagination) };
     },
-    onError: (_e, _v, ctx) => { if (ctx?.prev) queryClient.setQueryData(['channel', handle], ctx.prev); },
-    onSettled: () => queryClient.invalidateQueries({ queryKey: ['channel', handle] }),
+    initialPageParam: { page: 1, id: 0 },
+    getNextPageParam: (last, all) => (last.more ? { page: all.length + 1, id: all[0].channel!.id } : undefined),
+    enabled: Boolean(handle),
   });
+  const { refreshing, onRefresh } = useRefresh(pages.refetch as () => Promise<unknown>);
+  const channel = pages.data?.pages[0].channel;
+  const videos = useMemo(() => once(pages.data?.pages.flatMap((page) => page.videos) ?? []), [pages.data]);
+  const lines = useMemo(() => linesOf(videos, hasPicture, wide), [videos, wide]);
+  const cover = videos.map(coverOf).find(Boolean);
 
-  const list = useMemo(() => videos.data?.pages.flatMap((p) => p.data ?? []) ?? [], [videos.data]);
-  const onEndReached = useCallback(() => {
-    if (videos.hasNextPage && !videos.isFetchingNextPage) videos.fetchNextPage();
-  }, [videos]);
-
-  const backBtn = (
-    <GlassCircleButton
-      icon="chevron-back"
-      onPress={() => router.back()}
-      style={[styles.backBtn, { top: insets.top + 6 }]}
-    />
-  );
-
-  if (channel.isLoading) {
+  if (!channel) {
     return (
-      <View style={styles.flex}>
-        <Stack.Screen options={NO_HEADER} />
-        <LoadingState label="Loading channel…" />
-        {backBtn}
+      <View style={styles.page}>
+        {pages.isPending ? <Skeleton style={{ height: stageHeight, borderRadius: 0 }} /> : (
+          <View style={{ paddingTop: top + 72 }}>
+            {isMissing(pages.error)
+              ? <EmptyState title={words.missing} action={<Button variant="solid" label={words.toChannels} onPress={() => router.replace('/channels')} />} />
+              : <LoadError retrying={pages.isFetching} onRetry={() => void pages.refetch()} style={{ marginHorizontal: GUTTER }}>{words.failed}</LoadError>}
+          </View>
+        )}
+        <FloatingBack />
       </View>
     );
   }
-  if (channel.isError || !channel.data) {
-    return (
-      <View style={styles.flex}>
-        <Stack.Screen options={NO_HEADER} />
-        <ErrorState onRetry={() => channel.refetch()} />
-        {backBtn}
-      </View>
-    );
-  }
-
-  const c = channel.data;
-
-  const header = (
-    <View>
-      <View style={styles.bannerWrap}>
-        <Image transition={150} source={{ uri: channelImageUrl(c) }} style={StyleSheet.absoluteFill} />
-        <Scrim />
-        <AccentHairline style={styles.bannerHairline} />
-      </View>
-      <View style={styles.headerBody}>
-        <View style={styles.avatarRing}>
-          <Image transition={150} source={{ uri: channelAvatarUrl(c) }} style={styles.avatar} />
-        </View>
-        <Text style={styles.name}>{c.name}</Text>
-        <Text style={styles.meta}>@{c.handle} · {formatCount(c.subscribers_count)} subscribers · {formatCount(c.videos_count)} videos</Text>
-        {c.description ? <Text style={styles.desc} numberOfLines={3}>{c.description}</Text> : null}
-        <Pressable
-          onPress={() => subscribe.mutate()}
-          disabled={subscribe.isPending}
-          style={[styles.subBtn, c.isSubscribed ? styles.subBtnOn : styles.subBtnOff]}
-        >
-          <Text style={[styles.subText, c.isSubscribed ? styles.subTextOn : styles.subTextOff]}>
-            {c.isSubscribed ? 'Subscribed' : 'Subscribe'}
-          </Text>
-        </Pressable>
-        <Text style={styles.sectionTitle}>Videos</Text>
-      </View>
-    </View>
-  );
 
   return (
-    <View style={styles.flex}>
-      <Stack.Screen options={NO_HEADER} />
-      <FlatList
-        style={styles.flex}
-        data={list}
-        keyExtractor={(v) => `cv-${v.id}`}
-        renderItem={({ item }) => <VideoCard video={item} />}
-        ListHeaderComponent={header}
-        contentContainerStyle={styles.content}
-        showsVerticalScrollIndicator={false}
-        onEndReached={onEndReached}
-        onEndReachedThreshold={0.6}
-        ListEmptyComponent={videos.isLoading ? <LoadingState /> : <EmptyState message="No videos yet." />}
+    <View style={styles.page}>
+      <Rising
+        stageHeight={stageHeight}
+        refreshing={refreshing}
+        onRefresh={onRefresh}
+        stage={<ChannelStage channel={channel} cover={cover} top={top} />}
+        header={videos.length > 0 ? <PartTitle>{words.videos}</PartTitle> : <EmptyState title={words.none} />}
+        data={lines}
+        keyOf={(line) => line.key}
+        renderLine={(line) => <VideoLine line={line} wide={wide} fact="views" withChannel={false} />}
+        footer={<WallEnd pages={pages} failed={words.moreFailed} />}
+        onEnd={goOn(pages)}
+        bottom={bottom + 24}
       />
-      {backBtn}
+      <FloatingBack />
+    </View>
+  );
+}
+
+/** The channel says who it is on its own picture. */
+function ChannelStage({ channel, cover, top }: { channel: Channel; cover?: string; top: number }) {
+  const [reading, setReading] = useState(false);
+  const close = useCallback(() => setReading(false), []);
+  const about = plainText(channel.description);
+  return (
+    <View style={StyleSheet.absoluteFill}>
+      <ChannelGround channel={channel} picture={cover} />
+      <Shade height="85%" />
+      <StatusShade height={top} />
+      <View style={styles.words}>
+        <Avatar src={ownFaceOf(channel)} name={channel.name} size={76} />
+        <Txt size="stage" weight="semibold" accessibilityRole="header" numberOfLines={2} style={styles.name}>{channel.name}</Txt>
+        <View style={styles.facts}>{channelFacts(channel).map((fact) => <Txt key={fact} tone="fg2" figures>{fact}</Txt>)}</View>
+        {about !== '' && <Txt tone="fg2" numberOfLines={2} onPress={() => setReading(true)} accessibilityRole="button" style={styles.about}>{about}</Txt>}
+        <SubscribeButton channel={channel} style={styles.subscribe} />
+      </View>
+      <Sheet open={reading} title={channel.name} onClose={close}><Txt selectable>{about}</Txt></Sheet>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  flex: { flex: 1, backgroundColor: theme.colors.background },
-  backBtn: { position: 'absolute', left: theme.spacing(4), zIndex: 20 },
-  content: { paddingHorizontal: theme.spacing(4), paddingBottom: theme.spacing(12) },
-  bannerWrap: { height: 150, backgroundColor: theme.colors.surface, marginLeft: -theme.spacing(4), marginRight: -theme.spacing(4), overflow: 'hidden' },
-  bannerHairline: { position: 'absolute', top: 0, left: 0, right: 0 },
-  headerBody: { marginTop: -36 },
-  avatarRing: { width: 84, height: 84, borderRadius: 42, padding: 3, backgroundColor: theme.colors.background, alignSelf: 'flex-start' },
-  avatar: { width: '100%', height: '100%', borderRadius: 42, borderWidth: 1.5, borderColor: theme.colors.borderStrong, backgroundColor: theme.colors.surfaceAlt },
-  name: { color: theme.colors.text, fontSize: 23, fontWeight: '800', letterSpacing: -0.4, marginTop: theme.spacing(2) },
-  meta: { color: theme.colors.textMuted, fontSize: 13, marginTop: theme.spacing(1), fontWeight: '500' },
-  desc: { color: theme.colors.textMuted, fontSize: 14, lineHeight: 21, marginTop: theme.spacing(3) },
-  subBtn: { alignSelf: 'flex-start', borderRadius: theme.radius.pill, paddingHorizontal: theme.spacing(7), paddingVertical: theme.spacing(3), marginTop: theme.spacing(4) },
-  subBtnOff: { backgroundColor: theme.colors.accent },
-  subBtnOn: { backgroundColor: theme.colors.surfaceAlt, borderWidth: StyleSheet.hairlineWidth, borderColor: theme.colors.borderStrong },
-  subText: { fontWeight: '800', fontSize: 14 },
-  subTextOff: { color: '#1a0c00' },
-  subTextOn: { color: theme.colors.text },
-  sectionTitle: { color: theme.colors.text, fontSize: 18, fontWeight: '800', letterSpacing: -0.3, marginTop: theme.spacing(7), marginBottom: theme.spacing(4) },
+  page: { flex: 1, backgroundColor: colors.surface },
+  words: { position: 'absolute', left: GUTTER, right: GUTTER, bottom: 48, alignItems: 'flex-start' },
+  name: { marginTop: 14 },
+  facts: { flexDirection: 'row', gap: 14, marginTop: 6 },
+  about: { marginTop: 10 },
+  subscribe: { marginTop: 18 },
 });

@@ -1,46 +1,35 @@
 import React from 'react';
-import { Linking, ScrollView, StyleSheet } from 'react-native';
-import { Stack, useRouter } from 'expo-router';
-import Constants from 'expo-constants';
+import { View } from 'react-native';
+import { useRouter } from 'expo-router';
 import { useAuth, useUser } from '@clerk/clerk-expo';
-import { theme } from '../../src/theme';
-import { Row, RowGroup } from '../../src/components/Row';
+import { copy } from '../../src/copy';
+import { AboutRows } from '../../src/site/AboutRows';
+import { Page, Row, Rows, toast } from '../../src/ui';
+
+const words = copy.settings;
 
 export default function SettingsScreen() {
   const { user } = useUser();
   const { signOut } = useAuth();
   const router = useRouter();
-  const version = Constants.expoConfig?.version ?? '0.1.0';
-
+  const leave = () => signOut().then(() => router.dismissTo('/profile'), () => toast(copy.common.failed));
   return (
-    <>
-      <Stack.Screen options={{ title: 'Settings' }} />
-      <ScrollView style={styles.flex} contentContainerStyle={styles.content}>
-        <RowGroup title="Account">
-          <Row icon="create-outline" label="Edit profile" onPress={() => router.push('/edit-profile')} />
-          <Row icon="person-outline" label="Username" value={user?.username ?? '—'} />
-          <Row icon="mail-outline" label="Email" value={user?.primaryEmailAddress?.emailAddress ?? '—'} />
-        </RowGroup>
-
-        <RowGroup title="Notifications">
-          <Row icon="notifications-outline" label="Push notifications" value="Coming soon" />
-          <Row icon="mail-unread-outline" label="Email updates" value="Coming soon" />
-        </RowGroup>
-
-        <RowGroup title="About">
-          <Row icon="information-circle-outline" label="App version" value={version} />
-          <Row icon="document-text-outline" label="Terms & privacy" onPress={() => Linking.openURL('https://base.tube/legal')} />
-        </RowGroup>
-
-        <RowGroup>
-          <Row icon="log-out-outline" label="Sign out" destructive onPress={() => signOut()} />
-        </RowGroup>
-      </ScrollView>
-    </>
+    <Page title={words.title}>
+      <View style={{ gap: 28 }}>
+        {user && (
+          <Rows title={words.account}>
+            <Row label={words.email} value={user.primaryEmailAddress?.emailAddress} />
+            <Row label={words.username} value={user.username} onPress={() => router.push('/(auth)/username')} />
+          </Rows>
+        )}
+        <AboutRows />
+        {user && (
+          <Rows>
+            <Row label={words.signOut} onPress={() => void leave()} />
+            <Row danger label={words.remove} onPress={() => router.push('/delete-account')} />
+          </Rows>
+        )}
+      </View>
+    </Page>
   );
 }
-
-const styles = StyleSheet.create({
-  flex: { flex: 1, backgroundColor: theme.colors.background },
-  content: { padding: theme.spacing(4), paddingBottom: theme.spacing(12) },
-});

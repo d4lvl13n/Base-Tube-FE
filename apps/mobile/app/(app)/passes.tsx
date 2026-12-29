@@ -1,55 +1,45 @@
-import React, { useCallback, useMemo } from 'react';
-import { FlatList, StyleSheet } from 'react-native';
-import { Stack } from 'expo-router';
+import React, { useMemo } from 'react';
+import { ActivityIndicator, FlatList, View } from 'react-native';
 import { useInfiniteQuery } from '@tanstack/react-query';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { copy } from '../../src/copy';
 import { api } from '../../src/lib/client';
-import { theme } from '../../src/theme';
-import { EmptyState, ErrorState, LoadingState } from '../../src/components/media';
-import { PassCard } from '../../src/components/pass';
+import { passesOnly } from '../../src/passes/PassesOnly';
+import { once } from '../../src/site/content';
+import { PassTile } from '../../src/site/PassTile';
+import { goOn, WallEnd } from '../../src/site/Wall';
+import { colors, GUTTER } from '../../src/theme';
+import { EmptyState, FloatingBack, LoadError, Txt } from '../../src/ui';
 
-const LIMIT = 12;
+const words = copy.passes;
 
-export default function PassesBrowseScreen() {
-  const query = useInfiniteQuery({
+function PassesScreen() {
+  const { top, bottom } = useSafeAreaInsets();
+  const pages = useInfiniteQuery({
     queryKey: ['passes', 'discover'],
-    queryFn: ({ pageParam }) => api.passes.discover({ limit: LIMIT, offset: pageParam }),
+    queryFn: ({ pageParam }) => api.passes.discover({ limit: 12, offset: pageParam }),
     initialPageParam: 0,
     getNextPageParam: (last, all) => {
-      const loaded = all.reduce((n, p) => n + (p.data?.length ?? 0), 0);
+      const loaded = all.reduce((sum, page) => sum + (page.data?.length ?? 0), 0);
       return last.pagination && loaded < last.pagination.total ? loaded : undefined;
     },
   });
-
-  const passes = useMemo(() => query.data?.pages.flatMap((p) => p.data ?? []) ?? [], [query.data]);
-  const onEndReached = useCallback(() => {
-    if (query.hasNextPage && !query.isFetchingNextPage) query.fetchNextPage();
-  }, [query]);
-
+  const passes = useMemo(() => once(pages.data?.pages.flatMap(({ data }) => data ?? []) ?? []), [pages.data]);
   return (
-    <>
-      <Stack.Screen options={{ title: 'Passes' }} />
-      {query.isLoading ? (
-        <LoadingState label="Loading passes…" />
-      ) : query.isError ? (
-        <ErrorState onRetry={() => query.refetch()} />
-      ) : (
-        <FlatList
-          style={styles.flex}
-          data={passes}
-          keyExtractor={(p) => `disc-pass-${p.id}`}
-          renderItem={({ item }) => <PassCard pass={item} />}
-          contentContainerStyle={styles.content}
-          showsVerticalScrollIndicator={false}
-          onEndReached={onEndReached}
-          onEndReachedThreshold={0.6}
-          ListEmptyComponent={<EmptyState message="No passes available yet." />}
-        />
-      )}
-    </>
+    <View style={{ flex: 1, backgroundColor: colors.surface }}>
+      <FlatList
+        data={passes}
+        keyExtractor={({ id }) => id}
+        renderItem={({ item }) => <PassTile pass={item} />}
+        contentContainerStyle={{ gap: 14, paddingHorizontal: GUTTER, paddingTop: top + 64, paddingBottom: bottom + 32 }}
+        ListHeaderComponent={<Txt size="display" weight="semibold" accessibilityRole="header">{words.title}</Txt>}
+        ListEmptyComponent={pages.isPending ? <ActivityIndicator color={colors.fg2} /> : pages.isError ? <LoadError retrying={pages.isFetching} onRetry={() => void pages.refetch()}>{words.failed}</LoadError> : <EmptyState title={words.none} />}
+        ListFooterComponent={<WallEnd pages={pages} failed={words.moreFailed} />}
+        onEndReached={goOn(pages)}
+      />
+      <FloatingBack />
+    </View>
   );
 }
 
-const styles = StyleSheet.create({
-  flex: { flex: 1, backgroundColor: theme.colors.background },
-  content: { padding: theme.spacing(4), paddingBottom: theme.spacing(12) },
-});
+export default passesOnly(PassesScreen);

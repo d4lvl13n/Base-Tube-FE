@@ -1,107 +1,47 @@
-import { API_BASE_URL } from './client';
-
-const DEFAULT_THUMB = 'https://base.tube/assets/default-thumbnail.jpg';
-const DEFAULT_AVATAR = 'https://base.tube/assets/default-avatar.jpg';
-
-type ThumbSource = {
-  thumbnail_url?: string | null;
-  thumbnail_path?: string | null;
-};
-
-type ChannelImageSource = {
-  channel_image_url?: string | null;
-  channel_image_path?: string | null;
-  ownerProfileImage?: string | null;
-};
-
-function withBase(path: string): string {
-  if (path.startsWith('http')) return path;
-  return `${API_BASE_URL.replace(/\/$/, '')}/${path.replace(/^\//, '')}`;
-}
-
-/** Mirrors web getThumbnailUrl: prefer absolute url, else resolve path against API base. */
-export function thumbnailUrl(video?: ThumbSource | null): string {
-  if (!video) return DEFAULT_THUMB;
-  if (video.thumbnail_url) return video.thumbnail_url;
-  if (video.thumbnail_path) return withBase(video.thumbnail_path);
-  return DEFAULT_THUMB;
-}
-
-/** Mirrors web getChannelImageUrl (cover/banner image). */
-export function channelImageUrl(channel?: ChannelImageSource | null): string {
-  if (!channel) return DEFAULT_THUMB;
-  if (channel.channel_image_url) return channel.channel_image_url;
-  if (channel.channel_image_path) return withBase(channel.channel_image_path);
-  return DEFAULT_THUMB;
-}
-
-/** Mirrors web getChannelAvatarUrl (owner avatar, falling back to channel image). */
-export function channelAvatarUrl(channel?: ChannelImageSource | null): string {
-  if (!channel) return DEFAULT_AVATAR;
-  if (channel.ownerProfileImage) return withBase(channel.ownerProfileImage);
-  if (channel.channel_image_url || channel.channel_image_path) return channelImageUrl(channel);
-  return DEFAULT_AVATAR;
-}
-
-/** Resolve any backend-relative or absolute image path against the API base. */
-export function imageUrl(path?: string | null, fallback = DEFAULT_AVATAR): string {
-  if (!path) return fallback;
-  return withBase(path);
-}
-
+/** H:MM:SS or M:SS. */
 export function formatDuration(seconds?: number | null): string {
   if (!seconds || seconds < 0) return '0:00';
-  const h = Math.floor(seconds / 3600);
-  const m = Math.floor((seconds % 3600) / 60);
-  const s = Math.floor(seconds % 60);
-  if (h > 0) return `${h}:${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
-  return `${m}:${s.toString().padStart(2, '0')}`;
+  const total = Math.floor(seconds);
+  const hours = Math.floor(total / 3600);
+  const minutes = Math.floor((total % 3600) / 60);
+  const rest = String(total % 60).padStart(2, '0');
+  return hours > 0 ? `${hours}:${String(minutes).padStart(2, '0')}:${rest}` : `${minutes}:${rest}`;
 }
 
-/** Compact counts: 1.2K, 3.4M. Mirrors web formatCompact. */
-export function formatCount(value?: number | null): string {
-  const v = value || 0;
-  if (v >= 1_000_000) return `${(v / 1_000_000).toFixed(1)}M`;
-  if (v >= 1_000) return `${(v / 1_000).toFixed(1)}K`;
-  return String(v);
-}
+const STEPS: ReadonlyArray<[string, number]> = [['year', 31_536_000], ['month', 2_592_000], ['week', 604_800], ['day', 86_400], ['hour', 3_600], ['minute', 60]];
 
-export function timeAgo(input?: string | null): string {
-  if (!input) return '';
-  const then = new Date(input).getTime();
-  if (Number.isNaN(then)) return '';
-  const secs = Math.max(0, Math.floor((Date.now() - then) / 1000));
-  const units: [number, string][] = [
-    [60, 'second'],
-    [60, 'minute'],
-    [24, 'hour'],
-    [7, 'day'],
-    [4.345, 'week'],
-    [12, 'month'],
-    [Number.POSITIVE_INFINITY, 'year'],
-  ];
-  let value = secs;
-  let unit = 'second';
-  for (const [factor, name] of units) {
-    if (value < factor) {
-      unit = name;
-      break;
-    }
-    value = Math.floor(value / factor);
-    unit = name;
+/** "2 hours ago". Empty for a date that cannot be read. */
+export function timeAgo(date?: string | null, now = Date.now()): string {
+  const seconds = date ? (now - new Date(date).getTime()) / 1000 : NaN;
+  if (!Number.isFinite(seconds)) return '';
+  for (const [unit, size] of STEPS) {
+    if (seconds < size) continue;
+    const value = Math.round(seconds / size);
+    return `${value} ${unit}${value === 1 ? '' : 's'} ago`;
   }
-  if (unit === 'second' && value < 30) return 'just now';
-  const rounded = Math.max(1, value);
-  return `${rounded} ${unit}${rounded === 1 ? '' : 's'} ago`;
+  return 'now';
 }
 
-/** USD/EUR price from cents, mirroring web formatPrice. */
+/** "Dec 22, 2026". */
+export function shortDay(date?: string | null): string {
+  const read = date ? new Date(date) : null;
+  return read && Number.isFinite(read.getTime()) ? read.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : '';
+}
+
+/** USD/EUR price from cents. The price written by the server wins. */
 export function formatPrice(priceCents?: number | null, currency = 'USD', formatted?: string | null): string {
   if (formatted) return formatted;
   const amount = (priceCents || 0) / 100;
-  return new Intl.NumberFormat(undefined, {
-    style: 'currency',
-    currency: currency || 'USD',
-    maximumFractionDigits: amount % 1 === 0 ? 0 : 2,
-  }).format(amount);
+  return new Intl.NumberFormat('en-US', { style: 'currency', currency: currency || 'USD', maximumFractionDigits: amount % 1 === 0 ? 0 : 2 }).format(amount);
+}
+
+/** A description is written as a web text: here, only its words. */
+export function plainText(text?: string | null): string {
+  if (!text) return '';
+  return text
+    .replace(/<\s*(br|\/p|\/div|\/li|\/h[1-6])\s*\/?>/gi, '\n')
+    .replace(/<[^>]+>/g, '')
+    .replace(/&nbsp;/g, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#0?39;|&apos;/g, '’').replace(/&amp;/g, '&')
+    .replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n')
+    .trim();
 }

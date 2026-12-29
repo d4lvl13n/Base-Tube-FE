@@ -1,0 +1,62 @@
+import { useCallback, useEffect, useState } from 'react';
+import { Platform } from 'react-native';
+import * as Linking from 'expo-linking';
+import * as WebBrowser from 'expo-web-browser';
+import { useRouter } from 'expo-router';
+import { useClerk, useSignInWithApple, useSSO } from '@clerk/clerk-expo';
+import { authMessage } from './errors';
+import { useFinish } from './finish';
+
+// The window of Google closes by itself when it comes back to the app.
+WebBrowser.maybeCompleteAuthSession();
+
+interface Settings { userSettings?: { social?: Record<string, { enabled?: boolean } | undefined> } }
+
+/**
+ * Apple is offered on an iPhone, and only once it is switched on for the accounts of Base.Tube: the
+ * button appears by itself that day, without a new version of the app.
+ */
+export function useAppleOffered(): boolean {
+  const { __unstable__environment: environment } = useClerk() as unknown as { __unstable__environment?: Settings };
+  return Platform.OS === 'ios' && Boolean(environment?.userSettings?.social?.oauth_apple?.enabled);
+}
+
+/** Sign in, or create the account, with Google or Apple. */
+export function useSocial() {
+  const router = useRouter();
+  const finish = useFinish();
+  const { startSSOFlow } = useSSO();
+  const { startAppleAuthenticationFlow } = useSignInWithApple();
+  const [busy, setBusy] = useState<'google' | 'apple' | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (Platform.OS !== 'android') return;
+    void WebBrowser.warmUpAsync();
+    return () => { void WebBrowser.coolDownAsync(); };
+  }, []);
+
+  const start = useCallback(async (kind: 'google' | 'apple') => {
+    setError(null);
+    setBusy(kind);
+    try {
+      const { createdSessionId, setActive, signUp } = kind === 'apple'
+        ? await startAppleAuthenticationFlow()
+        : await startSSOFlow({ strategy: 'oauth_google', redirectUrl: Linking.createURL('/(app)') });
+      if (createdSessionId && setActive) {
+        await setActive({ session: createdSessionId });
+        // An account that was just created has no name yet.
+        if (signUp?.createdSessionId === createdSessionId && !signUp.username) router.replace('/(auth)/username');
+        else finish();
+      } else if (signUp?.status === 'missing_requirements') {
+        router.replace('/(auth)/username');
+      }
+    } catch (reason) {
+      setError(authMessage(reason));
+    } finally {
+      setBusy(null);
+    }
+  }, [finish, router, startAppleAuthenticationFlow, startSSOFlow]);
+
+  return { start, busy, error };
+}

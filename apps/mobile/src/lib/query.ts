@@ -29,3 +29,13 @@ export const queryClient = new QueryClient({
     },
   },
 });
+
+/** What only a signed-in person reads. */
+const PERSONAL = ['me', 'my-wallet', 'subscribed', 'followed', 'like', 'purchases', 'passes'];
+
+/** Another person, or none: their own lists go, and the public pages are read again as this person. */
+export function forgetMember(): void {
+  queryClient.removeQueries({ predicate: ({ queryKey }) => PERSONAL.includes(String(queryKey[0])) && !(queryKey[0] === ME_QUERY_KEY[0]) });
+  void queryClient.resetQueries({ queryKey: ME_QUERY_KEY });
+  void queryClient.invalidateQueries({ predicate: ({ queryKey }) => !PERSONAL.includes(String(queryKey[0])) });
+}

@@ -130,6 +130,17 @@ under a header, no row of round category buttons. Each page keeps one idea of it
 - Signing in brings the person back to the page they were on (`join/returnTo.ts`).
 - Loading a video's details is not a view. Playing it is.
 
+## The mobile app
+
+`apps/mobile` follows the same rules, with its own building blocks: values in `src/theme.ts`, parts in
+`src/ui`, words in `src/copy.ts`. Each page keeps the idea it has on the public site.
+
+- The menu floats at the bottom (`FloatingTabBar`). What changes a page floats just above it (`FloatingBar`).
+- Watching needs no account. An action that needs one opens the sign-in (`useWhenSignedIn`), then comes back to the page.
+- The actions of a video are on the wheel, under the right thumb. A video that plays goes on in the corner when the page moves.
+- A decision opens a `Sheet` from the bottom. Comments and details open a `Panel` under the video, which stays in view.
+- Nothing about passes is shown until `EXPO_PUBLIC_SHOW_PASSES` is `true`: Apple limits how an app may sell them.
+
 ## Charts
 
 Straight lines, square marks, isolated points always visible. One color for the creator's

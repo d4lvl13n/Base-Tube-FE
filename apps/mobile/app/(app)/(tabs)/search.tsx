@@ -1,113 +1,112 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { FlatList, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
-import { useQuery } from '@tanstack/react-query';
-import type { SearchSort } from '@basetube/api';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { keepPreviousData, useInfiniteQuery, useQuery } from '@tanstack/react-query';
+import type { SearchSort } from '@basetube/api';
+import { copy } from '../../../src/copy';
 import { api } from '../../../src/lib/client';
-import { theme } from '../../../src/theme';
-import { EmptyState, ErrorState, LoadingState, VideoCard } from '../../../src/components/media';
-import { AppHeader, HEADER_HEIGHT } from '../../../src/components/chrome';
+import { FloatingBar, useBarTop } from '../../../src/site/bars';
+import { channelHref, coverOf, once, type SiteVideo } from '../../../src/site/content';
+import { VideoLine, WallSkeleton } from '../../../src/site/Tile';
+import { useWide, Wall } from '../../../src/site/Wall';
+import { colors, fonts, GUTTER, radius, TOUCH, type } from '../../../src/theme';
+import { Avatar, Button, EmptyState, IconButton, Segmented, Txt } from '../../../src/ui';
 
-const SORTS: { key: SearchSort; label: string }[] = [
-  { key: 'relevance', label: 'Relevance' },
-  { key: 'date', label: 'Newest' },
-  { key: 'views', label: 'Most viewed' },
-];
+const words = copy.search;
+type Order = Extract<SearchSort, keyof typeof words.orders>;
+const ORDERS = (Object.keys(words.orders) as Order[]).map((value) => ({ value, label: words.orders[value] }));
+const LIMIT = 20;
+const hasPicture = (video: SiteVideo) => Boolean(coverOf(video));
 
-/** Debounce a changing value by `ms`. */
-function useDebounced<T>(value: T, ms: number): T {
-  const [debounced, setDebounced] = useState(value);
+function useSettled<T>(value: T, ms: number): T {
+  const [settled, setSettled] = useState(value);
   useEffect(() => {
-    const t = setTimeout(() => setDebounced(value), ms);
-    return () => clearTimeout(t);
+    const timer = setTimeout(() => setSettled(value), ms);
+    return () => clearTimeout(timer);
   }, [value, ms]);
-  return debounced;
+  return settled;
 }
 
+/** The words are the title of the page, and the pictures answer as they are written. */
 export default function SearchScreen() {
+  const router = useRouter();
+  const wide = useWide();
+  const barTop = useBarTop();
+  const { top } = useSafeAreaInsets();
+  const input = useRef<TextInput>(null);
   const [text, setText] = useState('');
-  const [sort, setSort] = useState<SearchSort>('relevance');
-  const query = useDebounced(text.trim(), 350);
-  const insets = useSafeAreaInsets();
+  const [order, setOrder] = useState<Order>('relevance');
+  const query = useSettled(text.trim(), 300);
 
-  const search = useQuery({
-    queryKey: ['search', query, sort],
-    queryFn: () => api.search.videos(query, 1, 24, sort),
-    enabled: query.length > 1,
+  // Without words, the newest videos.
+  const pages = useInfiniteQuery({
+    queryKey: ['search', query, order],
+    queryFn: ({ pageParam, signal }) => api.search.query({ query, page: pageParam, limit: LIMIT, sort: query ? order : 'newest' }, { signal }),
+    initialPageParam: 1,
+    getNextPageParam: (last, all) => (last.hasMore ?? (last.data?.length ?? 0) === LIMIT ? all.length + 1 : undefined),
+    placeholderData: keepPreviousData,
   });
+  const suggested = useQuery({ queryKey: ['suggest', query], queryFn: ({ signal }) => api.search.suggest(query, { signal }), enabled: query.length > 1, retry: false, placeholderData: keepPreviousData });
+  const videos = useMemo(() => once<SiteVideo>(pages.data?.pages.flatMap(({ data }) => data ?? []) ?? []), [pages.data]);
+  const channels = query.length > 1 ? suggested.data?.data?.channels ?? [] : [];
 
-  const results = useMemo(() => (Array.isArray(search.data?.data) ? search.data!.data : []), [search.data]);
-
-  return (
-    <View style={styles.flex}>
-      <AppHeader />
-      <View style={[styles.searchBar, { marginTop: insets.top + HEADER_HEIGHT + theme.spacing(2) }]}>
-        <Ionicons name="search" size={18} color={theme.colors.textMuted} />
+  const header = (
+    <View style={{ paddingTop: top + 12 }}>
+      <View style={styles.title}>
         <TextInput
+          ref={input}
           value={text}
           onChangeText={setText}
-          placeholder="Search videos"
-          placeholderTextColor={theme.colors.textMuted}
-          style={styles.input}
-          autoCorrect={false}
-          autoCapitalize="none"
+          accessibilityLabel={words.label}
+          placeholder={words.short}
+          placeholderTextColor={colors.fg3}
+          selectionColor={colors.accent}
+          keyboardAppearance="dark"
           returnKeyType="search"
+          autoCapitalize="none"
+          autoCorrect={false}
+          maxFontSizeMultiplier={1.15}
+          style={styles.input}
         />
+        {text !== '' && <IconButton icon="x" label={copy.common.clear} onPress={() => { setText(''); input.current?.focus(); }} />}
       </View>
-
-      {query.length > 1 ? (
-        <View style={styles.sortRow}>
-          {SORTS.map((s) => {
-            const active = s.key === sort;
-            return (
-              <Pressable key={s.key} onPress={() => setSort(s.key)} style={[styles.sortChip, active && styles.sortChipActive]}>
-                <Text style={[styles.sortText, active && styles.sortTextActive]}>{s.label}</Text>
-              </Pressable>
-            );
-          })}
-        </View>
-      ) : null}
-
-      {query.length <= 1 ? (
-        <EmptyState message="Search BaseTube for videos and creators." />
-      ) : search.isLoading ? (
-        <LoadingState label={`Searching "${query}"…`} />
-      ) : search.isError ? (
-        <ErrorState onRetry={() => search.refetch()} />
-      ) : (
-        <FlatList
-          data={results}
-          keyExtractor={(v) => `search-${v.id}`}
-          renderItem={({ item }) => <VideoCard video={item as any} />}
-          contentContainerStyle={styles.list}
-          showsVerticalScrollIndicator={false}
-          keyboardShouldPersistTaps="handled"
-          ListEmptyComponent={<EmptyState message={`No results for "${query}".`} />}
-        />
+      {channels.length > 0 && (
+        <ScrollView horizontal keyboardShouldPersistTaps="handled" showsHorizontalScrollIndicator={false} accessibilityLabel={words.channels} contentContainerStyle={styles.channels}>
+          {channels.map((channel) => (
+            <Pressable key={channel.id} accessibilityRole="link" accessibilityLabel={channel.name} onPress={() => router.push(channelHref(channel))} style={({ pressed }) => [styles.channel, pressed && { opacity: 0.7 }]}>
+              <Avatar name={channel.name} size={28} />
+              <Txt weight="medium" numberOfLines={1} style={styles.name}>{channel.name}</Txt>
+            </Pressable>
+          ))}
+        </ScrollView>
       )}
+    </View>
+  );
+
+  return (
+    <View style={{ flex: 1 }}>
+      <Wall
+        items={videos}
+        pages={pages}
+        hasPicture={hasPicture}
+        renderLine={(line) => <VideoLine line={line} wide={wide} fact={query && order !== 'newest' ? 'views' : 'age'} />}
+        header={header}
+        skeleton={<WallSkeleton wide={wide} />}
+        empty={<EmptyState title={query ? words.none(query) : copy.discover.none} action={query ? <Button label={copy.channels.title} onPress={() => router.push('/channels')} /> : undefined} />}
+        failed={words.failed}
+        moreFailed={words.moreFailed}
+        bottom={barTop + 80}
+      />
+      {query !== '' && videos.length > 1 && <FloatingBar tab><Segmented label={words.order} value={order} options={ORDERS} onChange={setOrder} /></FloatingBar>}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  flex: { flex: 1, backgroundColor: theme.colors.background },
-  searchBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: theme.spacing(2),
-    margin: theme.spacing(4),
-    paddingHorizontal: theme.spacing(4),
-    backgroundColor: theme.colors.surfaceAlt,
-    borderRadius: theme.radius.md,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: theme.colors.border,
-  },
-  input: { flex: 1, color: theme.colors.text, fontSize: 16, paddingVertical: theme.spacing(3.5) },
-  sortRow: { flexDirection: 'row', gap: theme.spacing(2), paddingHorizontal: theme.spacing(4), marginBottom: theme.spacing(3) },
-  sortChip: { paddingHorizontal: theme.spacing(3.5), paddingVertical: theme.spacing(2), borderRadius: theme.radius.pill, borderWidth: StyleSheet.hairlineWidth, borderColor: theme.colors.border, backgroundColor: theme.colors.surface },
-  sortChipActive: { backgroundColor: theme.colors.accentSoft, borderColor: 'rgba(250,117,23,0.5)' },
-  sortText: { color: theme.colors.textMuted, fontWeight: '700', fontSize: 12.5 },
-  sortTextActive: { color: theme.colors.accentBright },
-  list: { paddingHorizontal: theme.spacing(4), paddingBottom: theme.spacing(28) },
+  title: { minHeight: 64, flexDirection: 'row', alignItems: 'center', paddingLeft: GUTTER, paddingRight: 8, marginBottom: 8 },
+  input: { flex: 1, height: 60, padding: 0, color: colors.fg, fontFamily: fonts.semibold, fontSize: type.stage.fontSize, letterSpacing: type.stage.letterSpacing },
+  channels: { gap: 8, paddingHorizontal: GUTTER, paddingBottom: 14 },
+  channel: { height: TOUCH, maxWidth: 220, flexDirection: 'row', alignItems: 'center', gap: 8, paddingLeft: 8, paddingRight: 14, borderRadius: radius.round, backgroundColor: colors.raised },
+  name: { flexShrink: 1 },
 });

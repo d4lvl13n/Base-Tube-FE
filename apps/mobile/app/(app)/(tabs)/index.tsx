@@ -1,158 +1,93 @@
-import React, { useCallback } from 'react';
-import { RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import React, { useCallback, useState } from 'react';
+import { StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
+import { PASSES_OPEN } from '../../../src/config';
+import { copy } from '../../../src/copy';
 import { api } from '../../../src/lib/client';
-import { theme } from '../../../src/theme';
-import { AmbientGlow, Skeleton } from '../../../src/components/primitives';
-import { AppHeader, HEADER_HEIGHT, ScrollChromeProvider, useScrollChrome } from '../../../src/components/chrome';
-import {
-  CreatorRail,
-  EmptyState,
-  ErrorState,
-  FeaturedCard,
-  VideoCard,
-  VideoRail,
-} from '../../../src/components/media';
-import { PassRail } from '../../../src/components/pass';
+import { useRefresh } from '../../../src/lib/useRefresh';
+import { useBarTop } from '../../../src/site/bars';
+import { coverOf, once, type SiteVideo } from '../../../src/site/content';
+import { HomeStage, HomeStageSkeleton, usePictureHeight } from '../../../src/site/HomeStage';
+import { PassTile } from '../../../src/site/PassTile';
+import { GROUP, linesOf } from '../../../src/site/places';
+import { Face, PartTitle, Rail, RailSkeleton, VideoCard } from '../../../src/site/Rail';
+import { Rising } from '../../../src/site/Rising';
+import { VideoLine, WallSkeleton } from '../../../src/site/Tile';
+import { useWide } from '../../../src/site/Wall';
+import { Button, EmptyState, LoadError } from '../../../src/ui';
 
-function HomeSkeleton() {
-  return (
-    <View>
-      <Skeleton style={styles.skHero} />
-      <View style={styles.skRow}>
-        <Skeleton style={styles.skRailTitle} />
-      </View>
-      <View style={styles.skRailRow}>
-        <Skeleton style={styles.skRail} />
-        <Skeleton style={styles.skRail} />
-      </View>
-      <View style={styles.skRow}>
-        <Skeleton style={styles.skRailTitle} />
-      </View>
-      <View style={styles.skCardRow}>
-        <Skeleton style={styles.skAvatar} />
-        <View style={styles.skCardText}>
-          <Skeleton style={styles.skLine} />
-          <Skeleton style={[styles.skLine, { width: '55%' }]} />
-        </View>
-      </View>
-    </View>
-  );
-}
-
-function HomeFeed() {
-  const router = useRouter();
-  const insets = useSafeAreaInsets();
-  const queryClient = useQueryClient();
-  const { onScroll } = useScrollChrome();
-
-  const featured = useQuery({ queryKey: ['featured'], queryFn: () => api.videos.getFeatured(3) });
-  const trending = useQuery({ queryKey: ['trending', 'home'], queryFn: () => api.videos.getTrending({ limit: 10, timeFrame: 'week' }) });
-  const channels = useQuery({ queryKey: ['channels', 'popular'], queryFn: () => api.channels.popular(1, 12) });
-  const passes = useQuery({ queryKey: ['passes', 'drops'], queryFn: () => api.passes.discover({ limit: 8 }), retry: false });
-
-  const refreshing = featured.isRefetching || trending.isRefetching || channels.isRefetching;
-  const onRefresh = useCallback(() => {
-    queryClient.invalidateQueries({ queryKey: ['featured'] });
-    queryClient.invalidateQueries({ queryKey: ['trending', 'home'] });
-    queryClient.invalidateQueries({ queryKey: ['channels', 'popular'] });
-    queryClient.invalidateQueries({ queryKey: ['passes', 'drops'] });
-  }, [queryClient]);
-
-  const loading = featured.isLoading && trending.isLoading && channels.isLoading;
-  const errored = featured.isError && trending.isError && channels.isError;
-
-  const trendingVideos = trending.data?.data?.videos ?? [];
-  const popularChannels = channels.data?.data ?? [];
-  const featuredVideos = featured.data ?? [];
-  const hero = featuredVideos[0];
-  const restFeatured = featuredVideos.slice(1);
-  // De-dupe: a featured video can also be trending → avoid duplicate React keys.
-  const seenFeed = new Set<string | number>();
-  const moreToWatch = [...restFeatured, ...trendingVideos].filter((v) => {
-    if (seenFeed.has(v.id)) return false;
-    seenFeed.add(v.id);
-    return true;
-  });
-
-  return (
-    <View style={styles.root}>
-      <AmbientGlow height={320} />
-      <ScrollView
-        style={styles.flex}
-        contentContainerStyle={[styles.content, { paddingTop: insets.top + HEADER_HEIGHT + theme.spacing(2) }]}
-        showsVerticalScrollIndicator={false}
-        onScroll={onScroll}
-        scrollEventThrottle={16}
-        refreshControl={
-          <RefreshControl
-            refreshing={refreshing}
-            onRefresh={onRefresh}
-            tintColor={theme.colors.accent}
-            progressViewOffset={insets.top + HEADER_HEIGHT}
-          />
-        }
-      >
-        <Text style={styles.greeting}>For you</Text>
-
-        {loading ? (
-          <HomeSkeleton />
-        ) : errored ? (
-          <ErrorState onRetry={onRefresh} />
-        ) : (
-          <>
-            {hero ? <FeaturedCard video={hero} /> : null}
-
-            <VideoRail title="Trending now" videos={trendingVideos} action="See all" onAction={() => router.push('/discover')} />
-
-            <PassRail title="Drops this week" passes={passes.data?.data ?? []} action="View all" onAction={() => router.push('/passes')} />
-
-            <CreatorRail title="Creators to watch" channels={popularChannels} action="See all" onAction={() => router.push('/channels')} />
-
-            {moreToWatch.length > 0 ? (
-              <View style={styles.feed}>
-                <Text style={styles.feedHeading}>More to watch</Text>
-                {moreToWatch.map((v) => (
-                  <VideoCard key={`feed-${v.id}`} video={v} />
-                ))}
-              </View>
-            ) : (
-              <EmptyState message="No videos yet. Check back soon." />
-            )}
-          </>
-        )}
-      </ScrollView>
-      <AppHeader />
-    </View>
-  );
-}
+const words = copy.home;
+const FEATURED = 3;
+const hasPicture = (video: SiteVideo) => Boolean(coverOf(video));
 
 export default function HomeScreen() {
+  const router = useRouter();
+  const wide = useWide();
+  const barTop = useBarTop();
+  const { top } = useSafeAreaInsets();
+  const pictureHeight = usePictureHeight();
+  const [stageHeight, setStageHeight] = useState(pictureHeight + 150);
+  const [covered, setCovered] = useState(false);
+
+  const featured = useQuery({ queryKey: ['featured'], queryFn: () => api.videos.getFeatured(FEATURED) });
+  const trending = useQuery({ queryKey: ['trending'], queryFn: () => api.videos.getTrending({ limit: GROUP + FEATURED, timeFrame: 'week' }) });
+  const recommended = useQuery({ queryKey: ['recommended'], queryFn: () => api.videos.getRecommended(1, 12) });
+  const channels = useQuery({ queryKey: ['channels', 'popular'], queryFn: () => api.channels.popular(1, 12) });
+  const passes = useQuery({ queryKey: ['passes', 'rail'], queryFn: () => api.passes.discover({ limit: 8 }), retry: false, enabled: PASSES_OPEN });
+  const read = useCallback(
+    () => Promise.all([featured, trending, recommended, channels].map(({ refetch }) => refetch())),
+    // The functions of a query stay the same from one drawing to the next.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [featured.refetch, trending.refetch, recommended.refetch, channels.refetch],
+  );
+  const { refreshing, onRefresh } = useRefresh(read);
+
+  const stage = featured.data ?? [];
+  const shown = stage.map(({ id }) => id);
+  const watched = once<SiteVideo>(trending.data?.data.videos ?? [], shown).slice(0, GROUP);
+  const next = once<SiteVideo>(recommended.data?.data ?? [], [...shown, ...watched.map(({ id }) => id)]);
+  const people = channels.data?.data ?? [];
+  const nothing = trending.isSuccess && recommended.isSuccess && !stage.length && !watched.length && !next.length;
+
   return (
-    <ScrollChromeProvider>
-      <HomeFeed />
-    </ScrollChromeProvider>
+    <Rising
+      stageHeight={stageHeight}
+      onCovered={setCovered}
+      refreshing={refreshing}
+      onRefresh={onRefresh}
+      bottom={barTop + 24}
+      stage={
+        featured.isPending ? <HomeStageSkeleton />
+          : stage.length ? <HomeStage videos={stage} covered={covered} onHeight={setStageHeight} />
+            : featured.isError ? <LoadError retrying={featured.isFetching} onRetry={() => void featured.refetch()} style={{ margin: 16, marginTop: top + 16 }}>{words.featuredFailed}</LoadError>
+              : null
+      }
+      header={(
+        <View style={styles.parts}>
+          {trending.isPending ? <View><PartTitle>{words.trending}</PartTitle><WallSkeleton wide={wide} lines={3} /></View> : trending.isError ? (
+            <LoadError retrying={trending.isFetching} onRetry={() => void trending.refetch()} style={styles.error}>{copy.discover.failed}</LoadError>
+          ) : watched.length > 0 && (
+            <View>
+              <PartTitle onAll={() => router.navigate('/discover')}>{words.trending}</PartTitle>
+              {linesOf(watched, hasPicture, wide).map((line) => <VideoLine key={line.key} line={line} wide={wide} fact="views" />)}
+            </View>
+          )}
+          {channels.isPending ? <RailSkeleton round title={words.channels} /> : people.length > 0 && (
+            <Rail title={words.channels} onAll={() => router.push('/channels')}>{people.map((channel) => <Face key={channel.id} channel={channel} />)}</Rail>
+          )}
+          {PASSES_OPEN && Boolean(passes.data?.data?.length) && (
+            <Rail title={words.passes} onAll={() => router.push('/passes')}>{passes.data!.data.map((pass) => <PassTile key={pass.id} pass={pass} inRail />)}</Rail>
+          )}
+          {recommended.isPending ? <RailSkeleton title={words.recommended} /> : next.length > 0 && (
+            <Rail title={words.recommended}>{next.map((video) => <VideoCard key={video.id} video={video} />)}</Rail>
+          )}
+          {nothing && <EmptyState title={words.none} action={<Button label={copy.channels.title} onPress={() => router.push('/channels')} />} />}
+        </View>
+      )}
+    />
   );
 }
 
-const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: theme.colors.background },
-  flex: { flex: 1 },
-  content: { paddingHorizontal: theme.spacing(4), paddingBottom: theme.spacing(28) },
-  greeting: { color: theme.colors.textMuted, fontSize: 14, fontWeight: '600', marginBottom: theme.spacing(4) },
-  feed: { marginTop: theme.spacing(8) },
-  feedHeading: { color: theme.colors.text, fontSize: 19, fontWeight: '800', letterSpacing: -0.3, marginBottom: theme.spacing(4) },
-
-  // skeletons
-  skHero: { width: '100%', aspectRatio: 16 / 10, borderRadius: theme.radius.xl },
-  skRow: { marginTop: theme.spacing(7) },
-  skRailTitle: { width: 140, height: 20, borderRadius: 6 },
-  skRailRow: { flexDirection: 'row', gap: theme.spacing(3.5), marginTop: theme.spacing(3.5) },
-  skRail: { width: 232, height: 130, borderRadius: theme.radius.lg },
-  skCardRow: { flexDirection: 'row', gap: theme.spacing(3), marginTop: theme.spacing(4) },
-  skAvatar: { width: 38, height: 38, borderRadius: 19 },
-  skCardText: { flex: 1, gap: theme.spacing(2), justifyContent: 'center' },
-  skLine: { height: 14, borderRadius: 5, width: '90%' },
-});
+const styles = StyleSheet.create({ parts: { gap: 36 }, error: { marginHorizontal: 16 } });

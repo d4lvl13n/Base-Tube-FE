@@ -13,7 +13,8 @@ export interface Comment {
   video_id?: number;
   createdAt: string;
   updatedAt?: string;
-  user?: CommentAuthor | null;
+  /** Who wrote it. The list and the answer to a new comment both name it this way. */
+  commenter?: CommentAuthor | null;
   replies?: Comment[];
   likes_count?: number;
 }

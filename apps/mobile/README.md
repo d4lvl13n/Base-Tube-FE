@@ -1,66 +1,48 @@
 # @basetube/mobile
 
-BaseTube mobile app (Expo / React Native + TypeScript). Consumes the shared
-[`@basetube/api`](../../packages/api-sdk) SDK.
-
-> Status: **app shell only.** The earlier demo screens were intentionally
-> removed. This package currently contains the providers, dark theme, web
-> phone-frame, and the SDK client wiring — ready for the v1 screens below.
+The Base.Tube app (Expo SDK 54, React Native, TypeScript). It reads the same backend as the website
+through [`@basetube/api`](../../packages/api-sdk). Design rules: "The mobile app" in [`DESIGN.md`](../../DESIGN.md).
 
 ## Run
 
-From the monorepo root:
+From the monorepo root, after `npm install` (Metro reads the SDK from its source, no build needed):
 
 ```bash
-npm install
-# Metro bundles @basetube/api directly from its TypeScript source — no SDK build step needed.
-EXPO_PUBLIC_API_URL="https://beta.base.tube" npm run web -w @basetube/mobile
+npm run ios -w @basetube/mobile        # or android, or web
+npm run typecheck -w @basetube/mobile  # needs one `npm run build -w @basetube/api` first
 ```
 
-- `npm run web -w @basetube/mobile` — run in the browser (react-native-web)
-- `npm run ios|android -w @basetube/mobile` — run on a simulator/device
-
-| Env var | Purpose | Default |
+| Variable | What it does | Without it |
 |---|---|---|
-| `EXPO_PUBLIC_API_URL` | Backend base URL | `https://beta.base.tube` |
+| `EXPO_PUBLIC_API_URL` | Address of the backend | `https://beta.base.tube` |
+| `EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY` | Sign-in service (Clerk); must belong to the same environment as the backend | the app stops at launch |
+| `EXPO_PUBLIC_SHOW_PASSES` | `true` shows the passes, the library and the checkout | hidden |
 
-## v1 screen list (derived from the web app routes)
+## What is where
 
-Grounded in `Base-Tube-FE/src/App.tsx`. Scope is the **consumer** experience
-plus auth and the content-pass differentiator. Creator tooling and NFT/AI
-features are deferred.
+| Folder | Holds |
+|---|---|
+| `app/(app)/(tabs)` | Home, Discover, Search, Subscriptions, Profile |
+| `app/(app)` | Video, channel, channels, settings, edit profile, delete account, and the pass pages |
+| `app/(auth)` | Sign-in, sign-up, new password, username |
+| `src/ui` | Building blocks |
+| `src/site`, `src/watch`, `src/passes`, `src/auth` | Parts of the public pages, the video page, the passes, the sign-in |
+| `src/copy.ts` | Every word the app says |
+| `src/config.ts` | Addresses of the website, legal pages, support, and the pass switch |
 
-### In scope for v1
+## Good to know
 
-| # | Screen | Web route / page | Primary SDK / backend |
-|---|---|---|---|
-| 1 | Auth — sign in / sign up (Clerk) | `/sign-in`, `/sign-up` (`SignInPage`, `SignUpPage`) | Clerk Expo SDK → SDK `getToken` |
-| 2 | Auth — wallet sign-in | `/sign-in-web3` (`SignInWeb3`) | `web3auth.*` (needs backend bearer support, Brief G.1) |
-| 3 | Onboarding (username/handle) | `/onboarding`, `/onboarding/web3` | `web3auth.username`, profile |
-| 4 | Home feed | `/` (`V2HomePage`) | `videos.getFeatured/getTrending`, `channels.popular` |
-| 5 | Discover | `/discover` (`DiscoveryPage`) | `discovery.getFeed` |
-| 6 | Search | `/search` (`SearchPage`) | `search.videos` |
-| 7 | Video player + detail | `/video/:id` (`SingleVideo`) | `videos.getById`, likes/comments/share, view tracking |
-| 8 | Channel detail | `/channel/:identifier` (`ChannelDetailPage`) | `channels.getByHandle`, `channels.getVideos`, subscribe |
-| 9 | Subscriptions | `/subscribed` (`SubscribedChannelPage`) | `channels` subscribed list |
-| 10 | Profile + Wallet | `/profile` (`UserProfileWallet`) | `profile.me`, `profile.myWallet` |
-| 11 | Profile settings | `/profile/settings` (`ProfileSettings`) | `profile` settings |
-| 12 | Content pass detail / buy | `/p/:slug` (`PassDetailsPage`) | passes detail + Stripe/crypto checkout |
-| 13 | Checkout return | `/pay/success` (`CheckoutSuccessPage`) | purchase follow-up (deep-link return, Brief G.1) |
-| 14 | Gated playback (watch pass) | `/watch/:passId` (`WatchPassPage`) | access + `play-token` / `signed-url` |
-| 15 | Library (owned passes/purchases) | composed (no single web route) | passes owned + purchases (Brief BFF `/mobile/library`) |
+- **Sign in with Apple** shows on an iPhone as soon as Apple is enabled in the Clerk dashboard, with the
+  bundle id `tube.base.mobile`. Apple requires it in an app that offers Google.
+- **Deleting an account** deletes the Clerk user. The backend then removes the rest when Clerk tells it
+  (`user.deleted` webhook). Clerk asks for the password or an emailed code first if the sign-in is not recent.
+- `metro.config.js` explains why some packages are pointed to by hand.
 
-### Deferred to v2+ (out of v1)
+## TestFlight
 
-- **Creator Hub** — upload, video/channel management, analytics, growth,
-  content studio, monetization, create/manage passes (`/creator-hub/*`).
-- **AI / CTR Thumbnail engine** (`/ai-thumbnails/*`).
-- **NFT Marketplace** (`/nft-marketplace`) — no mounted backend API (Brief).
-- **Moment NFT mint** (`/mint/moment-nft`), Leaderboard (`/leaderboard`),
-  Create channel (`/create-channel`), FAQ, Embed (web-only).
+```bash
+cd apps/mobile
+npx eas-cli@latest build --platform ios --profile production --auto-submit
+```
 
-### Build order
-
-Auth (1–3) → core consumer (4–11) → passes & playback (12–15).
-
-See `base-be/docs/MOBILE_READINESS_BRIEF.md` (section G) for backend prerequisites.
+The build number goes up by itself. The version is in `app.json`.

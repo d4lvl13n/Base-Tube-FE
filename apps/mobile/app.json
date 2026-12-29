@@ -1,8 +1,8 @@
 {
   "expo": {
-    "name": "BaseTube",
+    "name": "Base.Tube",
     "slug": "basetube-mobile",
-    "version": "0.1.0",
+    "version": "0.2.0",
     "orientation": "portrait",
     "scheme": "basetube",
     "userInterfaceStyle": "dark",
@@ -11,14 +11,15 @@
     "splash": {
       "image": "./assets/logo.png",
       "resizeMode": "contain",
-      "backgroundColor": "#09090B"
+      "backgroundColor": "#0A0A0A"
     },
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "tube.base.mobile",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false
-      }
+      },
+      "usesAppleSignIn": true
     },
     "android": {
       "package": "tube.base.mobile"
@@ -30,7 +31,9 @@
     "plugins": [
       "expo-router",
       "expo-secure-store",
-      "expo-web-browser"
+      "expo-web-browser",
+      "expo-font",
+      "expo-apple-authentication"
     ],
     "experiments": {
       "typedRoutes": false

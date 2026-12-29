@@ -16,7 +16,7 @@ export default function Root({ children }: PropsWithChildren) {
         <ScrollViewStyleReset />
         <style
           dangerouslySetInnerHTML={{
-            __html: `html, body, #root { background-color: #09090B; } body { margin: 0; }`,
+            __html: `html, body, #root { background-color: #0A0A0A; } body { margin: 0; }`,
           }}
         />
       </head>

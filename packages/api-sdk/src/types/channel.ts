@@ -56,6 +56,13 @@ export interface PopularChannelsResponse {
   totalPages?: number;
 }
 
+/** `GET /api/v1/channels/subscribed` returns channels under a `data` key, with their paging beside it. */
+export interface SubscribedChannelsResponse {
+  success: boolean;
+  data: Channel[];
+  pagination: { total: number; hasMore: boolean; currentPage: number; itemsPerPage: number };
+}
+
 export interface ChannelResponse {
   success: boolean;
   channel: Channel;

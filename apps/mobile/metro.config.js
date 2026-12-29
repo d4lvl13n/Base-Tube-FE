@@ -1,5 +1,6 @@
 // Learn more: https://docs.expo.dev/guides/monorepos/
 const { getDefaultConfig } = require('expo/metro-config');
+const fs = require('fs');
 const path = require('path');
 
 const projectRoot = __dirname;
@@ -35,10 +36,20 @@ config.resolver.unstable_conditionNames = ['react-native', 'require', 'import'];
 //    Node build, which imports the Node `url` stdlib (absent in React Native).
 //    The browser build uses XMLHttpRequest, which RN provides.
 const axiosBrowser = path.resolve(workspaceRoot, 'node_modules/axios/dist/browser/axios.cjs');
+
+// 6. The URL of Expo needs its own, older webidl-conversions, installed inside
+//    its folder. Rule #3 hides nested folders, so it got the newer copy of the
+//    workspace, which reads SharedArrayBuffer (absent in Hermes) before our
+//    shim runs: the app stopped at launch.
+const urlPackage = path.resolve(workspaceRoot, 'node_modules/whatwg-url-without-unicode');
+const urlConversions = path.join(urlPackage, 'node_modules/webidl-conversions/lib/index.js');
 const defaultResolveRequest = config.resolver.resolveRequest;
 config.resolver.resolveRequest = (context, moduleName, platform) => {
   if (moduleName === 'axios') {
     return { type: 'sourceFile', filePath: axiosBrowser };
+  }
+  if (moduleName === 'webidl-conversions' && context.originModulePath.startsWith(urlPackage) && fs.existsSync(urlConversions)) {
+    return { type: 'sourceFile', filePath: urlConversions };
   }
   return defaultResolveRequest
     ? defaultResolveRequest(context, moduleName, platform)

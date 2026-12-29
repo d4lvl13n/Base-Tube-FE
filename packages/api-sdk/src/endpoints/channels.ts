@@ -6,6 +6,7 @@ import type {
   GetChannelsOptions,
   GetChannelsResponse,
   PopularChannelsResponse,
+  SubscribedChannelsResponse,
 } from '../types/channel';
 import type { PaginatedEnvelope } from '../types/common';
 import type { Video } from '../types/video';
@@ -48,21 +49,21 @@ export function createChannelsApi(http: AxiosInstance) {
     },
 
     /** `GET /api/v1/channels/subscribed` (auth) — the signed-in user's subscriptions. */
-    async subscribed(page = 1, limit = 24): Promise<GetChannelsResponse> {
-      const res = await http.get<GetChannelsResponse>('/api/v1/channels/subscribed', {
+    async subscribed(page = 1, limit = 24): Promise<SubscribedChannelsResponse> {
+      const res = await http.get<SubscribedChannelsResponse>('/api/v1/channels/subscribed', {
         params: { page, limit },
       });
       return res.data;
     },
 
-    /** `POST /api/v1/channels/:identifier/subscribe` (auth) */
-    async subscribe(identifier: string | number): Promise<void> {
-      await http.post(`/api/v1/channels/${identifier}/subscribe`, {});
+    /** `POST /api/v1/channels/:channelId/subscribe` (auth). Takes the channel's number; a handle is refused. */
+    async subscribe(channelId: string | number): Promise<void> {
+      await http.post(`/api/v1/channels/${channelId}/subscribe`, {});
     },
 
-    /** `POST /api/v1/channels/:identifier/unsubscribe` (auth) */
-    async unsubscribe(identifier: string | number): Promise<void> {
-      await http.post(`/api/v1/channels/${identifier}/unsubscribe`, {});
+    /** `POST /api/v1/channels/:channelId/unsubscribe` (auth). Takes the channel's number; a handle is refused. */
+    async unsubscribe(channelId: string | number): Promise<void> {
+      await http.post(`/api/v1/channels/${channelId}/unsubscribe`, {});
     },
   };
 }

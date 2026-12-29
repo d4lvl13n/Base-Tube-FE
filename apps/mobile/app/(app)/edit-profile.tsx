@@ -1,73 +1,45 @@
-import React, { useEffect, useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { Stack, useRouter } from 'expo-router';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import React, { useState } from 'react';
+import { View } from 'react-native';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import type { UserProfile } from '@basetube/api';
+import { SignInGate } from '../../src/auth/SignInGate';
+import { useMember } from '../../src/auth/session';
+import { copy } from '../../src/copy';
 import { api } from '../../src/lib/client';
-import { theme } from '../../src/theme';
-import { Button, ErrorText, Field } from '../../src/components/ui';
-import { LoadingState } from '../../src/components/media';
+import { ME_QUERY_KEY } from '../../src/lib/query';
+import { Button, Field, LoadError, Page, Skeleton, toast, useLeave } from '../../src/ui';
+import { useMe } from '../../src/watch/Comments';
 
-/** Edit profile (mirrors web ProfileSettings) — name + bio via profile.updateProfile. */
+const words = copy.profile;
+
 export default function EditProfileScreen() {
-  const router = useRouter();
-  const queryClient = useQueryClient();
-  const me = useQuery({ queryKey: ['me'], queryFn: () => api.profile.me(), retry: false });
-
-  const [name, setName] = useState('');
-  const [bio, setBio] = useState('');
-  const [error, setError] = useState<string | null>(null);
-  const [loaded, setLoaded] = useState(false);
-
-  useEffect(() => {
-    if (me.data && !loaded) {
-      setName(me.data.name ?? '');
-      setBio((me.data as any).description ?? (me.data as any).bio ?? '');
-      setLoaded(true);
-    }
-  }, [me.data, loaded]);
-
-  const save = useMutation({
-    mutationFn: () => api.profile.updateProfile({ name: name.trim(), description: bio.trim() }),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['me'] });
-      router.back();
-    },
-    onError: (e: any) => setError(e?.response?.data?.error?.message ?? e?.message ?? 'Could not save your profile.'),
-  });
-
+  const member = useMember();
+  const me = useMe();
   return (
-    <>
-      <Stack.Screen options={{ title: 'Edit profile' }} />
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.flex}>
-        {me.isLoading ? (
-          <LoadingState label="Loading…" />
-        ) : (
-          <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-            <Field label="Display name" value={name} onChangeText={setName} placeholder="Your name" autoCapitalize="words" />
-            <Field
-              label="Bio"
-              value={bio}
-              onChangeText={setBio}
-              placeholder="Tell people about yourself"
-              multiline
-              style={styles.bio}
-            />
-            <ErrorText>{error}</ErrorText>
-            <View style={styles.actions}>
-              <Button label="Save changes" onPress={() => save.mutate()} loading={save.isPending} disabled={!name.trim()} />
-            </View>
-            <Text style={styles.note}>Avatar editing is coming soon.</Text>
-          </ScrollView>
-        )}
-      </KeyboardAvoidingView>
-    </>
+    <Page title={words.edit}>
+      {!member ? <SignInGate title={words.signedOut} />
+        : me.data ? <Form me={me.data} />
+          : me.isError ? <LoadError retrying={me.isFetching} onRetry={() => void me.refetch()}>{words.failed}</LoadError>
+            : <View style={{ gap: 20 }}><Skeleton style={{ height: 70 }} /><Skeleton style={{ height: 130 }} /></View>}
+    </Page>
   );
 }
 
-const styles = StyleSheet.create({
-  flex: { flex: 1, backgroundColor: theme.colors.background },
-  content: { padding: theme.spacing(5), paddingBottom: theme.spacing(12) },
-  bio: { minHeight: 96, textAlignVertical: 'top' },
-  actions: { marginTop: theme.spacing(6) },
-  note: { color: theme.colors.textFaint, fontSize: 12.5, textAlign: 'center', marginTop: theme.spacing(4) },
-});
+function Form({ me }: { me: UserProfile }) {
+  const queryClient = useQueryClient();
+  const leave = useLeave();
+  const [name, setName] = useState(me.name ?? '');
+  const [bio, setBio] = useState(me.description ?? me.bio ?? '');
+  const save = useMutation({
+    mutationFn: () => api.profile.updateProfile({ name: name.trim(), description: bio.trim() }),
+    onSuccess: () => { void queryClient.invalidateQueries({ queryKey: ME_QUERY_KEY }); toast(words.saved); leave(); },
+  });
+  return (
+    <View style={{ gap: 18 }}>
+      <Field label={words.name} value={name} onChangeText={setName} autoCapitalize="words" autoComplete="name" />
+      <Field label={words.bio} value={bio} onChangeText={setBio} multiline />
+      {save.isError && <LoadError>{words.saveFailed}</LoadError>}
+      <Button block variant="solid" label={words.save} loading={save.isPending} disabled={!name.trim()} onPress={() => save.mutate()} />
+    </View>
+  );
+}
