@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Platform } from 'react-native';
+import Constants from 'expo-constants';
 import * as Linking from 'expo-linking';
 import * as WebBrowser from 'expo-web-browser';
 import { useRouter } from 'expo-router';
@@ -13,12 +14,12 @@ WebBrowser.maybeCompleteAuthSession();
 interface Settings { userSettings?: { social?: Record<string, { enabled?: boolean } | undefined> } }
 
 /**
- * Apple is offered on an iPhone, and only once it is switched on for the accounts of Base.Tube: the
- * button appears by itself that day, without a new version of the app.
+ * Apple is offered on an iPhone when this version was built with Apple's permission (`usesAppleSignIn`
+ * in app.json) and Apple is switched on for the accounts of Base.Tube, in Clerk.
  */
 export function useAppleOffered(): boolean {
   const { __unstable__environment: environment } = useClerk() as unknown as { __unstable__environment?: Settings };
-  return Platform.OS === 'ios' && Boolean(environment?.userSettings?.social?.oauth_apple?.enabled);
+  return Platform.OS === 'ios' && Constants.expoConfig?.ios?.usesAppleSignIn === true && Boolean(environment?.userSettings?.social?.oauth_apple?.enabled);
 }
 
 /** Sign in, or create the account, with Google or Apple. */

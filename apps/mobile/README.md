@@ -32,8 +32,10 @@ npm run typecheck -w @basetube/mobile  # needs one `npm run build -w @basetube/a
 
 ## Good to know
 
-- **Sign in with Apple** shows on an iPhone as soon as Apple is enabled in the Clerk dashboard, with the
-  bundle id `tube.base.mobile`. Apple requires it in an app that offers Google.
+- **Sign in with Apple** is written but off. Apple asks for it in an app that offers Google, so it must be on
+  before the App Store. To turn it on: enable Apple in the Clerk dashboard with the bundle id `tube.base.mobile`,
+  set `ios.usesAppleSignIn` to `true` in `app.json`, then run one build without `--non-interactive` and sign in to
+  the Apple account: that adds the permission to the app. The builds after it need nothing.
 - **Deleting an account** deletes the Clerk user. The backend then removes the rest when Clerk tells it
   (`user.deleted` webhook). Clerk asks for the password or an emailed code first if the sign-in is not recent.
 - `metro.config.js` explains why some packages are pointed to by hand.

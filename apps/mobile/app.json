@@ -19,7 +19,7 @@
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false
       },
-      "usesAppleSignIn": true
+      "usesAppleSignIn": false
     },
     "android": {
       "package": "tube.base.mobile"
@@ -33,7 +33,7 @@
       "expo-secure-store",
       "expo-web-browser",
       "expo-font",
-      "expo-apple-authentication"
+      "./plugins/appleSignInSwitch"
     ],
     "experiments": {
       "typedRoutes": false
