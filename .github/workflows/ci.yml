@@ -27,6 +27,16 @@ jobs:
       - name: Typecheck
         run: npm run typecheck
 
+      # The app and its SDK (built by the step above): a phone keeps the version it has, so a
+      # broken contract cannot be repaired after the fact as on the web.
+      - name: Mobile app and SDK typecheck
+        run: npm run typecheck -w @basetube/api && npm run typecheck -w @basetube/mobile
+
+      - name: SDK contract tests
+        run: npm test -w @basetube/api
+        env:
+          CI: true
+
       # Excluded suites: App.test/useVideoProcessing/useVideoProgress have
       # pre-existing failures; usePublicThumbnailGenerator's polling test is
       # timing-flaky on CI runners (passes locally). Fix them and remove the
