@@ -14,8 +14,7 @@ import CryptoResumeBridge from './components/common/CryptoResumeBridge';
 import StudioFunnelBridge from './components/common/StudioFunnelBridge';
 import SubscriptionCheckoutReturn from './components/common/SubscriptionCheckoutReturn';
 import { ReactQueryDevtools } from '@tanstack/react-query-devtools';
-import { WalletFeature } from './contexts/wallet/WalletFeature';
-import { loadChannelPage, loadHomePage, loadSiteFrame, loadVideoPage } from './routes/publicRouteLoaders';
+import { loadChannelPage, loadHomePage, loadPassPage, loadSiteFrame, loadVideoPage } from './routes/publicRouteLoaders';
 import { ConfigProvider } from './contexts/ConfigContext';
 import './styles/prosemirror.css';
 import MiniPlayerPlace from './studio/player/MiniPlayerPlace';
@@ -74,10 +73,10 @@ const EmbedPage = lazy(() => import('./studio/player/EmbedPage'));
 const FAQPage = lazy(() => import('./pages/FAQ/index'));
 const MomentNFTsPage = lazy(() => import('./pages/FAQ/MomentNFTs'));
 const MomentNFTMintPage = lazy(() => import('./pages/MomentNFTMint'));
-const PassDetailsPage = lazy(() => import('./pages/PassDetailsPage'));
-const CheckoutSuccessPage = lazy(() => import('./pages/CheckoutSuccessPage'));
+const PassSalePage = lazy(loadPassPage);
+const PassPaidPage = lazy(() => import('./studio/site/pass/PaidPage'));
 const CreditsSuccessPage = lazy(() => import('./components/pages/CTREngine/CreditsSuccessPage'));
-const WatchPassPage = lazy(() => import('./pages/WatchPassPage'));
+const PassWatchPage = lazy(() => import('./studio/site/pass/PassWatchPage'));
 const YouTubeReturnPage = lazy(() => import('./studio/hub/passes/create/YouTubeReturnPage'));
 const LandingPage = lazy(() => import('./components/pages/landingPage'));
 const StudioFrame = lazy(() => import('./studio/shell/StudioShell'));
@@ -161,6 +160,10 @@ function App() {
                     <Route path="/channel" element={<ChannelsPage />} />
                     <Route path="/channel/:identifier" element={<ChannelPage />} />
                     <Route path="/leaderboard" element={<LeaderboardPage />} />
+                    {/* A pass: its sale page, back from paying, and its videos. */}
+                    <Route path="/p/:slug" element={<PassSalePage />} />
+                    <Route path="/pay/success" element={<PassPaidPage />} />
+                    <Route path="/watch/:passId" element={<PassWatchPage />} />
                     <Route path="/subscribed" element={<ProtectedRoute fallback={<PageLoading />}><SubscriptionsPage /></ProtectedRoute>} />
                   </Route>
                   <Route path="/nft-marketplace" element={<Navigate to="/discover?tab=passes" replace />} />
@@ -312,12 +315,7 @@ function App() {
                   <Route path="/faq/wallet" element={<div>Coming Soon</div>} />
                   <Route path="/faq/content-creation" element={<div>Coming Soon</div>} />
 
-                  {/* New routes */}
-                  <Route path="/p/:slug" element={<WalletFeature><PassDetailsPage /></WalletFeature>} />
-                  <Route path="/pay/success" element={<WalletFeature><CheckoutSuccessPage /></WalletFeature>} />
-
                   <Route path="/credits/cancel" element={<Navigate to="/ai-thumbnails/generate" replace />} />
-                  <Route path="/watch/:passId" element={<WatchPassPage />} />
 
                   {/* The person's own pages: one frame, everything behind the sign-in. */}
                   <Route path="/profile" element={studioPage(<ProfileFrame />)}>

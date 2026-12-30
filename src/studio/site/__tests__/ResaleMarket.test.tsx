@@ -1,21 +1,21 @@
 import React from 'react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import PassResaleMarket from './PassResaleMarket';
+import ResaleMarket from '../pass/ResaleMarket';
 
 const mockQuery = jest.fn();
 let mockAddress = '0x1234';
 const mockPost = jest.fn();
 const mockSend = jest.fn();
-jest.mock('../../api', () => ({ post: (...args: unknown[]) => mockPost(...args) }));
+jest.mock('../../../api', () => ({ post: (...args: unknown[]) => mockPost(...args) }));
 jest.mock('@tanstack/react-query', () => ({
   useQuery: (...args: unknown[]) => mockQuery(...args),
   useQueryClient: () => ({}),
 }));
 jest.mock('@rainbow-me/rainbowkit', () => ({ useConnectModal: () => ({}) }));
 jest.mock('@clerk/clerk-react', () => ({ useAuth: () => ({}) }));
-jest.mock('../../contexts/AuthContext', () => ({ useAuth: () => ({ isAuthenticated: true }) }));
-jest.mock('../../hooks/useLinkWallet', () => ({ useLinkWallet: () => ({}) }));
-jest.mock('../../hooks/useRequireAuth', () => ({ useRequireAuth: () => async () => true }));
+jest.mock('../../../contexts/AuthContext', () => ({ useAuth: () => ({ isAuthenticated: true }) }));
+jest.mock('../../../hooks/useLinkWallet', () => ({ useLinkWallet: () => ({}) }));
+jest.mock('../../../hooks/useRequireAuth', () => ({ useRequireAuth: () => async () => true }));
 jest.mock('wagmi', () => ({
   useAccount: () => ({ address: mockAddress }),
   useConfig: () => ({ chains: [{ id: 84532 }] }),
@@ -27,7 +27,7 @@ jest.mock('wagmi/actions', () => ({
 }));
 jest.mock('viem', () => ({ formatUnits: () => '1', encodeFunctionData: () => '0x' }));
 
-const screenFor = (available: boolean) => <PassResaleMarket {...{ passId: 'p', soldOut: true, available }} />;
+const screenFor = (available: boolean) => <ResaleMarket {...{ passId: 'p', soldOut: true, available }} />;
 
 beforeEach(() => {
   mockAddress = '0x1234';

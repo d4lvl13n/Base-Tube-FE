@@ -136,7 +136,6 @@ base-tube-mockup/
 │   │
 │   ├── components/
 │   │   ├── ui/                # Base UI components (buttons, inputs)
-│   │   ├── pass/              # Pass-related components
 │   │   ├── animations/        # Animation components (Framer Motion)
 │   │   │
 │   │   ├── common/            # Shared components
@@ -230,9 +229,7 @@ base-tube-mockup/
 │   ├── pages/                 # Additional page components
 │   │   ├── FAQ/               # /faq routes
 │   │   ├── MomentNFTMint/     # /mint/moment-nft
-│   │   ├── PassDetailsPage.tsx # /p/:slug (pass details)
-│   │   ├── CheckoutSuccessPage.tsx # /pay/success
-│   │   └── WatchPassPage.tsx  # /watch/:passId
+│   │   └── (pass pages: src/studio/site/pass) # /p/:slug, /pay/success, /watch/:passId
 │   │
 │   ├── layouts/               # Layout components
 │   │
@@ -330,7 +327,7 @@ base-tube-mockup/
 │  Types: src/types/pass.ts, src/types/onchainPass.ts              │
 │  APIs: src/api/pass.ts, src/api/onchainPass.ts                   │
 │  Hooks: src/hooks/usePass.ts, src/hooks/useOnchainPass.ts        │
-│  Pages: src/pages/PassDetailsPage.tsx, CheckoutSuccessPage.tsx   │
+│  Pages: src/studio/site/pass/ (PassSalePage, PaidPage)           │
 │  Components: src/studio/profile/passes/ClaimPasses.tsx           │
 └─────────────────────────────────────────────────────────────────┘
 ```
@@ -366,7 +363,7 @@ base-tube-mockup/
 │  Hook: src/hooks/usePlayToken.ts                                 │
 │  API: src/api/pass.ts (getVideoPlaybackUrl, getPlayToken)        │
 │  Types: PlayTokenData, PlayTokenErrorCode, StorageTier           │
-│  Page: src/pages/WatchPassPage.tsx                               │
+│  Page: src/studio/site/pass/PassWatchPage.tsx                    │
 └─────────────────────────────────────────────────────────────────┘
 ```
 
@@ -376,9 +373,7 @@ base-tube-mockup/
 │                     PENDING PASSES CLAIM                         │
 ├─────────────────────────────────────────────────────────────────┤
 │                                                                  │
-│  Entry Points:                                                   │
-│  1. /profile/passes (ClaimPasses component)                      │
-│  2. CheckoutSuccessPage (wallet connect prompt)                  │
+│  Entry Point: /profile/passes (ClaimPasses component)            │
 │                                                                  │
 │  API Endpoints:                                                  │
 │  - GET /api/v1/purchases/pending → usePendingPurchases()         │
@@ -386,7 +381,7 @@ base-tube-mockup/
 │                                                                  │
 │  User Flow:                                                      │
 │  1. User completes Stripe purchase                               │
-│  2. Lands on /pay/success with wallet prompt                     │
+│  2. Lands on /pay/success and can watch at once                  │
 │  3. Goes to /profile/passes                                      │
 │  4. Sees "Ready to claim" with the names of the passes           │
 │  5. Connects wallet (if not already)                             │
@@ -423,7 +418,6 @@ base-tube-mockup/
 │     - "Already linked" (different account) → show error          │
 │                                                                  │
 │  Entry Points:                                                   │
-│  - CheckoutSuccessPage.tsx (claim NFT prompt)                    │
 │  - WalletConnector.tsx (/profile and /profile/passes)            │
 │                                                                  │
 │  Files:                                                          │
@@ -540,12 +534,12 @@ base-tube-mockup/
 | `/ai-thumbnails/generate` | CTRGeneratePage | **Yes** (for generation) |
 | `/ai-thumbnails/gallery` | CTRGalleryPage | No |
 | `/content-passes` | LandingPage | No |
-| `/p/:slug` | PassDetailsPage | No |
+| `/p/:slug` | PassSalePage | No |
 | `/profile/*` | ProfileFrame | **Yes** |
 | `/my-passes` | goes to `/profile/passes` | **Yes** |
 | `/creator-hub/*` | HubFrame | **Yes** |
-| `/pay/success` | CheckoutSuccessPage | No |
-| `/watch/:passId` | WatchPassPage | **Yes** |
+| `/pay/success` | PaidPage | No |
+| `/watch/:passId` | PassWatchPage | **Yes** |
 | `/monitoring` | SystemHealth | **Yes** |
 | `/embed/:videoId` | EmbedPage | No |
 

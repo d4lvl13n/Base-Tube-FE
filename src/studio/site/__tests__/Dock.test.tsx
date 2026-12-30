@@ -24,5 +24,6 @@ it('claims no page on a video', () => {
 
 it('knows the pages that open on pictures', () => {
   expect([isStagePath('/'), isStagePath('/video/12'), isStagePath('/discover'), isStagePath('/channel'), isStagePath('/channel/retro'), isStagePath('/subscribed'), isStagePath('/leaderboard')]).toEqual([true, true, true, true, true, true, false]);
-  expect([isWatchPath('/video/12'), isWatchPath('/video/12/'), isWatchPath('/')]).toEqual([true, true, false]);
+  expect([isWatchPath('/video/12'), isWatchPath('/video/12/'), isWatchPath('/'), isWatchPath('/watch/a-pass'), isWatchPath('/p/a-pass')]).toEqual([true, true, false, true, false]);
+  expect([isStagePath('/p/a-pass'), isStagePath('/watch/a-pass'), isStagePath('/pay/success'), isStagePath('/profile/passes')]).toEqual([true, true, true, false]);
 });

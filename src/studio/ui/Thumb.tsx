@@ -27,22 +27,36 @@ export interface ThumbProps {
 /** A renewed signature after the `?` is still the same picture: it must not blink. */
 const sameImage = (a: string, b: string) => a.split('?')[0] === b.split('?')[0];
 
+/** YouTube has no large picture of some videos. It then sends a small grey one, which must not pass for the thumbnail. */
+const YOUTUBE_LARGE = /^(https:\/\/(?:img\.youtube|i\.ytimg)\.com\/vi\/[^/]+\/)maxresdefault\.jpg/;
+const YOUTUBE_GREY_WIDTH = 120;
+
 /** A thumbnail in its frame: the place is held while it loads, and a failure is said. */
 export function Thumb({ src, alt, shape = 'landscape', fit = 'cover', fresh = false, eager = false, className, children, fallback, onError }: ThumbProps) {
   // What is known belongs to an address: an image already in the browser's cache can load before any effect runs.
   const [known, setKnown] = useState<{ src: string; ok: boolean } | null>(null);
   const state = !known || !src ? 'loading' : known.ok ? (sameImage(known.src, src) ? 'ready' : 'loading') : known.src === src ? 'failed' : 'loading';
+  // The large one is missing: the next size, which every video has.
+  const [without, setWithout] = useState<string | null>(null);
+  const next = src?.match(YOUTUBE_LARGE)?.[1];
+  const shown = src && next && without === src ? `${next}hqdefault.jpg` : src;
+  const fail = () => {
+    if (!src) return;
+    if (next && without !== src) { setWithout(src); return; }
+    setKnown({ src, ok: false });
+    onError?.();
+  };
   return (
     <span className={cn('relative block overflow-hidden rounded-lg bg-st-well', shape === 'portrait' ? 'aspect-[9/16]' : 'aspect-video', className)}>
       {src && state !== 'failed' && (
         <img
-          src={thumbnailMediaUrl(src)}
+          src={thumbnailMediaUrl(shown ?? src)}
           alt={alt}
           loading={eager ? 'eager' : 'lazy'}
           decoding="async"
           draggable={false}
-          onLoad={() => setKnown({ src, ok: true })}
-          onError={() => { setKnown({ src, ok: false }); onError?.(); }}
+          onLoad={({ currentTarget }) => { if (next && currentTarget.naturalWidth === YOUTUBE_GREY_WIDTH) fail(); else setKnown({ src, ok: true }); }}
+          onError={fail}
           className={cn(
             'absolute inset-0 size-full',
             fit === 'contain' ? 'object-contain' : 'object-cover',

@@ -39,9 +39,9 @@ Routes accessible without authentication:
 <Route path="/content-passes" element={<LandingPage />} />
 
 // Pass-related public routes
-<Route path="/p/:slug" element={<PassDetailsPage />} />
-<Route path="/pay/success" element={<CheckoutSuccessPage />} />
-<Route path="/watch/:passId" element={<WatchPassPage />} />
+<Route path="/p/:slug" element={<PassSalePage />} />
+<Route path="/pay/success" element={<PassPaidPage />} />
+<Route path="/watch/:passId" element={<PassWatchPage />} />
 
 // Public embed (outside auth wrapper)
 <Route path="/embed/:videoId" element={<EmbedPage />} />

@@ -5,8 +5,6 @@ import { queryKeys } from '../utils/queryKeys';
 import type {
   OnchainPurchaseStatusResponse,
   OnchainAccessResponse,
-  OnchainClaimRequest,
-  OnchainClaimResponse,
   OnchainPurchaseStatus,
   CryptoPurchasePhase,
 } from '../types/onchainPass';
@@ -87,33 +85,6 @@ export const useAccess = (
     staleTime: staleTimeMs,
   });
 };
-
-export const useClaim = () => {
-  const queryClient = useQueryClient();
-
-  return useMutation<OnchainClaimResponse, Error, OnchainClaimRequest>({
-    mutationFn: (payload) => {
-      trackOnchainEvent('onchain.claim.submit', { purchaseId: payload.purchaseId, walletAddress: payload.walletAddress });
-      return onchainPassApi.claim(payload);
-    },
-    onSuccess: (data, variables) => {
-      trackOnchainEvent('onchain.claim.success', {
-        purchaseId: variables.purchaseId,
-        status: data?.data?.status,
-        txHash: data?.data?.txHash,
-      });
-      // Invalidate purchase status to reflect claiming
-      queryClient.invalidateQueries({ queryKey: queryKeys.onchainPass.purchaseStatus(variables.purchaseId) });
-      if (data?.data?.passId) {
-        queryClient.invalidateQueries({ queryKey: queryKeys.onchainPass.access(data.data.passId) });
-        queryClient.invalidateQueries({ queryKey: ['pass', data.data.passId] });
-      }
-      queryClient.invalidateQueries({ queryKey: queryKeys.onchainPass.pendingPurchases() });
-      queryClient.invalidateQueries({ queryKey: ['purchased-passes'] });
-    }
-  });
-};
-
 
 /**
  * Optional crypto quote retrieval. Some backends expose a quote step for signing.

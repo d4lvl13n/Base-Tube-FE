@@ -2,8 +2,8 @@
 
 How every screen of the Studio (`/ai-thumbnails/*`), of the Creator Hub (`/creator-hub/*`), of a
 person's profile (`/profile/*`) and of the public site (home, Discover, videos, channels, search,
-subscriptions, leaderboard, sign-in) looks, reads and behaves. The pass pages (`/p/*`,
-`/watch/*`, `/content-passes`), the help and legal pages and the landing pages are not covered yet.
+subscriptions, leaderboard, passes, sign-in) looks, reads and behaves. The page that presents the
+passes (`/content-passes`), the help and legal pages and the landing pages are not covered yet.
 
 The Creator Hub lives in `src/studio/hub`, the profile in `src/studio/profile`, the public site in
 `src/studio/site`. When another page of base.tube moves to this design, move it whole and delete the
@@ -111,6 +111,9 @@ under a header, no row of round category buttons. Each page keeps one idea of it
 | Discover, channels, subscriptions | a wall of pictures from edge to edge, large and small |
 | One channel | its picture fills the top; its videos rise over it |
 | Search | the words are the title of the page, corrected in place |
+| A pass on sale | its picture fills the window with its title and price; its videos rise over it; paying opens beside the picture |
+| Watching a pass | the video page, with the other videos of the pass in place of the site's |
+| Just paid | the picture of the pass and one button: Watch |
 | Leaderboard | a podium, then the others |
 | Sign-in, sign-up | the form, beside the video the person was about to watch |
 | Welcome | one question: the window cut in two |
@@ -120,6 +123,8 @@ under a header, no row of round category buttons. Each page keeps one idea of it
 - What changes a page (tabs, order, filters) floats at the bottom: `Tabs floating`, `FloatingBar`,
   `floatingItem`. It stands aside for the video that goes on in the corner (`useBarPlace`).
 - A page that opens on a picture: a stage that stays in place, and a `RisingSheet` over it (`useRise`, `StageDim`).
+- Paying: `StagePanel` with a `footer`, so the total and its button stay in view. It is not a dialog:
+  the wallet and the sign-in open over it. The consent sentences are the server's, word for word.
 - A wall: `VideoWall`, `PassWall`, `ChannelWall`. Lines are always whole. A tile without a picture is
   never a large one. `WallEnd` brings the next ones; after a failure it waits for a press.
 - Words over a picture stand on `st-shade` (`st-shade-tile` on a small one), never on a colored band.

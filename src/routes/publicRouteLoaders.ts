@@ -2,6 +2,7 @@
 export const loadVideoPage = () => import('../studio/site/watch/WatchPage');
 export const loadChannelPage = () => import('../studio/site/channels/ChannelPage');
 export const loadHomePage = () => import('../studio/site/home/HomePage');
+export const loadPassPage = () => import('../studio/site/pass/PassSalePage');
 export const loadSiteFrame = () => import('../studio/site/SiteFrame');
 
 /**
@@ -9,6 +10,6 @@ export const loadSiteFrame = () => import('../studio/site/SiteFrame');
  * would have to arrive before its page is even requested, which a slow connection feels.
  */
 export function loadFirstPage(pathname: string) {
-  const page = pathname === '/' ? loadHomePage : /^\/video\/[^/]+\/?$/.test(pathname) ? loadVideoPage : /^\/channel\/[^/]+\/?$/.test(pathname) ? loadChannelPage : null;
+  const page = pathname === '/' ? loadHomePage : /^\/video\/[^/]+\/?$/.test(pathname) ? loadVideoPage : /^\/channel\/[^/]+\/?$/.test(pathname) ? loadChannelPage : /^\/p\/[^/]+\/?$/.test(pathname) ? loadPassPage : null;
   if (page) void Promise.allSettled([loadSiteFrame(), page()]);
 }

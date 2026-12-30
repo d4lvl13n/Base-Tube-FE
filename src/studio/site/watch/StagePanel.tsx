@@ -9,11 +9,13 @@ export interface StagePanelProps {
   title: string;
   onClose: () => void;
   children: React.ReactNode;
+  /** Stays in view under what scrolls: the button that decides. */
+  footer?: React.ReactNode;
   className?: string;
 }
 
 /** Beside the video, which goes on and stays in full view: nothing is stopped or darkened. */
-export function StagePanel({ title, onClose, children, className }: StagePanelProps) {
+export function StagePanel({ title, onClose, children, footer, className }: StagePanelProps) {
   const panel = useRef<HTMLElement>(null);
   const close = useRef(onClose);
   close.current = onClose;
@@ -38,6 +40,7 @@ export function StagePanel({ title, onClose, children, className }: StagePanelPr
         <IconButton size="sm" label={common.close} tooltip={false} onClick={onClose}><X aria-hidden="true" /></IconButton>
       </header>
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-6 pt-1">{children}</div>
+      {footer && <footer className="shrink-0 border-t border-st-line px-5 py-4 pb-[max(1rem,env(safe-area-inset-bottom))]">{footer}</footer>}
     </aside>
   );
 }

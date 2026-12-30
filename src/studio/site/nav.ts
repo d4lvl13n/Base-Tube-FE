@@ -35,14 +35,18 @@ const here = (pathname: string) => pathname.replace(/\/$/, '');
 /** The entry an address belongs to. Home owns its own address only. */
 export const activeSitePath = (pathname: string): string | null => (here(pathname) === '' ? HOME : activeNavPath(pathname, SITE_NAV));
 
-export const isWatchPath = (pathname: string) => /^\/video\/[^/]+$/.test(here(pathname));
+/** A video, or a pass being watched: the player has the window. */
+export const isWatchPath = (pathname: string) => /^\/(video|watch)\/[^/]+$/.test(here(pathname));
+
+/** A pass on sale, and just paid. */
+const isPassPath = (pathname: string) => /^\/(p\/[^/]+|pay\/success)$/.test(here(pathname));
 
 const isChannelPath = (pathname: string) => /^\/channel\/[^/]+$/.test(here(pathname));
 
 /** A page that opens on pictures, from edge to edge of the window. */
-export const isStagePath = (pathname: string) => ['', DISCOVER, CHANNELS, SUBSCRIPTIONS].includes(here(pathname)) || isWatchPath(pathname) || isChannelPath(pathname);
+export const isStagePath = (pathname: string) => ['', DISCOVER, CHANNELS, SUBSCRIPTIONS].includes(here(pathname)) || isWatchPath(pathname) || isChannelPath(pathname) || isPassPath(pathname);
 
-/** The page's name, for the browser tab. A video, a channel and a search name themselves. */
+/** The page's name, for the browser tab. A video, a channel, a pass and a search name themselves. */
 export function siteTitle(pathname: string): string | undefined {
   const address = here(pathname);
   return SITE_NAV.find(({ path }) => path !== HOME && path === address)?.label;

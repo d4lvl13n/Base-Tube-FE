@@ -73,7 +73,7 @@ fi
 echo "Test 3/3: Component setInterval Fixes"
 echo -e "${BLUE}Running: Component Memory Leak Tests${NC}"
 echo "----------------------------------------"
-if npm test -- --testPathPattern="PassVideoPlayer|Header|AIThumbnailPanel" --verbose --silent 2>/dev/null; then
+if npm test -- --testPathPattern="Header|AIThumbnailPanel" --verbose --silent 2>/dev/null; then
     echo -e "${GREEN}✅ PASSED: Component setInterval Tests${NC}"
     ((total_tests++))
 else

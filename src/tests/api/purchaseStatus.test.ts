@@ -1,6 +1,4 @@
 import {
-  canClaimPurchase,
-  getPurchaseDisplayCopy,
   hasPurchaseEntitlement,
   normalizePendingPurchase,
   normalizePurchaseStatusResponse,
@@ -84,21 +82,5 @@ describe('content-pass purchase UX rules', () => {
     expect(hasPurchaseEntitlement('minting')).toBe(true);
     expect(hasPurchaseEntitlement('claimed')).toBe(true);
     expect(hasPurchaseEntitlement('reserved')).toBe(false);
-  });
-
-  it('only allows explicit claim CTA for pending Stripe purchases', () => {
-    expect(canClaimPurchase('pending', 'stripe')).toBe(true);
-    expect(canClaimPurchase('minted', 'stripe', true)).toBe(true);
-    expect(canClaimPurchase('minted', 'stripe', false)).toBe(false);
-    expect(canClaimPurchase('minting', 'stripe', true)).toBe(false);
-    expect(getPurchaseDisplayCopy('minted', true).label).toBe('Pass reserved for you');
-    expect(canClaimPurchase('pending', 'crypto')).toBe(false);
-    expect(canClaimPurchase('claimed', 'stripe')).toBe(false);
-  });
-
-  it('returns updated copy for the new reservation model', () => {
-    expect(getPurchaseDisplayCopy('pending').label).toBe('Paid, access unlocked');
-    expect(getPurchaseDisplayCopy('minting').label).toBe('Minting to your wallet');
-    expect(getPurchaseDisplayCopy('claimed').label).toBe('NFT in your wallet');
   });
 });
