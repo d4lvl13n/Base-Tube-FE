@@ -18,6 +18,8 @@ interface BusinessPageProps<T extends Answer> {
   query: UseQueryResult<T, unknown>;
   /** What is missing when they cannot be read: "your customers". */
   what: string;
+  /** False when a period means nothing to the page. */
+  periods?: boolean;
   /** Buttons after the channel and the period. */
   actions?: React.ReactNode;
   /** Search and filters: they stay while the numbers load or fail. */
@@ -31,7 +33,7 @@ interface BusinessPageProps<T extends Answer> {
  * The frame of a business page: its name, the channel and the period, then its numbers. While new
  * numbers load the last ones stay, dimmed; when they cannot be read, the page says so.
  */
-export function BusinessPage<T extends Answer>({ title, scope, query, what, actions, tools, skeleton, children }: BusinessPageProps<T>) {
+export function BusinessPage<T extends Answer>({ title, scope, query, what, periods = true, actions, tools, skeleton, children }: BusinessPageProps<T>) {
   const { data, isError, isFetching, isPlaceholderData } = query;
   const retry = () => void query.refetch();
   if (!PASSES_OPEN) {
@@ -42,10 +44,10 @@ export function BusinessPage<T extends Answer>({ title, scope, query, what, acti
       <Page>
         <PageHeader
           title={title}
-          actions={<><ChannelFilter scope={scope} apiChannels={data?.scope?.channels} /><PeriodFilter scope={scope} range={data?.range} />{actions}</>}
+          actions={<><ChannelFilter scope={scope} apiChannels={data?.scope?.channels} />{periods && <PeriodFilter scope={scope} range={data?.range} />}{actions}</>}
         />
         <div className="space-y-6">
-          {scope.period.error && <Notice tone="warning" title={scope.period.error}>{hubBusiness.period.defaultShown}</Notice>}
+          {periods && scope.period.error && <Notice tone="warning" title={scope.period.error}>{hubBusiness.period.defaultShown}</Notice>}
           {tools}
           {data ? (
             <>
