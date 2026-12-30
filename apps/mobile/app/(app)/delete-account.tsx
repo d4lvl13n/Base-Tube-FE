@@ -6,6 +6,7 @@ import { isReverificationCancelledError } from '@clerk/clerk-react/errors';
 import { useTry } from '../../src/auth/useTry';
 import { copy } from '../../src/copy';
 import { api } from '../../src/lib/client';
+import { codeOf } from '../../src/lib/errors';
 import { haptics } from '../../src/lib/haptics';
 import { queryClient } from '../../src/lib/query';
 import { colors } from '../../src/theme';
@@ -66,7 +67,7 @@ export default function DeleteAccountScreen() {
       toast(words.done);
       router.dismissTo('/');
     } catch (error) {
-      if (!isReverificationCancelledError(error)) setFailed(words.failed);
+      if (!isReverificationCancelledError(error)) setFailed(words.refusals[codeOf(error) ?? ''] ?? words.failed);
     } finally {
       setBusy(false);
     }

@@ -73,7 +73,7 @@ export const hubChannels = {
     action: 'Delete channel',
     title: (name: string) => `Delete “${name}”?`,
     body: 'Its videos, subscribers and figures are deleted with it. This can’t be undone.',
-    passes: 'Its passes are deleted too, and the people who bought them lose access.',
+    passes: 'Its passes are deleted too. If customers hold one, the channel can’t be deleted.',
     type: (name: string) => `Type “${name}” to confirm`,
     failed: `The channel wasn’t deleted. ${common.tryAgainLater}`,
     done: (name: string) => `“${name}” deleted`,

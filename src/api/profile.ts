@@ -27,6 +27,20 @@ export const getWatchHistory = async (): Promise<WatchHistoryEntry[]> => {
   return response.data.data ?? [];
 };
 
+/**
+ * Erases the account and all it holds, for good. Refused while customers hold its passes (409).
+ * Resolves with Clerk's own body when the person must first prove who they are: `useReverification` reads it.
+ */
+export const deleteMyAccount = async (): Promise<unknown> => {
+  try {
+    return (await api.delete('/api/v1/profile')).data;
+  } catch (error) {
+    const answer = (error as { response?: { data?: { clerk_error?: unknown } } }).response?.data;
+    if (answer?.clerk_error) return answer;
+    throw error;
+  }
+};
+
 /** A new invite code: the old one stops working. */
 export const rotateMyReferralCode = async (): Promise<void> => {
   await api.post('/api/v1/referrals/referrals/generate', { rotate: true });

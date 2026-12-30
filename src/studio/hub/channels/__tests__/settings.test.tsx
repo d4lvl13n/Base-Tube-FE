@@ -355,6 +355,14 @@ describe('deleting', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Nina cooks' })).toBeInTheDocument();
     expect(await screen.findByText('“Nina Bold” deleted')).toBeInTheDocument();
   });
+  it('says why a channel whose passes customers hold stays', async () => {
+    mocks.deleteChannel.mockRejectedValue({ response: { status: 409, data: { success: false, error: { code: 'CHANNEL_HAS_PASS_HOLDERS', message: 'server text' } } } });
+    show('/creator-hub/channels/1');
+    const dialog = await ask();
+    fireEvent.change(dialog.getByRole('textbox'), { target: { value: 'Nina Bold' } });
+    fireEvent.click(dialog.getByRole('button', { name: 'Delete channel' }));
+    expect(await dialog.findByRole('alert')).toHaveTextContent('Customers hold passes of this channel');
+  });
   it('stays on the question when it fails', async () => {
     mocks.deleteChannel.mockRejectedValue({ response: { status: 500 } });
     show('/creator-hub/channels/1');

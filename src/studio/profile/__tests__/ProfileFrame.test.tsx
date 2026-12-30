@@ -8,6 +8,7 @@ let mockByEmail = true;
 jest.mock('../useAccount', () => ({ useSignedInByEmail: () => mockByEmail }));
 jest.mock('../../shell/AccountMenu', () => ({ AccountMenu: () => null }));
 jest.mock('@clerk/clerk-react', () => ({ UserProfile: () => <p>the sign-in settings</p> }));
+jest.mock('../account/DeleteAccount', () => ({ DeleteAccount: () => null }));
 jest.mock('../../auth/clerkLook', () => ({ clerkAccountLook: () => ({}) }));
 
 const width = (value: number) => Object.defineProperty(window, 'innerWidth', { writable: true, configurable: true, value });

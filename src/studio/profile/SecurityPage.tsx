@@ -5,6 +5,7 @@ import { clerkAccountLook } from '../auth/clerkLook';
 import { profile } from '../copy/profile';
 import { PageArea } from '../shell/AppFrame';
 import { Page, PageHeader } from '../ui';
+import { DeleteAccount } from './account/DeleteAccount';
 import { PROFILE } from './nav';
 import { useSignedInByEmail } from './useAccount';
 
@@ -17,6 +18,7 @@ export default function SecurityPage() {
       <Page width="narrow">
         <PageHeader title={profile.security.title} />
         <UserProfile routing="hash" appearance={clerkAccountLook()} />
+        <DeleteAccount className="mt-10 border-t border-st-line pt-6" />
       </Page>
     </PageArea>
   );

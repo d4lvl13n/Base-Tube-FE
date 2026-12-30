@@ -208,11 +208,23 @@ export const profile = {
     title: 'Email and security',
   },
 
+  removal: {
+    action: 'Delete account',
+    title: 'Delete your account?',
+    body: 'Your profile, channels, videos, thumbnails, credits and passes are deleted, and a paid plan stops. This can’t be undone.',
+    type: 'Type “delete” to confirm',
+    word: 'delete',
+    done: 'Your account is deleted',
+    failed: `Your account wasn’t deleted. ${common.tryAgainLater}`,
+  },
+
   /** Why the server refused something, by the code of its answer. */
   codes: {
     INVALID_FILE_TYPE: 'Use a JPEG, PNG or WebP image.',
     PROFILE_IMAGE_UPLOAD_FAILED: 'The picture couldn’t be uploaded. Your profile wasn’t saved. Try again in a moment.',
     USER_NOT_FOUND: 'Your account couldn’t be found. Sign out, then sign in again.',
+    ACCOUNT_HAS_PASS_HOLDERS: 'Customers hold your passes or are buying one, so your account can’t be deleted here. Write to hello@base.tube.',
+    ACCOUNT_DELETION_PENDING: 'Your account isn’t deleted yet. Try again in a few minutes.',
     UNAUTHORIZED: 'Your session has ended. Sign in again, then try again.',
   } as Record<string, string>,
 } as const;

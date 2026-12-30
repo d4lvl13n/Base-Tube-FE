@@ -109,7 +109,8 @@ export function clerkLook({ withSocialButtons = true, withSwitch = true }: { wit
 /**
  * Clerk's account page in the Studio's look: its two parts are tabs on top, its sections stand on
  * the page. What Base.Tube keeps itself (the username, the picture, the wallet) is on the profile
- * page: it is hidden here, so each thing has one place.
+ * page: it is hidden here, so each thing has one place. Clerk's own "Delete account" is hidden too:
+ * it would remove the sign-in without asking our server, which refuses while customers hold passes.
  */
 export function clerkAccountLook(): ClerkAppearance {
   return {
@@ -142,6 +143,7 @@ export function clerkAccountLook(): ClerkAppearance {
       profileSection__profile: hidden,
       profileSection__username: hidden,
       profileSection__web3Wallets: hidden,
+      profileSection__danger: hidden,
       actionCard: { border: 0, borderRadius: '0.75rem', boxShadow: 'none', backgroundColor: 'var(--st-fill)' },
       badge: { border: 0, boxShadow: 'none', borderRadius: '0.375rem', backgroundColor: 'var(--st-fill-hover)', color: ink('fg-2') },
       formFieldLabel: label,

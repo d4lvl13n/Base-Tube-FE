@@ -5,6 +5,7 @@ import { deleteChannel } from '../../../api/channel';
 import type { Channel } from '../../../types/channel';
 import { hubChannels } from '../../copy/hubChannels';
 import { Button, ConfirmDialog, toast } from '../../ui';
+import { hubError } from '../hubError';
 import { PASSES_OPEN } from '../nav';
 import { CHANNELS } from './addresses';
 import { dropChannel } from './channelCache';
@@ -39,7 +40,7 @@ export function DeleteChannel({ channel }: { channel: Channel }) {
         type={{ label: text.type(name), word: name }}
         action={text.action}
         onConfirm={remove}
-        failed={text.failed}
+        failed={(reason) => hubError(reason, text.failed)}
       />
     </>
   );

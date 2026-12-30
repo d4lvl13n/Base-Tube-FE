@@ -150,6 +150,9 @@ export const copy = {
     action: 'Delete account', confirmTitle: 'Delete your account?', confirmBody: 'This can’t be undone.',
     checkTitle: 'Check it’s you', checkPassword: 'Enter your password to delete your account.', checkCode: (email: string) => `Enter the code we sent to ${email} to delete your account.`,
     done: 'Your account is deleted', failed: `Your account wasn’t deleted. ${later}`,
+    refusals: {
+      ACCOUNT_HAS_PASS_HOLDERS: 'People hold passes you made, so your account can’t be deleted here. Write to hello@base.tube.',
+    } as Record<string, string>,
     impossible: `We couldn’t check it’s you here. Write to support@base.tube to delete your account.`,
   },
   suspended: {

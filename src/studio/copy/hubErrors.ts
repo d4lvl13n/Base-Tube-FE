@@ -9,6 +9,8 @@ export const hubErrors = {
   ourSide: 'Something went wrong on our side. Try again in a moment.',
 
   codes: {
+    CHANNEL_HAS_PASS_HOLDERS: 'Customers hold passes of this channel or are buying one, so it can’t be deleted. Write to hello@base.tube.',
+
     // Passes: their sales
     PASS_NOT_FOUND: 'This pass isn’t in your account.',
     SALE_NOT_STARTED: 'This pass isn’t published yet, so it has no sales to pause.',

@@ -41,7 +41,8 @@ export function createProfileApi(http: AxiosInstance) {
 
     /**
      * `DELETE /api/v1/profile` (auth) — erases the account and all it holds, for good. Answers 403 with
-     * a `clerk_error` body when the person must first prove who they are (Clerk's reverification).
+     * a `clerk_error` body when the person must first prove who they are (Clerk's reverification),
+     * and 409 `ACCOUNT_HAS_PASS_HOLDERS` while people hold passes they made: nothing is deleted.
      */
     async deleteAccount(): Promise<void> {
       // Everything is erased before the answer: it can take longer than a read.
