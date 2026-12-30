@@ -38,6 +38,15 @@ export function createProfileApi(http: AxiosInstance) {
       });
       return res.data.data;
     },
+
+    /**
+     * `DELETE /api/v1/profile` (auth) — erases the account and all it holds, for good. Answers 403 with
+     * a `clerk_error` body when the person must first prove who they are (Clerk's reverification).
+     */
+    async deleteAccount(): Promise<void> {
+      // Everything is erased before the answer: it can take longer than a read.
+      await http.delete('/api/v1/profile', { timeout: 120_000 });
+    },
   };
 }
 

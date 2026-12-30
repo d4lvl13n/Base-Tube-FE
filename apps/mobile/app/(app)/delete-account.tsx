@@ -5,6 +5,7 @@ import { useAuth, useReverification, useSession, useUser } from '@clerk/clerk-ex
 import { isReverificationCancelledError } from '@clerk/clerk-react/errors';
 import { useTry } from '../../src/auth/useTry';
 import { copy } from '../../src/copy';
+import { api } from '../../src/lib/client';
 import { haptics } from '../../src/lib/haptics';
 import { queryClient } from '../../src/lib/query';
 import { colors } from '../../src/theme';
@@ -14,6 +15,17 @@ const words = copy.removal;
 
 /** The accounts service wants to be sure who asks: what it needs, and what to tell it. */
 interface Check { strategy: 'password' | 'email_code'; email?: string; complete: () => void; cancel: () => void }
+
+/** The server erases everything. When it first wants to know who is there, its answer goes to Clerk. */
+async function askDeletion() {
+  try {
+    return await api.profile.deleteAccount();
+  } catch (error) {
+    const answer = (error as { response?: { data?: { clerk_error?: unknown } } }).response?.data;
+    if (answer?.clerk_error) return answer;
+    throw error;
+  }
+}
 
 export default function DeleteAccountScreen() {
   const { user } = useUser();
@@ -40,7 +52,7 @@ export default function DeleteAccountScreen() {
       }
     })();
   }, [session]);
-  const remove = useReverification(() => user!.delete(), { onNeedsReverification: askWho });
+  const remove = useReverification(askDeletion, { onNeedsReverification: askWho });
 
   const run = async () => {
     setFailed(null);
@@ -88,6 +100,8 @@ function CheckSheet({ check, onDone, onCancel }: { check: Check | null; onDone: 
       const { status } = await session!.attemptFirstFactorVerification(byPassword ? { strategy: 'password', password: answer } : { strategy: 'email_code', code: answer.trim() });
       if (status !== 'complete') return setError(words.impossible);
       setAnswer('');
+      // The next request must carry the check that was just passed.
+      await session!.getToken({ skipCache: true });
       onDone();
     });
   };

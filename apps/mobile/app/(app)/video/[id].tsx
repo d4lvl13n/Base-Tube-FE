@@ -13,15 +13,15 @@ import { plainText, shortDay, timeAgo } from '../../../src/lib/format';
 import { haptics } from '../../../src/lib/haptics';
 import { channelHref, channelKey, coverOf, faceOf, once, type SiteVideo } from '../../../src/site/content';
 import { linesOf } from '../../../src/site/places';
-import { useKeptUrl } from '../../../src/site/playback';
+import { ADDRESS_LIFE_MS, useKeptUrl } from '../../../src/site/playback';
 import { PartTitle, Rail, VideoCard } from '../../../src/site/Rail';
 import { Rising, type RisingHandle } from '../../../src/site/Rising';
-import { SubscribeButton } from '../../../src/site/SubscribeButton';
+import { SubscribeButton, useStanding } from '../../../src/site/SubscribeButton';
 import { VideoLine } from '../../../src/site/Tile';
 import { goOn, useWide, WallEnd } from '../../../src/site/Wall';
 import { colors, GUTTER, radius } from '../../../src/theme';
 import { Avatar, Button, EmptyState, FloatingBack, LoadError, Skeleton, Txt } from '../../../src/ui';
-import { Comments, useComments, useMe } from '../../../src/watch/Comments';
+import { Comments, useComments } from '../../../src/watch/Comments';
 import { Panel } from '../../../src/watch/Panel';
 import { Player, usePlayerHeight } from '../../../src/watch/Player';
 import { ReportSheet, type ReportTarget } from '../../../src/watch/ReportSheet';
@@ -37,10 +37,11 @@ export default function VideoScreen() {
   const { top } = useSafeAreaInsets();
   const playerHeight = usePlayerHeight();
   const video = useQuery({ queryKey: ['video', id], queryFn: () => api.videos.getById(id), enabled: Boolean(id) });
-  if (video.data) return <Watch key={id} id={id} video={video.data} />;
+  const expired = video.isFetching && Date.now() - video.dataUpdatedAt > ADDRESS_LIFE_MS;
+  if (video.data && !expired) return <Watch key={id} id={id} video={video.data} onReadAgain={video.refetch} />;
   return (
     <View style={styles.page}>
-      {video.isPending ? (
+      {video.isPending || expired ? (
         <View accessible accessibilityLabel={copy.common.loading} style={{ paddingTop: top }}>
           <Skeleton style={{ height: playerHeight, borderRadius: 0 }} />
           <View style={styles.places}><Skeleton style={styles.placeTitle} /><Skeleton style={styles.placeChannel} /></View>
@@ -58,7 +59,7 @@ export default function VideoScreen() {
 }
 
 /** The video stays on top, its words under it, everything one can do in the wheel, and the others rise. */
-function Watch({ id, video }: { id: string; video: Video }) {
+function Watch({ id, video, onReadAgain }: { id: string; video: Video; onReadAgain: () => Promise<unknown> }) {
   const router = useRouter();
   const wide = useWide();
   const { top, bottom } = useSafeAreaInsets();
@@ -75,15 +76,16 @@ function Watch({ id, video }: { id: string; video: Video }) {
   const closeReport = useCallback(() => setReport(null), []);
   const whenSignedIn = useWhenSignedIn();
   const { liked, toggle } = useLike(id);
-  const url = useKeptUrl(id, video);
-  const me = useMe();
+  // Each try starts from a new address and a new player.
+  const [attempt, setAttempt] = useState(0);
+  const url = useKeptUrl(`${id}/${attempt}`, video);
+  const retry = async () => { await onReadAgain(); setAttempt((n) => n + 1); };
   const comments = useComments(id).data?.pages[0].totalComments ?? video.comment_count ?? 0;
 
   const { channel } = video;
   const title = video.title || copy.untitled;
   const about = plainText(video.description);
-  // The video does not say who owns it; the person's own channels do.
-  const mine = Boolean(me.data?.channels?.some((own) => String(own.id) === String(video.channel_id ?? channel?.id)));
+  const mine = useStanding(channel).owner;
 
   // The next videos always show at the bottom of the screen.
   const stageHeight = Math.min(playerEnd + wordsHeight, screen - 84);
@@ -138,7 +140,7 @@ function Watch({ id, video }: { id: string; video: Video }) {
                       {channel.subscribers_count > 0 && <Txt size="sm" tone="fg3" figures>{copy.subscribers(channel.subscribers_count)}</Txt>}
                     </View>
                   </Pressable>
-                  <SubscribeButton key={channelKey(channel)} channel={{ ...channel, isOwner: mine }} />
+                  <SubscribeButton key={channelKey(channel)} channel={channel} />
                 </View>
               )}
               <View style={styles.facts}>
@@ -163,7 +165,7 @@ function Watch({ id, video }: { id: string; video: Video }) {
         onEnd={goOn(trending)}
         bottom={bottom + 110}
       />
-      <Player id={id} url={url} cover={coverOf(video)} scroll={scroll} touches={touches} docked={gone && playing && !openPanel} onPlaying={setPlaying} onReturn={() => page.current?.toTop()} />
+      <Player key={attempt} id={id} url={url} onRetry={retry} cover={coverOf(video)} scroll={scroll} touches={touches} docked={gone && playing && !openPanel} onPlaying={setPlaying} onReturn={() => page.current?.toTop()} />
       {/* The clock stays on black while the page goes by. */}
       <View pointerEvents="none" style={[styles.status, { height: top }]} />
       <FloatingBack low />

@@ -7,7 +7,7 @@ import { copy } from '../copy';
 import { STATUS_INTERVAL_MS, useViewTracking } from '../hooks/useViewTracking';
 import { useSound } from '../site/playback';
 import { colors, floatShadow, radius } from '../theme';
-import { drawer, IconButton, Picture, Txt } from '../ui';
+import { Button, drawer, IconButton, Picture, Txt } from '../ui';
 import { WHEEL } from './Wheel';
 
 const words = copy.watch;
@@ -26,11 +26,13 @@ export interface PlayerProps {
   /** The page hides the place of the player, and the video goes on: it goes on in the corner. */
   docked: boolean;
   onPlaying: (playing: boolean) => void;
+  /** Reads the video again, then starts a new player. */
+  onRetry: () => Promise<void>;
   onReturn: () => void;
 }
 
 /** The video, above the page. The page pushes it away when it is stopped. */
-export function Player({ id, url, cover, scroll, touches, docked, onPlaying, onReturn }: PlayerProps) {
+export function Player({ id, url, cover, scroll, touches, docked, onPlaying, onRetry, onReturn }: PlayerProps) {
   const { top, bottom } = useSafeAreaInsets();
   const { width, height: screen } = useWindowDimensions();
   const height = usePlayerHeight();
@@ -40,6 +42,7 @@ export function Player({ id, url, cover, scroll, touches, docked, onPlaying, onR
   const dock = useRef(new Animated.Value(0)).current;
   // A file that does not play is said, not left black.
   const [broken, setBroken] = useState(false);
+  const [retrying, setRetrying] = useState(false);
   const playable = url !== null && !broken;
   useSound();
 
@@ -84,7 +87,7 @@ export function Player({ id, url, cover, scroll, touches, docked, onPlaying, onR
       ) : (
         <Picture src={cover} style={styles.fill} />
       )}
-      {!playable && <View style={styles.message}><Txt weight="medium" center>{words.notPlayable}</Txt></View>}
+      {!playable && <View style={styles.message}><Txt weight="medium" center>{words.notPlayable}</Txt><Button label={copy.common.retry} loading={retrying} onPress={() => { setRetrying(true); void onRetry(); }} /></View>}
       {docked && (
         <>
           <Pressable accessibilityRole="button" accessibilityLabel={words.backToVideo} style={StyleSheet.absoluteFill} onPress={onReturn} />
@@ -99,6 +102,6 @@ const styles = StyleSheet.create({
   player: { position: 'absolute', left: 0, zIndex: 20, backgroundColor: colors.black, overflow: 'hidden' },
   docked: { borderRadius: radius.sheet, overflow: 'visible', ...floatShadow },
   fill: { width: '100%', height: '100%' },
-  message: { ...StyleSheet.absoluteFillObject, alignItems: 'center', justifyContent: 'center', padding: 24, backgroundColor: colors.scrim },
+  message: { ...StyleSheet.absoluteFillObject, alignItems: 'center', justifyContent: 'center', gap: 14, padding: 24, backgroundColor: colors.scrim },
   stop: { position: 'absolute', top: -16, right: -8 },
 });

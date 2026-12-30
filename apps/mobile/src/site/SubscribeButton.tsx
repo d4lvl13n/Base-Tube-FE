@@ -25,19 +25,27 @@ function remember(queryClient: QueryClient, id: SiteChannel['id'], follow: boole
   queryClient.setQueriesData<{ channel?: FollowedChannel }>({ queryKey: ['video'] }, (old) => (old?.channel ? { ...old, channel: patch(old.channel) } : old));
 }
 
+/** What the person is to a channel. A video does not say it of its channel: the channel does. */
+export function useStanding(channel?: FollowedChannel) {
+  const unsaid = useMember() && Boolean(channel) && channel?.isSubscribed === undefined;
+  const said = useQuery({
+    queryKey: ['followed', String(channel?.id)],
+    queryFn: async (): Promise<FollowedChannel> => (await api.channels.overview(channel!.id, 1)).data.channel,
+    enabled: unsaid,
+  });
+  return {
+    pending: unsaid && said.isPending,
+    owner: channel?.isOwner ?? said.data?.isOwner ?? false,
+    follows: channel?.isSubscribed ?? said.data?.isSubscribed ?? false,
+  };
+}
+
 /** Follow a channel, or stop. The button answers at once; a refusal puts it back. */
 export function SubscribeButton({ channel, style }: { channel: FollowedChannel; style?: StyleProp<ViewStyle> }) {
   const queryClient = useQueryClient();
   const whenSignedIn = useWhenSignedIn();
   const [asked, setAsked] = useState<boolean | null>(null);
-  const member = useMember();
-  // A video does not say whether the person follows its channel: the channel does.
-  const unsaid = member && channel.isSubscribed === undefined;
-  const said = useQuery({
-    queryKey: ['followed', String(channel.id)],
-    queryFn: async (): Promise<FollowedChannel> => (await api.channels.overview(channel.id, 1)).data.channel,
-    enabled: unsaid,
-  });
+  const { pending, owner, follows } = useStanding(channel);
   const change = useMutation({
     // The server takes the number of the channel here, not its handle.
     mutationFn: (follow: boolean) => (follow ? api.channels.subscribe(channel.id) : api.channels.unsubscribe(channel.id)),
@@ -49,11 +57,11 @@ export function SubscribeButton({ channel, style }: { channel: FollowedChannel; 
       void queryClient.invalidateQueries({ queryKey: ['subscribed'] });
     },
   });
-  if (channel.isOwner ?? said.data?.isOwner) return null;
-  const on = asked ?? channel.isSubscribed ?? Boolean(said.data?.isSubscribed);
+  if (owner) return null;
+  const on = asked ?? follows;
   return (
     <Button
-      loading={unsaid && said.isPending}
+      loading={pending}
       variant={on ? 'secondary' : 'solid'}
       label={on ? copy.subscribe.done : copy.subscribe.action}
       accessibilityLabel={on ? copy.subscribe.stop(channel.name) : copy.subscribe.to(channel.name)}

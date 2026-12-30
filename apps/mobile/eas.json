@@ -29,6 +29,13 @@
         "EXPO_PUBLIC_API_URL": "https://beta.base.tube",
         "EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY": "pk_live_Y2xlcmsuYmFzZS50dWJlJA"
       }
+    },
+    "production-simulator": {
+      "extends": "production",
+      "autoIncrement": false,
+      "ios": {
+        "simulator": true
+      }
     }
   },
   "submit": {

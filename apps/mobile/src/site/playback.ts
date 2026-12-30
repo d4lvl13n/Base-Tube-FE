@@ -18,13 +18,23 @@ export function playableUrl(video?: Sources | null): string | null {
   return video?.video_path ? `${API_BASE_URL}/${video.video_path}` : null;
 }
 
+/** Pages of videos stack: the sound goes back to normal only when the last player is gone. */
+let players = 0;
+
 /** A video is heard even when the phone is on silent, and it stops the music of another app. */
 export function useSound() {
   useEffect(() => {
-    void Audio.setAudioModeAsync({ playsInSilentModeIOS: true, interruptionModeIOS: InterruptionModeIOS.DoNotMix }).catch(() => undefined);
-    return () => { void Audio.setAudioModeAsync({ playsInSilentModeIOS: false, interruptionModeIOS: InterruptionModeIOS.MixWithOthers }).catch(() => undefined); };
+    players += 1;
+    if (players === 1) void Audio.setAudioModeAsync({ playsInSilentModeIOS: true, interruptionModeIOS: InterruptionModeIOS.DoNotMix }).catch(() => undefined);
+    return () => {
+      players -= 1;
+      if (players === 0) void Audio.setAudioModeAsync({ playsInSilentModeIOS: false, interruptionModeIOS: InterruptionModeIOS.MixWithOthers }).catch(() => undefined);
+    };
   }, []);
 }
+
+/** The address of a file works for 24 hours. A video read longer ago than this is read again first. */
+export const ADDRESS_LIFE_MS = 12 * 60 * 60 * 1000;
 
 /** The address of a file is signed again at each read. The one that is playing is kept. */
 export function useKeptUrl(id: string, video?: Sources | null): string | null {

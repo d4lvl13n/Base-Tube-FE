@@ -41,15 +41,16 @@ export function useSocial() {
     setError(null);
     setBusy(kind);
     try {
-      const { createdSessionId, setActive, signUp } = kind === 'apple'
-        ? await startAppleAuthenticationFlow()
-        : await startSSOFlow({ strategy: 'oauth_google', redirectUrl: Linking.createURL('/(app)') });
+      const google = kind === 'google' ? await startSSOFlow({ strategy: 'oauth_google', redirectUrl: Linking.createURL('/(app)') }) : null;
+      // A closed window answers with whatever sign-up was left unfinished before.
+      if (google && google.authSessionResult?.type !== 'success') return;
+      const { createdSessionId, setActive, signUp } = google ?? await startAppleAuthenticationFlow();
       if (createdSessionId && setActive) {
         await setActive({ session: createdSessionId });
         // An account that was just created has no name yet.
         if (signUp?.createdSessionId === createdSessionId && !signUp.username) router.replace('/(auth)/username');
         else finish();
-      } else if (signUp?.status === 'missing_requirements') {
+      } else if (signUp?.status === 'missing_requirements' && signUp.missingFields.includes('username') && !signUp.unverifiedFields.length) {
         router.replace('/(auth)/username');
       }
     } catch (reason) {
