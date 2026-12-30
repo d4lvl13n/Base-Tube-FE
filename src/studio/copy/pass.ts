@@ -88,7 +88,8 @@ export const pass = {
   },
 
   watch: {
-    others: 'In this pass',
+    yours: 'Your other passes',
+    sameCreator: (name: string) => `More passes from ${name}`,
     playing: 'Playing',
     locked: 'Not open to you',
     failed: watch.player.failed,

@@ -1,10 +1,10 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Navigate, useParams } from 'react-router-dom';
+import { Link, Navigate, useParams } from 'react-router-dom';
 import { ChevronUp, X } from 'lucide-react';
 import { usePassDetails } from '../../../hooks/usePass';
+import { useChannelOverview } from '../../../hooks/useChannelOverview';
 import { getPlaybackErrorMessage, PlaybackError, usePlayToken, type StorageTier } from '../../../hooks/usePlayToken';
 import type { Pass, PassVideo } from '../../../types/pass';
-import { descriptionToPlainText } from '../../../utils/descriptionText';
 import { pass as copy } from '../../copy/pass';
 import { site } from '../../copy/site';
 import { watch } from '../../copy/watch';
@@ -18,10 +18,12 @@ import { useViewport } from '../../useViewport';
 import { Dock } from '../Dock';
 import { RisingSheet } from '../RisingSheet';
 import { toTop } from '../scroll';
+import { SubscribeButton } from '../SubscribeButton';
 import { StageDim, useRise, useTallWindow } from '../useStage';
 import { Description } from '../watch/Description';
+import { AfterPass } from './AfterPass';
 import { PassPlayer } from './PassPlayer';
-import { PassCreator, passTitle } from './PassStage';
+import { channelOf, PassCreator, passTitle } from './PassStage';
 import { PassVideos, videoTitle } from './PassVideos';
 
 const words = copy.watch;
@@ -105,8 +107,9 @@ function PassWatchStage({ pass, video, onChoose }: { pass: Pass; video: PassVide
   }, []);
 
   const several = pass.videos.length > 1;
-  const about = descriptionToPlainText(pass.description ?? undefined).trim();
-  const more = several || Boolean(about);
+  // Whether the person follows the creator, and what else the creator published.
+  const maker = channelOf(pass);
+  const { channel, videos: siblings } = useChannelOverview(maker?.handle || (maker?.id ? String(maker.id) : undefined));
   const at = pass.videos.findIndex(({ id }) => id === video.id);
   const following = pass.videos.slice(at + 1).find(({ has_access: open }) => open !== false);
   const next = following && { title: videoTitle(following), play: () => { onChoose(following.id, { push: true }); toStage(); } };
@@ -117,7 +120,7 @@ function PassWatchStage({ pass, video, onChoose }: { pass: Pass; video: PassVide
   const heading = (
     <div className="min-w-0">
       <h1 className={cn('line-clamp-2 font-semibold text-st-fg', tall ? 'text-heading' : 'text-heading xl:text-display')}>{video.title || passTitle(pass)}</h1>
-      <PassCreator pass={pass} className="mt-3" />
+      <PassCreator pass={pass} className="mt-3">{channel && <SubscribeButton channel={channel} />}</PassCreator>
     </div>
   );
 
@@ -130,7 +133,7 @@ function PassWatchStage({ pass, video, onChoose }: { pass: Pass; video: PassVide
         className={cn(
           'sticky top-[var(--st-page-sticky)]',
           // Under the picture there is room for what follows to show its top.
-          tall && more ? 'h-[min(calc(var(--st-page-height)-5rem),calc(56.25vw+14rem))]' : 'h-[var(--st-page-height)]',
+          tall ? 'h-[min(calc(var(--st-page-height)-5rem),calc(56.25vw+14rem))]' : 'h-[var(--st-page-height)]',
           docked ? 'pointer-events-none z-20' : 'bg-st-well',
           tall && 'flex flex-col',
           tall && !phone && 'pt-[4.75rem]',
@@ -154,19 +157,20 @@ function PassWatchStage({ pass, video, onChoose }: { pass: Pass; video: PassVide
         {tall ? <div className={cn('min-h-0 px-4 pt-4 sm:px-6', docked && 'invisible')}>{heading}</div> : (
           <>
             <div className={cn('pointer-events-none absolute bottom-[5.5rem] left-6 right-40 [&_a]:pointer-events-auto', floating, (quiet || docked) && 'invisible opacity-0')}>{heading}</div>
-            {more && <Button variant="ghost" size="sm" onClick={toMore} className={cn('absolute bottom-3 left-1/2 z-10 -translate-x-1/2 text-st-fg', floating, (quiet || docked) && away)}><ChevronUp aria-hidden="true" />{several ? watch.next.label : copy.sale.about}</Button>}
+            <Button variant="ghost" size="sm" onClick={toMore} className={cn('absolute bottom-3 left-1/2 z-10 -translate-x-1/2 text-st-fg', floating, (quiet || docked) && away)}><ChevronUp aria-hidden="true" />{watch.next.label}</Button>
           </>
         )}
         {!docked && <StageDim />}
       </div>
 
-      {more && (
-        <RisingSheet ref={rise} label={passTitle(pass)}>
-          <h2 className="mb-4 break-words text-heading font-semibold text-st-fg">{passTitle(pass)}</h2>
+      <RisingSheet ref={rise} label={watch.next.label} className="space-y-12">
+        <section>
+          <h2 className="mb-4 break-words text-heading font-semibold text-st-fg"><Link to={publicPassPath(pass)} className="rounded-sm underline-offset-4 hover:underline">{passTitle(pass)}</Link></h2>
           <Description content={pass.description} className={several ? 'mb-8' : undefined} />
           {several && <PassVideos pass={pass} open playing={video.id} onChoose={toStage} />}
-        </RisingSheet>
-      )}
+        </section>
+        <AfterPass pass={pass} channel={channel} siblings={siblings} />
+      </RisingSheet>
     </div>
   );
 }

@@ -112,7 +112,7 @@ under a header, no row of round category buttons. Each page keeps one idea of it
 | One channel | its picture fills the top; its videos rise over it |
 | Search | the words are the title of the page, corrected in place |
 | A pass on sale | its picture fills the window with its title and price; its videos rise over it; paying opens beside the picture |
-| Watching a pass | the video page, with the other videos of the pass in place of the site's |
+| Watching a pass | the video page; what rises is the pass first, then the person's other passes, its creator's, then the site |
 | Just paid | the picture of the pass and one button: Watch |
 | Leaderboard | a podium, then the others |
 | Sign-in, sign-up | the form, beside the video the person was about to watch |

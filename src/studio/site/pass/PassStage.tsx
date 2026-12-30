@@ -42,14 +42,17 @@ export function PassStage({ pass, tall, beside = false, title, children }: PassS
   );
 }
 
-/** Who made the pass. */
-export function PassCreator({ pass, className }: { pass: Pass; className?: string }) {
+/** Who made the pass, and what stands beside the name. */
+export function PassCreator({ pass, className, children }: { pass: Pass; className?: string; children?: React.ReactNode }) {
   const channel = channelOf(pass);
   if (!channel?.name) return null;
   return (
-    <Link to={channelAddress(channel)} className={cn('flex w-fit min-w-0 max-w-full items-center gap-2.5 rounded-lg text-ui font-medium text-st-fg underline-offset-2 hover:underline', className)}>
-      <Avatar src={faceOf(channel)} name={channel.name} className="size-9 text-ui" /><span className="truncate">{channel.name}</span>
-    </Link>
+    <div className={cn('flex min-w-0 items-center gap-4', className)}>
+      <Link to={channelAddress(channel)} className="flex min-w-0 items-center gap-2.5 rounded-lg text-ui font-medium text-st-fg underline-offset-2 hover:underline">
+        <Avatar src={faceOf(channel)} name={channel.name} className="size-9 text-ui" /><span className="truncate">{channel.name}</span>
+      </Link>
+      {children}
+    </div>
   );
 }
 

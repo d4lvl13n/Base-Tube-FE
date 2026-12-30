@@ -12,10 +12,11 @@ const words = watch.next;
 const LINE = 5;
 
 /** The other videos, which rise over the one playing: the same channel first, then what people watch. */
-export function MoreVideos({ videoId, channel, siblings }: { videoId: number; channel?: Pick<Channel, 'name'>; siblings: readonly Video[] }) {
+export function MoreVideos({ videoId, channel, siblings }: { /** The one playing, when it is one of the site's. */ videoId?: number; channel?: Pick<Channel, 'name'>; siblings: readonly Video[] }) {
   const { data, isPending, isFetching, isFetchingNextPage, isFetchNextPageError, hasNextPage, fetchNextPage, refetch } = useDiscoveryFeed({ sort: 'trending', timeFrame: 'all', limit: 24 });
-  const same = once(siblings, [videoId]).slice(0, LINE);
-  const others = once(data?.pages.flatMap((page) => page.data) ?? [], [videoId, ...same.map(({ id }) => id)]);
+  const playing = videoId === undefined ? [] : [videoId];
+  const same = once(siblings, playing).slice(0, LINE);
+  const others = once(data?.pages.flatMap((page) => page.data) ?? [], [...playing, ...same.map(({ id }) => id)]);
   return (
     <div className="space-y-12">
       {channel && same.length > 0 && (
