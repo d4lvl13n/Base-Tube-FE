@@ -88,6 +88,21 @@ export const profile = {
     resellThis: (title: string) => `Resell “${title}”`,
     resellFrom: (day: string) => `You can resell it from ${day}`,
     resellFromOrSoldOut: (day: string) => `You can resell it from ${day}, or once every pass is sold`,
+    tabs: { label: 'My passes', passes: 'Passes', discussions: 'Discussions' },
+  },
+
+  /** The discussions of all their passes, in one list. */
+  discussions: {
+    filter: 'Filter the discussions',
+    yours: 'Yours',
+    all: 'All',
+    fresh: 'New',
+    open: (title: string) => `Open the discussion of “${title}”`,
+    noneYours: 'You haven’t written in a pass yet',
+    showAll: 'Show all discussions',
+    none: 'No messages in your passes yet',
+    failed: 'Couldn’t load your discussions.',
+    moreFailed: 'Couldn’t load more discussions.',
   },
 
   claim: {

@@ -1,6 +1,6 @@
 import React, { useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { useArrange, useOrderPassFiles, usePassFiles, useRemovePassFile } from '../../../../hooks/usePassSpaceCreator';
+import { useArrange, useEditPassFile, useOrderPassFiles, usePassFiles, useRemovePassFile } from '../../../../hooks/usePassSpaceCreator';
 import { cancelPassUpload, clearUnfinished, retryPassFile, sendPassFiles, usePassUploads } from '../../../../lib/uploads/passFileUploads';
 import type { CreatorFile } from '../../../../types/passSpace';
 import { hubPassSpace } from '../../../copy/hubPassSpace';
@@ -21,6 +21,7 @@ export function PassFiles({ passId, videos }: { passId: string; videos: readonly
   const client = useQueryClient();
   const list = usePassFiles(passId);
   const uploads = usePassUploads(passId);
+  const { mutateAsync: edit } = useEditPassFile(passId);
   const { mutateAsync: remove } = useRemovePassFile(passId);
   const { mutateAsync: saveOrder } = useOrderPassFiles(passId);
   const [refused, setRefused] = useState<string[]>([]);
@@ -68,6 +69,7 @@ export function PassFiles({ passId, videos }: { passId: string; videos: readonly
               <span className="flex flex-col gap-2">
                 <span>{words.info.kinds(data.limits.bytesPerFile)}</span>
                 <span>{words.info.room(data.limits.items, data.limits.bytesPerPass)}</span>
+                <span>{words.info.sale}</span>
                 <span>{words.info.promise}</span>
               </span>
             </InfoTip>
@@ -101,6 +103,7 @@ export function PassFiles({ passId, videos }: { passId: string; videos: readonly
                     first={index === 0}
                     last={index === files.length - 1}
                     onEdit={() => setEditing(file)}
+                    onDescribe={(description) => edit({ fileId: file.id, changes: { description } })}
                     onReplace={() => { target.current = file; replacer.choose(); }}
                     onRemove={() => setRemoving(file)}
                     onMove={(by) => onMove(file, by)}

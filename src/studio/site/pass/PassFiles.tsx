@@ -6,7 +6,7 @@ import type { PublicPassFile, SpaceFile } from '../../../types/passSpace';
 import { common } from '../../copy/common';
 import { pass as copy } from '../../copy/pass';
 import { fileSize } from '../../fileSize';
-import { Badge, Button, IconButton, Menu, MenuItem, Spinner, toast } from '../../ui';
+import { Badge, Button, cn, IconButton, Menu, MenuItem, Spinner, toast } from '../../ui';
 import { ReportDialog } from '../watch/ReportDialog';
 import { download, follow, isSafe, openInTab, waitingTab } from './openFile';
 
@@ -49,7 +49,7 @@ export function PassFiles({ passId, files, videoId, titleOf, own }: PassFilesPro
 
 function FileLine({ passId, file, under, onReport }: { passId: string; file: SpaceFile; under?: string; onReport?: () => void }) {
   const { mutateAsync, isPending } = useOpenPassFile(passId);
-  const { id, kind, name, sizeBytes, isNew } = file;
+  const { id, kind, name, description, sizeBytes, isNew } = file;
   const link = kind === 'link';
 
   const take = async () => {
@@ -70,13 +70,14 @@ function FileLine({ passId, file, under, onReport }: { passId: string; file: Spa
 
   const Icon = link ? ExternalLink : ArrowDownToLine;
   const size = sizeBytes !== null && fileSize(sizeBytes);
-  const label = [link ? words.openLink(name) : words.download(name), isNew && copy.watch.fresh, size].filter(Boolean).join(', ');
+  const label = [link ? words.openLink(name) : words.download(name), description, isNew && copy.watch.fresh, size].filter(Boolean).join(', ');
   return (
     <li className="flex items-center gap-1">
       <button type="button" aria-label={label} aria-busy={isPending || undefined} onClick={() => void take()} className="flex min-h-12 min-w-0 flex-1 items-center gap-3 rounded-lg px-3 py-2 text-left text-ui transition-colors duration-150 hover:bg-st-fill">
         <span className="grid size-5 shrink-0 place-items-center text-st-fg-2">{isPending ? <Spinner className="size-4" /> : <Icon aria-hidden="true" className="size-[1.125rem]" />}</span>
         <span className="min-w-0 flex-1">
           <span className="block truncate font-medium text-st-fg">{name}</span>
+          {description && <span className="mt-0.5 block break-words text-ui-sm text-st-fg-2">{description}</span>}
           {under && <span className="mt-0.5 block truncate text-ui-sm text-st-fg-2">{under}</span>}
         </span>
         {isNew && <Badge>{copy.watch.fresh}</Badge>}
@@ -91,17 +92,26 @@ function FileLine({ passId, file, under, onReport }: { passId: string; file: Spa
   );
 }
 
-/** What comes with the videos, on the sale page: a name and a size, never an address. */
+/** "PDF", from the name of the file; "Link" for a link. */
+const typeOf = ({ kind, name }: PublicPassFile) => (kind === 'link' ? words.link : name.split('.').pop()!.toUpperCase());
+
+/** What comes with the videos, on the sale page: what the creator says of each file, or its name. Never an address. */
 export function IncludedFiles({ files, owned }: { files: readonly PublicPassFile[]; owned: boolean }) {
   return (
     <ul className="grid gap-x-16 lg:grid-cols-2">
-      {files.map(({ name, size_bytes: size }, index) => (
-        <li key={index} className="flex min-h-11 items-center gap-3 text-ui">
-          {!owned && <Lock role="img" aria-label={copy.sale.locked} className="size-4 shrink-0 text-st-fg-3" />}
-          <span className="min-w-0 truncate font-medium text-st-fg">{name}</span>
-          {size !== null && <span className="shrink-0 tabular-nums text-st-fg-2">{fileSize(size)}</span>}
-        </li>
-      ))}
+      {files.map((file, index) => {
+        const { name, description, size_bytes: size } = file;
+        return (
+          <li key={index} className="flex min-h-11 items-start gap-3 py-2.5 text-ui">
+            {!owned && <Lock role="img" aria-label={copy.sale.locked} className="mt-0.5 size-4 shrink-0 text-st-fg-3" />}
+            <span className={cn('min-w-0 font-medium text-st-fg', description ? 'break-words' : 'truncate')}>{description || name}</span>
+            <span className="flex shrink-0 gap-2 tabular-nums text-st-fg-2">
+              {description && <span>{typeOf(file)}</span>}
+              {size !== null && <span>{fileSize(size)}</span>}
+            </span>
+          </li>
+        );
+      })}
     </ul>
   );
 }

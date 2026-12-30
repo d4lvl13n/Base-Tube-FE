@@ -134,6 +134,7 @@ export const pass = {
 
   files: {
     title: 'Files',
+    link: 'Link',
     download: (name: string) => `Download ${name}`,
     openLink: (name: string) => `Open ${name} in a new tab`,
     actions: (name: string) => `More for ${name}`,

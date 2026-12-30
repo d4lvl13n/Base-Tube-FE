@@ -91,7 +91,7 @@ describe('the videos', () => {
 
 describe('the files', () => {
   const file = (id: string, name: string, over: Partial<CreatorFile> = {}): CreatorFile => ({
-    id, kind: 'file', name, sizeBytes: 2_000_000, extension: 'pdf', videoId: null, status: 'ready', url: null, downloads: 0, replacement: null, canRemove: true, addedAt: '2026-01-01', ...over,
+    id, kind: 'file', name, description: null, sizeBytes: 2_000_000, extension: 'pdf', videoId: null, status: 'ready', url: null, downloads: 0, replacement: null, canRemove: true, addedAt: '2026-01-01', ...over,
   });
   const MB = 1024 ** 2;
   const files = (list: CreatorFile[], usage = { items: list.length, bytes: 0 }): CreatorFiles => ({ files: list, usage, limits: { items: 20, bytesPerFile: 500 * MB, bytesPerPass: 2048 * MB, extensions: ['pdf', 'zip'] } });
@@ -150,6 +150,19 @@ describe('the files', () => {
     fireEvent.change(within(edit).getByRole('textbox', { name: 'Name' }), { target: { value: 'Workbook.pdf' } });
     fireEvent.click(within(edit).getByRole('button', { name: 'Save file' }));
     await waitFor(() => expect(server.editPassFile).toHaveBeenCalledWith('gold', 'f1', { name: 'Workbook.pdf' }));
+  });
+
+  it('says what a file is for', async () => {
+    server.getPassFiles.mockResolvedValue(files([file('f1', 'v3.pdf')]));
+    server.editPassFile.mockResolvedValue({ file: file('f1', 'v3.pdf', { description: 'Every setting' }) });
+    show(<PassFiles passId="gold" videos={[]} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Add description: v3.pdf' }));
+    const field = screen.getByRole('textbox', { name: 'Description of v3.pdf' });
+    expect(field).toHaveAttribute('maxlength', '300');
+    fireEvent.change(field, { target: { value: ' Every setting ' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save description' }));
+    await waitFor(() => expect(server.editPassFile).toHaveBeenCalledWith('gold', 'f1', { description: 'Every setting' }));
+    await waitFor(() => expect(screen.queryByRole('textbox')).not.toBeInTheDocument());
   });
 });
 

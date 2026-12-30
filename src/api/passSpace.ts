@@ -5,6 +5,7 @@ import type {
   DiscussionThread,
   EmailsState,
   MessageResult,
+  MyDiscussions,
   OpenedFile,
   PassSpace,
   PassSpaceErrorCode,
@@ -21,6 +22,10 @@ export const passSpaceApi = {
   /** The page in one request. */
   get: (passId: string) => answer<PassSpace>(api.get(at(passId))),
   setEmails: (passId: string, on: boolean) => answer<EmailsState>(api.put(at(passId, '/emails'), { on })),
+
+  /** Of all the passes the person holds. */
+  mine: (filter: MyDiscussions['filter'], cursor?: string) => answer<MyDiscussions>(api.get('/api/v1/pass-space/discussions', { params: { filter, ...(cursor && { cursor }) } })),
+  readMine: (at: string) => answer<{ read: true }>(api.post('/api/v1/pass-space/discussions/read', { at })),
 
   threads: (passId: string, cursor?: string) => answer<DiscussionPage>(api.get(at(passId, '/discussion'), { params: cursor ? { cursor } : {} })),
   /** The whole thread of a message, whether it started it or answers in it. */

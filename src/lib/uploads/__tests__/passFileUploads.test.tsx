@@ -16,7 +16,7 @@ const server = api as jest.Mocked<typeof api>;
 const put = putPart as jest.Mock;
 const refused = (status: number, code: string) => ({ response: { status, data: { error: { code, message: code } } } });
 const line = (over: Partial<CreatorFile> = {}): CreatorFile => ({
-  id: 'f1', kind: 'file', name: 'Course.zip', sizeBytes: 10, extension: 'zip', videoId: null, status: 'uploading', url: null, downloads: 0, replacement: null, canRemove: true, addedAt: '2026-01-01', ...over,
+  id: 'f1', kind: 'file', name: 'Course.zip', description: null, sizeBytes: 10, extension: 'zip', videoId: null, status: 'uploading', url: null, downloads: 0, replacement: null, canRemove: true, addedAt: '2026-01-01', ...over,
 });
 /** Parts of 4 bytes: a file of 10 has three. */
 const addresses = (set: string, expiresAt = '2999-01-01') => ({ partBytes: 4, expiresAt, parts: [1, 2, 3].map((partNumber) => ({ partNumber, url: `${set}/${partNumber}` })) });

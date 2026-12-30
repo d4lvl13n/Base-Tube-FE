@@ -155,7 +155,7 @@ describe('coming back', () => {
 });
 
 describe('the note and the files', () => {
-  const file = (id: string, over: object = {}) => ({ id, kind: 'file', name: `${id}.zip`, sizeBytes: 12_000_000, extension: 'zip', videoId: null, isNew: false, ...over });
+  const file = (id: string, over: object = {}) => ({ id, kind: 'file', name: `${id}.zip`, description: null, sizeBytes: 12_000_000, extension: 'zip', videoId: null, isNew: false, ...over });
 
   it('makes the links of the note pressable, and vouches for none', async () => {
     mockNetwork.routes[SPACE] = () => space({ note: { body: 'Live on https://meet.test/x. Not http://plain.test', updatedAt: new Date(Date.now() - 3 * 86_400_000).toISOString() } });
@@ -321,10 +321,11 @@ describe('before buying, and in the profile', () => {
   const sale = (over: object) => render(<QueryClientProvider client={client()}><MemoryRouter><SaleDetails pass={pass({ has_access: false, ...over })} owned={false} /></MemoryRouter></QueryClientProvider>);
 
   it('shows what is included, locked, and what each video is about', () => {
-    sale({ videos: [video('a', { description: 'How to light a face.' }), video('b')], included_files: [{ kind: 'file', name: 'Color presets.zip', size_bytes: 12_000_000 }, { kind: 'link', name: 'Board', size_bytes: null }] });
+    sale({ videos: [video('a', { description: 'How to light a face.' }), video('b')], included_files: [{ kind: 'file', name: 'Color presets.zip', size_bytes: 12_000_000 }, { kind: 'link', name: 'Board', size_bytes: null }, { kind: 'file', name: 'v3_final.pdf', description: 'Every setting of the camera', size_bytes: 2_000_000 }] });
     const list = screen.getByRole('heading', { name: 'Included' }).closest('section')!;
-    expect(within(list).getAllByRole('listitem').map((line) => line.textContent)).toEqual(['Color presets.zip12 MB', 'Board']);
-    expect(within(list).getAllByRole('img', { name: 'Opens with the pass' })).toHaveLength(2);
+    expect(within(list).getAllByRole('listitem').map((line) => line.textContent)).toEqual(['Color presets.zip12 MB', 'Board', 'Every setting of the cameraPDF2 MB']);
+    expect(screen.queryByText('v3_final.pdf')).not.toBeInTheDocument();
+    expect(within(list).getAllByRole('img', { name: 'Opens with the pass' })).toHaveLength(3);
     expect(within(list).queryByRole('button')).not.toBeInTheDocument();
     expect(screen.getByText('How to light a face.')).toBeInTheDocument();
   });

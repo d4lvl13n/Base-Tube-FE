@@ -11,7 +11,7 @@ import { MessageThread, type MessageActions } from './MessageThread';
 const words = copy.discussion;
 
 /** Why a message was refused, in the words of the page. How long to wait is the server's to say. */
-function refusal(error: unknown, fallback: string): string {
+export function refusal(error: unknown, fallback: string): string {
   if (lostThePass(error)) return words.lost;
   switch (passSpaceErrorCode(error)) {
     case 'ACCOUNT_MUTED': return words.muted;

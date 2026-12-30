@@ -16,6 +16,7 @@ export const SPACE_LIMITS = {
   noteLength: 500,
   reportReasonLength: 1000,
   fileNameLength: 120,
+  fileDescriptionLength: 300,
   linkLength: 2048,
   itemsPerPass: 20,
   bytesPerFile: 500 * 1024 * 1024,
@@ -109,6 +110,8 @@ export interface SpaceFile {
   id: string;
   kind: 'file' | 'link';
   name: string;
+  /** What it is for, in the creator's words. */
+  description: string | null;
   /** null for a link. */
   sizeBytes: number | null;
   /** Lower case, without the dot ("pdf"); null for a link. */
@@ -187,6 +190,29 @@ export interface DiscussionPage {
   total: number;
 }
 
+/** GET /pass-space/discussions?filter=yours|all&cursor= — all the passes a person holds, last written in first, 20 per page. */
+export interface MyThread extends DiscussionThread {
+  pass: { id: string; title: string };
+  /** Someone else wrote in it since this person last read. */
+  isNew: boolean;
+}
+
+export interface MyDiscussions {
+  threads: MyThread[];
+  nextCursor: string | null;
+  /** `yours`: the threads they started or answered in. */
+  filter: 'yours' | 'all';
+  /** Their own threads with something new, on every page. */
+  unread: number;
+  /** To send back once the list is on screen. */
+  readAt: string;
+}
+
+/** POST /pass-space/discussions/read */
+export interface ReadDiscussionsRequest {
+  at: string;
+}
+
 /** POST /pass-space/:passId/discussion (201). An answer to an answer joins the same thread. */
 export interface PostMessageRequest {
   body: string;
@@ -255,6 +281,8 @@ export interface OpenedFile {
 export interface PublicPassFile {
   kind: 'file' | 'link';
   name: string;
+  /** Shown in place of the name when there is one. */
+  description: string | null;
   size_bytes: number | null;
 }
 
@@ -262,6 +290,7 @@ export interface CreatorFile {
   id: string;
   kind: 'file' | 'link';
   name: string;
+  description: string | null;
   sizeBytes: number | null;
   extension: string | null;
   videoId: string | null;
@@ -324,6 +353,8 @@ export interface AddLinkRequest {
 /** PATCH …/files/:fileId — only what is sent changes. `url` for links only. */
 export interface EditFileRequest {
   name?: string;
+  /** Plain text on one line, up to 300 characters. null or empty removes it. */
+  description?: string | null;
   videoId?: string | null;
   url?: string;
 }

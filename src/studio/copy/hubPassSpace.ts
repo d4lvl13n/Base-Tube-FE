@@ -60,6 +60,7 @@ export const hubPassSpace = {
     info: {
       kinds: (each: number) => `Documents, images, audio, zip and project files, up to ${limit(each)} each.`,
       room: (items: number, total: number) => `Up to ${count(items)} files and links, ${limit(total)} in all.`,
+      sale: 'The sale page shows the description of a file. Without one, it shows its name.',
       promise: 'Once somebody has bought the pass, you can replace a file, not remove it.',
     },
     failed: 'Couldn’t load the files of this pass.',
