@@ -16,7 +16,17 @@
 // - the neutral sentence that BaseTube makes no promise about resale value and does not present
 //   passes as investments;
 // - how the 14-day withdrawal waiver applies to a pass bought from another holder, and how
-//   refunds and chargebacks of the first sale work once the pass has been resold.
+//   refunds and chargebacks of the first sale work once the pass has been resold;
+// - that the "new in your pass" email (and the email telling a holder the creator answered) is a
+//   service message in the EU and needs no separate marketing consent, and that the one-click stop
+//   is enough;
+// - the personal-use licence of the files, including keeping downloaded files after a resale, and
+//   what applies to downloaded files after a refund or a dispute (the drafts do not say);
+// - who is liable for the files (no antivirus check) and for the links a creator provides;
+// - whether the withdrawal waiver sentence shown at checkout (“delivery or streaming”) also covers
+//   files and the discussion;
+// - that a creator can be stopped from deleting their account while people hold their passes, and
+//   which payment records we may keep when a creator asks for erasure.
 
 import React from 'react';
 import { Link } from 'react-router-dom';
@@ -27,7 +37,7 @@ const ROYALTY = pctText(DECIDED_RESALE_TERMS.creatorPct);
 const RESALE_FEE = pctText(DECIDED_RESALE_TERMS.platformPct);
 const SELLER_KEEPS = pctText(DECIDED_RESALE_TERMS.sellerPct);
 
-const UPDATED = '13 November 2026';
+const UPDATED = '30 December 2026';
 
 const L: React.FC<{ to: string; children: React.ReactNode }> = ({ to, children }) => (
   <Link className="text-[#fa7517] hover:underline" to={to}>
@@ -48,7 +58,8 @@ export const PassTermsOfSalePage: React.FC = () => (
   <Shell title="Terms of Sale for Content Passes" updated={UPDATED}>
     <p className="text-sm text-gray-400">
       These terms apply when you buy or hold a Content Pass on BaseTube. A Content Pass is one of a limited number
-      of passes, created by a creator, that gives its holder access to a set of videos chosen by that creator.
+      of passes, created by a creator, that gives its holder access to a set of videos chosen by that creator, to a
+      discussion with that creator, and to any files or links the creator provides with it.
       Please read them with the <L to="/terms/creator-passes">Creator Pass Terms</L>{' '}
       and the <L to="/privacy#passes-and-creators">Passes and creators section of our Privacy Policy</L>.
     </p>
@@ -71,9 +82,11 @@ export const PassTermsOfSalePage: React.FC = () => (
       <ul className="list-disc pl-5 space-y-1">
         <li>The pass itself, owned by you on the Base network (see section 5).</li>
         <li>For as long as you hold the pass, access to stream every video listed in it inside BaseTube, as many times as you want.</li>
+        <li>For as long as you hold the pass, you can take part in the discussion of the pass, where you can write to the creator (see section 12).</li>
+        <li>For as long as you hold the pass, you can download the files and open the links the creator provides with it, if any (see section 11).</li>
         <li>The videos are hosted on YouTube as unlisted videos and play inside BaseTube. BaseTube does not host them.</li>
-        <li>The creator may add videos to a pass after you buy it. The price grid (one price, or prices that rise by tiers), title and number of passes cannot be changed once a pass is published, and no more passes than that number are ever created.</li>
-        <li>You get access to watch, not ownership of the videos and no right to download, copy, share or show them publicly.</li>
+        <li>The creator may add videos and files to a pass after you buy it. The price grid (one price, or prices that rise by tiers), title and number of passes cannot be changed once a pass is published, and no more passes than that number are ever created.</li>
+        <li>You get access to watch, not ownership of the videos. You have no right to download, copy, share or show the videos publicly. The files the creator provides with the pass are the exception to the no-download rule: you may download them, as set out in section 11.</li>
         <li>BaseTube does not promise that the videos are not available anywhere else.</li>
       </ul>
     </Section>
@@ -162,14 +175,47 @@ export const PassTermsOfSalePage: React.FC = () => (
     <Section heading="10. What the creator sees about you">
       <p>
         The creator sees that you bought the pass, your display name, your email address, whether your access is
-        active, and whether you have opened each video, so they can provide access and support. The creator can
+        active, and whether you have opened each video, so they can provide access and support. The creator also
+        sees the messages you write in the discussion of the pass, with your picture and member number. For files,
+        the creator sees download totals only, not who downloaded what. The creator can
         email you about new releases only if you tick the optional box at checkout, and you can withdraw that at any
         time in <L to="/profile/passes">My Passes</L>. Details are in the{' '}
         <L to="/privacy#passes-and-creators">Passes and creators section of our Privacy Policy</L>.
       </p>
     </Section>
 
-    <Section heading="11. Changes, law and contact">
+    <Section heading="11. Files and links" id="files">
+      <ul className="list-disc pl-5 space-y-1">
+        <li>The files and links come from the creator. A pass may have none. The pass page shows the names of the files and links, and the size of each file, before you buy.</li>
+        <li>Files are for your personal use. You may not share them or resell them.</li>
+        <li>You may keep files you have already downloaded after you resell your pass. You still may not share them.</li>
+        <li>Your access to download ends when your access to the pass ends.</li>
+        <li>After a pass has been sold, the creator can add files and replace a file with a new one, but cannot remove a file. Our team can remove a file.</li>
+        <li>Files are not checked by an antivirus. A file, including what is inside a zip archive, could be harmful. Check files with your own security software before you open them.</li>
+        <li>A link takes you to a site chosen by the creator. BaseTube does not open or check what is there.</li>
+      </ul>
+    </Section>
+
+    <Section heading="12. The discussion and other holders" id="discussion">
+      <ul className="list-disc pl-5 space-y-1">
+        <li>Each person who joins a pass gets a member number, in the order in which they joined. It stays with that person and does not move to the buyer when a pass is resold.</li>
+        <li>Other holders of the pass can see your display name, your picture, your member number and your messages. They never see your email address, your viewing progress, your downloads or your purchase.</li>
+        <li>You can edit and delete your own messages. The creator can delete any message in their pass. Our team can remove a message, a file or the creator’s note. You can report them.</li>
+        <li>If your access ends, you can no longer read or write in the discussion. Your earlier messages stay, with your name and without your member number.</li>
+        <li>If you delete your account, your messages, download records and email settings for passes are deleted. Your member number is not given to anyone else.</li>
+      </ul>
+    </Section>
+
+    <Section heading="13. Emails about your pass" id="pass-emails">
+      <ul className="list-disc pl-5 space-y-1">
+        <li>When the creator adds videos or files to a pass you hold, BaseTube may send you an email listing what is new. You get at most one such email per pass every 24 hours. It contains no price, no other pass and no promotion.</li>
+        <li>When the creator answers you in the discussion, BaseTube emails you the answer.</li>
+        <li>To stop these emails for a pass, use the stop link in an email about what is new, or the email switch on the page where you watch the pass. You keep your access.</li>
+        <li>These emails are separate from the optional box about new releases described in section 10.</li>
+      </ul>
+    </Section>
+
+    <Section heading="14. Changes, law and contact">
       <p>
         We may update these terms. The version you accepted is recorded with your purchase and keeps applying to
         it. [GOVERNING LAW AND COURTS: to be confirmed.] Mandatory consumer protections of the country where you
@@ -205,14 +251,33 @@ export const CreatorPassTermsPage: React.FC = () => (
       <ul className="list-disc pl-5 space-y-1">
         <li>A pass gives its holder access to watch your own YouTube videos inside BaseTube. Each video must be unlisted on YouTube when you add it, and you must own it or have the rights to sell access to it.</li>
         <li>You are the seller of the pass to its first buyer. You are responsible for the content and for describing it honestly on the pass page.</li>
-        <li>The price is set in euros (at least €1.00): one price, or a price grid that rises by tiers. You set the number of passes. Once a pass is published, its price grid, title and number of passes cannot be changed, and no more passes than that number are ever created. You can still add videos.</li>
+        <li>The price is set in euros (at least €1.00): one price, or a price grid that rises by tiers. You set the number of passes. Once a pass is published, its price grid, title and number of passes cannot be changed, and no more passes than that number are ever created. You can still add videos and files.</li>
         <li>Each pass is owned by its holder on the Base network and may be resold on the BaseTube marketplace. Access to your videos moves with the pass to each new holder.</li>
         <li>Keep the videos in a pass available on YouTube. If a video is deleted or made private, holders lose access to it and buyers may be entitled to a refund under consumer law.</li>
         <li>Do not present a pass as an investment or promise buyers that it will gain value.</li>
       </ul>
     </Section>
 
-    <Section heading="3. Platform fee, royalties and payouts">
+    <Section heading="3. Files and links you provide">
+      <ul className="list-disc pl-5 space-y-1">
+        <li>You may add files and links to a pass. You must own them or hold the rights to give them to holders.</li>
+        <li>No programs, scripts, web pages or video files. Nothing harmful or illegal, in a file or behind a link.</li>
+        <li>Documents, images, audio, archives and creative project files are accepted, in the formats the upload screen allows. Limits: 500 MB per file, 20 files and links per pass, and 2 GB of files per pass.</li>
+        <li>BaseTube does not check files with an antivirus. You are responsible for what you upload.</li>
+        <li>Holders may use your files for personal use, not share or resell them, and keep what they have downloaded after they resell their pass.</li>
+        <li>Once a pass has been sold, you can replace a file in it but you cannot remove it.</li>
+      </ul>
+    </Section>
+
+    <Section heading="4. The discussion, moderation and emails to holders">
+      <ul className="list-disc pl-5 space-y-1">
+        <li>Holders can write to you in the discussion of your pass. You can delete any message in your pass.</li>
+        <li>Holders can report a message, a file or your note. Our team can remove a file, a message or a note.</li>
+        <li>When you add videos or files to a published pass that has holders, BaseTube emails them what is new, at most once per pass every 24 hours. You can cancel an email before it is sent. Each holder can stop these emails.</li>
+      </ul>
+    </Section>
+
+    <Section heading="5. Platform fee, royalties and payouts">
       <ul className="list-disc pl-5 space-y-1">
         <li>BaseTube keeps 10% of each first sale of a pass, rounded down to the smallest currency unit. You receive the other 90%.</li>
         <li><strong>Card sales</strong> are charged on your connected Stripe account, with BaseTube’s fee taken as a Stripe application fee. Stripe’s card processing fees come out of your share. Stripe pays your balance out on its own payout schedule.</li>
@@ -222,7 +287,7 @@ export const CreatorPassTermsPage: React.FC = () => (
       </ul>
     </Section>
 
-    <Section heading="4. Refunds and disputes">
+    <Section heading="6. Refunds and disputes">
       <ul className="list-disc pl-5 space-y-1">
         <li>Buyers waive their 14-day withdrawal right when they ask for immediate access at checkout. They keep their consumer-law rights if the content is faulty or missing.</li>
         <li>Refund requests go to BaseTube support; there is no self-service refund. When BaseTube refunds a card sale, the refund is taken from your Stripe account and BaseTube returns its platform fee. A refund ends the buyer’s access.</li>
@@ -231,9 +296,10 @@ export const CreatorPassTermsPage: React.FC = () => (
       </ul>
     </Section>
 
-    <Section heading="5. Buyer information and contacting buyers">
+    <Section heading="7. Buyer information and contacting buyers">
       <ul className="list-disc pl-5 space-y-1">
         <li>You see the commercial relationship with people who paid you: who bought which pass, when, how much you received, access status, refunds, new or returning buyer, whether they have opened each video, and a general label for where they came from. You see a buyer’s email address only when they were told about it at checkout and the address is real.</li>
+        <li>In the discussion of your pass, you also see each holder’s display name, picture, member number and messages. For files, you see download totals only, not who downloaded what. You do not see a holder’s viewing progress.</li>
         <li>You never see card details, IP addresses, device details, exact viewing times, or anything about people who did not buy (visits and abandoned checkouts are shown as totals only).</li>
         <li>Use buyer information only to provide access and support for what they bought.</li>
         <li>Email a buyer about new releases only if that buyer allowed it at checkout, and stop as soon as they withdraw it. Buyers can withdraw at any time in their account; you then no longer see them as contactable.</li>
@@ -241,7 +307,14 @@ export const CreatorPassTermsPage: React.FC = () => (
       </ul>
     </Section>
 
-    <Section heading="6. Changes, law and contact">
+    <Section heading="8. Deleting your account">
+      <p>
+        While people hold your passes, you cannot delete your account on your own. Contact us at <Mail />. Payment
+        records are kept.
+      </p>
+    </Section>
+
+    <Section heading="9. Changes, law and contact">
       <p>
         BaseTube may update these terms and will show the date of the change above. [GOVERNING LAW AND COURTS: to be
         confirmed.] Contact: <Mail />.

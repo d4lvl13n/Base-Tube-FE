@@ -66,7 +66,7 @@ const A: React.FC<{ href: string; children: React.ReactNode }> = ({ href, childr
 // PRIVACY
 // ─────────────────────────────────────────────────────────────────────────────
 export const PrivacyPage: React.FC = () => (
-  <Shell title="Privacy Policy" updated="13 November 2026">
+  <Shell title="Privacy Policy" updated="30 December 2026">
     <p className="text-sm text-gray-400">
       This Privacy Policy explains how BaseTube (“BaseTube”, “we”, “us”) collects, uses, and
       protects your information when you use our website and tools at beta.base.tube, including the
@@ -164,10 +164,14 @@ export const PrivacyPage: React.FC = () => (
         <li>Whether your access is active, refunded or disputed, and whether you are a new or returning buyer.</li>
         <li>For each of their passes you own, whether you have opened each video (for example “opened 3 of 5 videos” or “not opened yet”). “Opened” means BaseTube gave you a link to play it; it does not say how long you watched.</li>
         <li>Your display name.</li>
+        <li>What you write in the discussion of their pass, with your picture and your member number.</li>
+        <li>How many people downloaded each file of their pass, as a total only, not who.</li>
         <li>Your email address, only for purchases made after you were shown this at checkout, and only if your account has a real email address (wallet-only accounts do not).</li>
         <li>A general label for where you came from before buying (for example YouTube, Instagram, Google search, a newsletter, or “Direct”) and the campaign name in the link, if there was one.</li>
       </ul>
       <p><strong>What the creator never sees:</strong> your card or bank details, the exact dates and times you played videos, your IP address, your device or browser details, the full address of the page you came from, or anything about you if you looked at a pass page without buying. Page visits and abandoned checkouts are shown to creators only as totals.</p>
+      <p><strong>What other holders of the same pass see:</strong> your display name, your picture, your member number and the messages you write in the discussion. They never see your email address, your viewing progress, your downloads or your purchase. Your member number is not shown outside the pass.</p>
+      <p><strong>Emails about a pass you hold.</strong> BaseTube emails you when the creator adds something to your pass or answers you in the discussion. You can stop these emails for each pass.</p>
       <p><strong>Emails from the creator.</strong> A creator may email you about new releases only if you ticked the optional box at checkout allowing that creator to do so. It is unticked unless you tick it, and buying never depends on it. You can withdraw it at any time in <Link className="text-[#fa7517] hover:underline" to="/profile/passes">My Passes</Link>, under “Creators who can email you”, or by writing to {CONTACT}. Once withdrawn, the creator no longer sees you as someone they can contact, and their customer export no longer includes your email address. A creator who already copied your address outside BaseTube is responsible for honouring your withdrawal.</p>
       <p><strong>How we know where buyers came from.</strong> When you arrive on BaseTube, your browser keeps a small record of how you arrived (the campaign tags in the link, the website you came from, the page you landed on and when) for 30 days, plus a random visitor number that is not linked to your name, email or account. This is stored in your browser only, not in a cookie, and nothing is sent until you open a pass page or start a pass checkout. When you open a pass page we count the visit; we keep only daily totals per pass and per source, not a record of each visitor. If your browser sends a “Do Not Track” or “Global Privacy Control” signal, none of this is recorded or sent.</p>
     </Section>
