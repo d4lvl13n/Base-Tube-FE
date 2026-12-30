@@ -4,6 +4,7 @@ import type { BasetubeClientConfig } from './config';
 import { createVideosApi } from './endpoints/videos';
 import { createDiscoveryApi, createSearchApi } from './endpoints/discovery';
 import { createChannelsApi } from './endpoints/channels';
+import { createAnalyticsApi } from './endpoints/analytics';
 import { createProfileApi } from './endpoints/profile';
 import { createAuthApi, createWeb3AuthApi } from './endpoints/web3auth';
 import { createEngagementApi } from './endpoints/engagement';
@@ -36,6 +37,8 @@ export interface BasetubeClient {
   discovery: ReturnType<typeof createDiscoveryApi>;
   search: ReturnType<typeof createSearchApi>;
   channels: ReturnType<typeof createChannelsApi>;
+  /** The statistics of the channels a person owns. */
+  analytics: ReturnType<typeof createAnalyticsApi>;
   profile: ReturnType<typeof createProfileApi>;
   engagement: ReturnType<typeof createEngagementApi>;
   passes: ReturnType<typeof createPassesApi>;
@@ -71,6 +74,7 @@ export function createBasetubeClient(config: BasetubeClientConfig): BasetubeClie
     discovery: createDiscoveryApi(http),
     search: createSearchApi(http),
     channels: createChannelsApi(http),
+    analytics: createAnalyticsApi(http),
     profile: createProfileApi(http),
     engagement: createEngagementApi(http),
     passes: createPassesApi(http),

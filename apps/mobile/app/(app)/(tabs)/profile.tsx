@@ -9,6 +9,7 @@ import { copy } from '../../../src/copy';
 import { api } from '../../../src/lib/client';
 import { AboutRows } from '../../../src/site/AboutRows';
 import { Avatar, Page, Row, Rows, Txt } from '../../../src/ui';
+import { useMyChannels } from '../../../src/creator/statistics';
 import { useMe } from '../../../src/watch/Comments';
 
 const words = copy.profile;
@@ -24,6 +25,7 @@ function Mine() {
   const { user } = useUser();
   const router = useRouter();
   const me = useMe().data;
+  const owner = Boolean(useMyChannels().data?.length);
   const wallet = useQuery({ queryKey: ['my-wallet'], queryFn: () => api.profile.myWallet(), retry: false }).data;
   const email = user?.primaryEmailAddress?.emailAddress;
   const name = me?.name || user?.username || user?.fullName || email || words.unnamed;
@@ -38,6 +40,7 @@ function Mine() {
       </View>
       <View style={styles.parts}>
         <Rows>
+          {owner && <Row label={words.myChannel} onPress={() => router.push('/my-channel')} />}
           <Row label={words.edit} onPress={() => router.push('/edit-profile')} />
           {PASSES_OPEN && <Row label={words.passes} onPress={() => router.push('/library')} />}
           <Row label={words.channels} onPress={() => router.push('/channels')} />

@@ -31,7 +31,7 @@ export const queryClient = new QueryClient({
 });
 
 /** What only a signed-in person reads. */
-const PERSONAL = ['me', 'my-wallet', 'subscribed', 'followed', 'like', 'purchases', 'passes'];
+const PERSONAL = ['me', 'my-wallet', 'subscribed', 'followed', 'like', 'purchases', 'passes', 'my-channels', 'statistics'];
 
 /** Another person, or none: their own lists go, and the public pages are read again as this person. */
 export function forgetMember(): void {

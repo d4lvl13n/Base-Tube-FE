@@ -139,6 +139,7 @@ under a header, no row of round category buttons. Each page keeps one idea of it
 - Watching needs no account. An action that needs one opens the sign-in (`useWhenSignedIn`), then comes back to the page.
 - The actions of a video are on the wheel, under the right thumb. A video that plays goes on in the corner when the page moves.
 - A decision opens a `Sheet` from the bottom. Comments and details open a `Panel` under the video, which stays in view.
+- The owner of a channel finds its statistics in the profile (`src/creator`): the figures and the chart are `Figure` and `BarChart` of `src/ui`. Changing a channel stays on the website.
 - Nothing about passes is shown until `EXPO_PUBLIC_SHOW_PASSES` is `true`: Apple limits how an app may sell them.
 
 ## Charts

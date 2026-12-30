@@ -1,10 +1,11 @@
 import React from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { copy } from '../copy';
 import { colors, GUTTER } from '../theme';
 import { IconButton } from './Button';
+import { StatusShade } from './Picture';
 import { Txt } from './Txt';
 
 /** Back to where the person was, or home when they came from outside. */
@@ -13,8 +14,19 @@ export function useLeave() {
   return () => { if (router.canGoBack()) router.back(); else router.replace('/'); };
 }
 
+export interface PageProps {
+  title: string;
+  /** In the bar at the bottom: nothing to go back to. */
+  tab?: boolean;
+  /** Pulled down, it is read again. */
+  refresh?: { refreshing: boolean; onRefresh: () => void };
+  /** What changes the page, at the bottom of the screen (`FloatingBar`). */
+  floating?: React.ReactNode;
+  children: React.ReactNode;
+}
+
 /** A page of words, forms and lists. The pages of pictures have no frame. */
-export function Page({ title, tab, children }: { title: string; /** In the bar at the bottom: nothing to go back to. */ tab?: boolean; children: React.ReactNode }) {
+export function Page({ title, tab, refresh, floating, children }: PageProps) {
   const insets = useSafeAreaInsets();
   const leave = useLeave();
   return (
@@ -22,12 +34,15 @@ export function Page({ title, tab, children }: { title: string; /** In the bar a
       <ScrollView
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="interactive"
-        contentContainerStyle={[styles.body, { paddingTop: insets.top + 8, paddingBottom: insets.bottom + (tab ? 110 : 40) }]}
+        contentContainerStyle={[styles.body, { paddingTop: insets.top + 8, paddingBottom: insets.bottom + (tab || floating ? 110 : 40) }]}
+        refreshControl={refresh && <RefreshControl {...refresh} tintColor={colors.fg2} progressViewOffset={insets.top} />}
       >
         {!tab && <IconButton icon="arrow-left" label={copy.common.back} onPress={leave} style={styles.back} />}
         <Txt size="display" weight="semibold" accessibilityRole="header" style={tab ? styles.tabTitle : styles.title}>{title}</Txt>
         {children}
       </ScrollView>
+      <StatusShade height={insets.top} />
+      {floating}
     </KeyboardAvoidingView>
   );
 }

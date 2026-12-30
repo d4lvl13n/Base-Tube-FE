@@ -8,7 +8,7 @@ import type {
   PopularChannelsResponse,
   SubscribedChannelsResponse,
 } from '../types/channel';
-import type { PaginatedEnvelope } from '../types/common';
+import type { PaginatedEnvelope, SuccessEnvelope } from '../types/common';
 import type { Video } from '../types/video';
 
 export function createChannelsApi(http: AxiosInstance) {
@@ -54,6 +54,12 @@ export function createChannelsApi(http: AxiosInstance) {
         params: { page, limit },
       });
       return res.data;
+    },
+
+    /** `GET /api/v1/channels/my` (auth) — the channels the signed-in person owns, newest first. */
+    async mine(page = 1, limit = 50): Promise<Channel[]> {
+      const res = await http.get<SuccessEnvelope<Channel[]>>('/api/v1/channels/my', { params: { page, limit, sort: 'createdAt' } });
+      return res.data.data;
     },
 
     /** `POST /api/v1/channels/:channelId/subscribe` (auth). Takes the channel's number; a handle is refused. */

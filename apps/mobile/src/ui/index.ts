@@ -1,5 +1,6 @@
 export * from './Button';
 export * from './Field';
+export * from './Figures';
 export * from './Page';
 export * from './Picture';
 export * from './Rows';

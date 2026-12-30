@@ -119,9 +119,23 @@ export const copy = {
 
   profile: {
     title: 'Profile', signedOut: 'Sign in to follow channels, like and comment',
-    failed: 'Couldn’t load your profile.', edit: 'Edit profile', settings: 'Settings', passes: 'My passes', channels: 'Channels',
+    failed: 'Couldn’t load your profile.', edit: 'Edit profile', settings: 'Settings', passes: 'My passes', channels: 'Channels', myChannel: 'Your channel',
     name: 'Name', bio: 'About you', save: 'Save profile', saved: 'Profile saved', saveFailed: `Your profile wasn’t saved. ${later}`,
     wallet: 'Wallet', unnamed: 'Your account',
+  },
+  myChannel: {
+    title: 'Your channel', see: 'See the channel', change: 'Change channel',
+    signedOut: 'Sign in to see your channel', failed: 'Couldn’t load your channel.', none: 'No channel yet', noneBody: 'A channel is created on beta.base.tube.',
+    period: 'Period', periods: { '7d': '7 days', '30d': '30 days', all: 'All time' },
+    views: 'Views', newSubscribers: 'New subscribers', subscribers: 'Subscribers', watchTime: 'Watch time', reactions: 'Likes and comments',
+    before: (value: number, days: number) => `${exact(value)} ${days === 7 ? 'the week before' : `in the ${days} days before`}`,
+    total: (value: string) => `${value} in total`,
+    perDay: 'Views per day', perMonth: 'Views per month',
+    someFailed: 'Some figures couldn’t be loaded.', missing: 'not available',
+    videos: 'Most viewed videos', videosFailed: 'Couldn’t load your videos.', noViews: 'No views in this period', noViewsYet: 'No views yet', allTime: 'Show all time',
+    comments: 'Top comments', commentsFailed: 'Couldn’t load the comments.', someone: 'Someone',
+    likes: (value: number) => `${exact(value)} ${value === 1 ? 'like' : 'likes'}`,
+    commentCount: (value: number) => `${exact(value)} ${value === 1 ? 'comment' : 'comments'}`,
   },
   settings: {
     title: 'Settings', account: 'Account', about: 'About', email: 'Email', username: 'Username', version: 'Version',
