@@ -7,7 +7,7 @@ import { address, cardChannel, figure, payout, payouts, plain, refused, showPage
 
 jest.mock('../../nav', () => ({ PASSES_OPEN: true }));
 jest.mock('../../../../contexts/ChannelSelectionContext', () => ({ useChannelSelection: () => ({ channels: [] }) }));
-jest.mock('../../../../api/pass', () => ({ passApi: { getStripeConnectStatus: jest.fn(), startStripeConnectOnboarding: jest.fn() } }));
+jest.mock('../../../../api/pass', () => ({ passApi: { getStripeConnectStatus: jest.fn(), startStripeConnectOnboarding: jest.fn(), getStripeBalance: jest.fn() } }));
 jest.mock('../../../../api/creatorBusiness', () => ({ ...jest.requireActual('../../../../api/creatorBusiness'), getBusinessPayouts: jest.fn() }));
 const read = getBusinessPayouts as jest.Mock;
 const account = passApi.getStripeConnectStatus as jest.Mock;
@@ -21,6 +21,7 @@ const NOT_READY = { connected: true, detailsSubmitted: false, canReceiveCardMone
 beforeEach(() => {
   jest.clearAllMocks();
   read.mockResolvedValue(payouts());
+  (passApi.getStripeBalance as jest.Mock).mockResolvedValue({ channelId: 1, available: [], pending: [], schedule: { interval: 'daily', delayDays: 7 }, payouts: [] });
   account.mockResolvedValue({ accountId: 'acct', ready: false, country: 'FR' });
 });
 

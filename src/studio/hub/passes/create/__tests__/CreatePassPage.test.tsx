@@ -383,16 +383,16 @@ describe('publishing', () => {
     await open();
     publish();
     expect(screen.getByRole('alert')).toHaveTextContent('Choose how you get paid.');
-    await waitFor(() => expect(screen.getByRole('radio', { name: 'Bank, in euros' })).toHaveFocus());
+    await waitFor(() => expect(screen.getByRole('radio', { name: 'Bank, through Stripe' })).toHaveFocus());
     expect(api.publishPass).not.toHaveBeenCalled();
   });
 
-  it('in euros needs no wallet, and ends on the link to share', async () => {
+  it('to the bank needs no wallet, and ends on the link to share', async () => {
     (getMyWallet as jest.Mock).mockResolvedValue({ walletAddress: null });
     api.publishPass.mockResolvedValue({ ...DRAFT, publish_status: 'published', videos: [] });
     await open();
     api.getPassDetails.mockResolvedValue({ ...DRAFT, publish_status: 'published' });
-    pay('Bank, in euros');
+    pay('Bank, through Stripe');
     publish();
     expect(await screen.findByRole('heading', { name: 'Your pass is published' })).toBeInTheDocument();
     expect(api.publishPass).toHaveBeenCalledWith('p1', { creator_settlement_preference: 'fiat' });
@@ -429,7 +429,7 @@ describe('publishing', () => {
     api.publishPass.mockRejectedValueOnce(refusal('PASS_CHAIN_REGISTRATION_FAILED'));
     await open();
     api.getPassDetails.mockResolvedValue({ ...DRAFT, publish_status: 'publish_failed' });
-    pay('Bank, in euros');
+    pay('Bank, through Stripe');
     publish();
     expect(await screen.findByRole('alert')).toHaveTextContent('Your draft is saved: publish it again.');
     api.publishPass.mockResolvedValueOnce({ ...DRAFT, publish_status: 'published' });
@@ -442,7 +442,7 @@ describe('publishing', () => {
     api.publishPass.mockRejectedValue(refusal('PASS_PUBLISH_TIMEOUT'));
     await open();
     api.getPassDetails.mockResolvedValue({ ...DRAFT, publish_status: 'publishing' });
-    pay('Bank, in euros');
+    pay('Bank, through Stripe');
     jest.useFakeTimers();
     try {
       publish();
@@ -455,7 +455,7 @@ describe('publishing', () => {
 
       await act(async () => { jest.advanceTimersByTime(5 * 60_000); });
       expect(button('Publish again')).toBeEnabled();
-      expect(screen.getByRole('radio', { name: 'Bank, in euros' })).toBeEnabled();
+      expect(screen.getByRole('radio', { name: 'Bank, through Stripe' })).toBeEnabled();
 
       api.getPassDetails.mockResolvedValue({ ...DRAFT, publish_status: 'published' });
       await act(async () => { jest.advanceTimersByTime(5_000); });

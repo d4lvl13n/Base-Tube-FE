@@ -275,4 +275,21 @@ export interface PlayTokenErrorResponse {
     code: PlayTokenErrorCode;
     message: string;
   };
-} 
+}
+
+/** An amount in minor units of one currency. Negative when refunds took more than the account held. */
+export interface StripeMoney {
+  currency: string;
+  decimals: number;
+  amount: number;
+}
+
+/** What Stripe holds for a creator, and what it sent to their bank. */
+export interface StripeBalance {
+  channelId: number;
+  available: StripeMoney[];
+  pending: StripeMoney[];
+  schedule: { interval: string; delayDays: number | null };
+  /** The last ones, newest first. */
+  payouts: Array<StripeMoney & { id: string; status: string; arrivesAt: string }>;
+}

@@ -260,6 +260,13 @@ export const useStripeConnectStatus = (channelId?: number | null) => {
   });
 };
 
+export const useStripeBalance = (channelId: number) =>
+  useQuery({
+    queryKey: ['stripe-balance', channelId],
+    queryFn: () => passApi.getStripeBalance(channelId),
+    staleTime: 1000 * 60,
+  });
+
 export const useStartStripeConnect = () => {
   const queryClient = useQueryClient();
   return useMutation({

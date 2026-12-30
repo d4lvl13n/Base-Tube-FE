@@ -12,7 +12,8 @@ import {
   SignedUrlResponse,
   PurchaseStatus,
   PlayTokenData,
-  PlayTokenErrorCode
+  PlayTokenErrorCode,
+  StripeBalance
 } from '../types/pass';
 import { getPassErrorMessage, PassErrorResult } from '../utils/passErrorMessages';
 import type { PassVideo } from '../types/pass';
@@ -360,6 +361,18 @@ export const passApi = {
   }> => {
     const response = await api.post('/api/v1/passes/creator/stripe-connect', body);
     return response.data;
+  },
+
+  /** What the creator's Stripe account holds and last sent to their bank, read live from Stripe. */
+  getStripeBalance: async (channelId: number): Promise<StripeBalance> => {
+    const response = await api.get<StripeBalance>('/api/v1/passes/creator/stripe-connect/balance', { params: { channelId } });
+    return response.data;
+  },
+
+  /** A single-use link into the creator's own Stripe space. */
+  createStripeDashboardLink: async (channelId: number): Promise<string> => {
+    const response = await api.post<{ url: string }>('/api/v1/passes/creator/stripe-connect/dashboard-link', { channelId });
+    return response.data.url;
   },
 
   updateDraftPass: async (passId: string, data: UpdateDraftPassRequest): Promise<Pass> => {

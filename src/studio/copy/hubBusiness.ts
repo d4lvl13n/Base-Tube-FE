@@ -388,11 +388,32 @@ export const hubBusiness = {
     },
   },
 
+  stripeBalance: {
+    title: 'Your Stripe balance',
+    failed: 'Couldn’t load your Stripe balance.',
+    open: 'Open Stripe',
+    openFailed: 'Couldn’t open Stripe. Try again in a moment.',
+    available: 'Available',
+    availableInfo: 'Goes to your bank with the next payout. Stripe’s fees are already taken off.',
+    pending: 'On hold',
+    pendingInfo: 'From your latest sales. Stripe keeps it for a few days, then it becomes available.',
+    sent: 'Sent to your bank',
+    nothingSent: 'Nothing sent yet',
+    schedule: (interval: string, days: number | null) => {
+      const every = { daily: 'every day', weekly: 'every week', monthly: 'every month' }[interval];
+      if (!every) return 'Automatic payouts are off. Send your money to your bank from Stripe.';
+      return `Stripe sends your money to your bank ${every}${days ? `, about ${days} ${days === 1 ? 'day' : 'days'} after a sale` : ''}. You have nothing to do.`;
+    },
+    owed: 'Refunds took more than your balance. Stripe takes the difference from your next sales or from your bank account.',
+    status: { pending: 'On its way', in_transit: 'On its way', paid: 'Paid', failed: 'Failed', canceled: 'Canceled' } as Record<string, string>,
+    checkBank: 'Your bank refused a payout. Check your bank details on Stripe.',
+  },
+
   payouts: {
     title: 'Payouts',
     failed: 'your payouts',
     card: 'Card sales',
-    cardInfo: 'Paid into your own Stripe account. Stripe then pays your bank on its own schedule, which Base.Tube can’t see.',
+    cardInfo: 'Your share, before Stripe’s fees. It lands in your own Stripe account, then goes to your bank.',
     crypto: 'Crypto sales',
     cryptoInfo: 'Paid in USDC by an on-chain split that runs once a day.',
     inCurrency: (label: string, currency: string) => `${label} in ${currency}`,

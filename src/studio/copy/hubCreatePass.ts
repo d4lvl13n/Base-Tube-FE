@@ -171,7 +171,7 @@ export const hubCreatePass = {
     addOnly: 'Add at any time',
     payout: 'How you get paid',
     payoutInfo: 'Customers can pay by card or in USDC whichever you choose. This is only how your share reaches you.',
-    payouts: { fiat: 'Bank, in euros', crypto: 'Wallet, in USDC' },
+    payouts: { fiat: 'Bank, through Stripe', crypto: 'Wallet, in USDC' },
     payoutNeeded: 'Choose how you get paid.',
     wallet: 'Wallet that gets paid',
     walletInfo: 'Use a wallet you control on Base. Nobody can recover money sent to a wrong address.',

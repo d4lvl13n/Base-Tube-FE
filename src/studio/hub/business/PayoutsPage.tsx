@@ -9,6 +9,7 @@ import { READINESS_ID, screenWords } from './businessFormat';
 import { NoPass } from './NextStepPanel';
 import { PayoutLines } from './PayoutLines';
 import { StripeAccount } from './StripeAccount';
+import { StripeBalance } from './StripeBalance';
 import { useBusinessScope } from './useBusinessScope';
 
 const words = hubBusiness.payouts;
@@ -67,8 +68,8 @@ function CryptoSales({ data }: { data: PayoutsResponse }) {
 }
 
 /**
- * Where the earnings are: paid, on the way, failed. Built only from what the API stored; it
- * promises no date, because neither Stripe's transfer to a bank nor the split says one.
+ * Where the earnings are. First what Stripe holds and sends to the bank, read live; then what
+ * each way of selling brought in, from what the API stored.
  */
 export default function PayoutsPage() {
   // "Where is my money" is asked about all of it, unless a period is chosen.
@@ -84,6 +85,9 @@ export default function PayoutsPage() {
     >
       {(data) => (data.scope.passCount === 0 ? <NoPass /> : (
         <>
+          {data.card.channels.filter(({ stripeAccount }) => stripeAccount.canReceiveCardMoney).map(({ channelId, name }, _, ready) => (
+            <StripeBalance key={channelId} channelId={channelId} name={ready.length > 1 ? name : undefined} />
+          ))}
           <div className="grid items-start gap-6 lg:grid-cols-2">
             <CardSales data={data} search={scope.linkSearch()} />
             <CryptoSales data={data} />
