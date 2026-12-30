@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Platform } from 'react-native';
 import Constants from 'expo-constants';
-import * as Linking from 'expo-linking';
 import * as WebBrowser from 'expo-web-browser';
 import { useRouter } from 'expo-router';
 import { useClerk, useSignInWithApple, useSSO } from '@clerk/clerk-expo';
@@ -10,6 +9,10 @@ import { useFinish } from './finish';
 
 // The window of Google closes by itself when it comes back to the app.
 WebBrowser.maybeCompleteAuthSession();
+
+// Where Google comes back to. Clerk refuses any address that is not on its list for Base.Tube, and this one is,
+// exactly as written: a path after it (`basetube:///(app)`) is refused before Google even opens.
+const RETURN_TO = 'basetube://';
 
 interface Settings { userSettings?: { social?: Record<string, { enabled?: boolean } | undefined> } }
 
@@ -41,7 +44,7 @@ export function useSocial() {
     setError(null);
     setBusy(kind);
     try {
-      const google = kind === 'google' ? await startSSOFlow({ strategy: 'oauth_google', redirectUrl: Linking.createURL('/(app)') }) : null;
+      const google = kind === 'google' ? await startSSOFlow({ strategy: 'oauth_google', redirectUrl: RETURN_TO }) : null;
       // A closed window answers with whatever sign-up was left unfinished before.
       if (google && google.authSessionResult?.type !== 'success') return;
       const { createdSessionId, setActive, signUp } = google ?? await startAppleAuthenticationFlow();
