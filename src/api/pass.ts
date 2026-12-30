@@ -472,8 +472,9 @@ export const startPassVideoWatch = async (
 export const sendPassVideoWatchProgress = async (
   passVideoId: string,
   body: PassWatchProgressBody
-): Promise<void> => {
-  await api.post(`${passVideoWatchPath(passVideoId)}/progress`, body);
+): Promise<{ completed?: boolean } | undefined> => {
+  const response = await api.post<{ data?: { completed?: boolean } }>(`${passVideoWatchPath(passVideoId)}/progress`, body);
+  return response?.data?.data;
 };
 
 /**

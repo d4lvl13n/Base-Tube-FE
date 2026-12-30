@@ -87,7 +87,7 @@ export const watch = {
   },
 
   report: {
-    titles: { video: 'Report this video', comment: 'Report this comment' },
+    titles: { video: 'Report this video', comment: 'Report this comment', message: 'Report this message', file: 'Report this file', note: 'Report this note' },
     reason: 'What is wrong?',
     /** Sent to our team as they are written here. */
     reasons: ['Spam or misleading', 'Hateful or abusive', 'Sexual content', 'Violence or dangerous acts', 'Copyright', 'Something else'],

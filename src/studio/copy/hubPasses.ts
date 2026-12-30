@@ -18,6 +18,13 @@ export const hubPasses = {
   openPage: 'View sale page',
   previewPage: 'Preview sale page',
   finish: 'Finish publishing',
+  deleteDraft: {
+    action: 'Delete draft',
+    title: (title: string) => `Delete the draft “${title}”?`,
+    what: 'Its files and its note are deleted too. Your videos stay on YouTube.',
+    done: 'Draft deleted',
+    failed: 'Couldn’t delete the draft. Try again.',
+  },
   /** Used while the business figures are missing; they bring their own words. */
   states: {
     draft: 'Draft',

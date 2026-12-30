@@ -1,15 +1,19 @@
 import React, { useState } from 'react';
-import { MoreHorizontal, RefreshCw, Replace, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, MoreHorizontal, Pencil, RefreshCw, Replace, Trash2 } from 'lucide-react';
 import type { PassVideoWatchRow } from '../../../../api/creatorBusiness';
 import type { CreatorPassVideo, PassVideoStat } from '../../../../types/creatorBusiness';
 import type { PassVideo } from '../../../../types/pass';
 import { common } from '../../../copy/common';
 import { hubPasses } from '../../../copy/hubPasses';
-import { Button, IconButton, Menu, MenuItem, Table, Thumb, type TableColumn } from '../../../ui';
+import { hubPassSpace } from '../../../copy/hubPassSpace';
+import { Button, IconButton, Menu, MenuItem, MenuSeparator, Table, Thumb, type TableColumn } from '../../../ui';
 import { formatRatio } from '../../business/businessFormat';
+import { hubError } from '../../hubError';
+import { AddDescription, DESCRIPTION_MAX, InPlaceForm, useInPlace } from '../InPlace';
 import { formatDuration } from '../passHelpers';
 
 const words = hubPasses.videos;
+const { order, description: about } = hubPassSpace;
 const SCREENFUL = 20;
 
 export interface VideoLine {
@@ -33,6 +37,10 @@ export interface VideoActions {
   onCheck: (video: CreatorPassVideo) => void;
   onReplace: (line: VideoLine) => void;
   onRemove: (line: VideoLine) => void;
+  /** One place up (-1) or down (1). */
+  onMove: (line: VideoLine, by: -1 | 1) => void;
+  /** Null removes the description. */
+  onDescribe: (line: VideoLine, description: string | null) => Promise<unknown>;
 }
 
 export interface VideoTableProps extends VideoActions {
@@ -42,12 +50,17 @@ export interface VideoTableProps extends VideoActions {
   plays?: ReadonlyMap<string, PassVideoWatchRow>;
 }
 
-function VideoMenu({ line, checking, onCheck, onReplace, onRemove }: { line: VideoLine } & VideoActions) {
+function VideoMenu({ line, lines, checking, onCheck, onReplace, onRemove, onMove }: { line: VideoLine; lines: readonly VideoLine[] } & VideoActions) {
   const { own } = line;
-  if (!own || !(own.canCheck || own.canReplace || own.canRemove)) return null;
+  const several = lines.length > 1;
+  const changes = Boolean(own && (own.canCheck || own.canReplace || own.canRemove));
+  if (!own || !(several || changes)) return null;
   const label = words.actionsFor(line.title);
   return (
     <Menu label={label} trigger={<IconButton label={label} size="sm" loading={checking === line.id}><MoreHorizontal aria-hidden="true" /></IconButton>}>
+      {several && <MenuItem icon={<ArrowUp aria-hidden="true" />} disabled={line.id === lines[0].id} onSelect={() => onMove(line, -1)}>{order.up}</MenuItem>}
+      {several && <MenuItem icon={<ArrowDown aria-hidden="true" />} disabled={line.id === lines[lines.length - 1].id} onSelect={() => onMove(line, 1)}>{order.down}</MenuItem>}
+      {several && changes && <MenuSeparator />}
       {own.canCheck && <MenuItem icon={<RefreshCw aria-hidden="true" />} disabled={Boolean(checking)} onSelect={() => onCheck(own)}>{words.check}</MenuItem>}
       {own.canReplace && <MenuItem icon={<Replace aria-hidden="true" />} onSelect={() => onReplace(line)}>{words.replace}</MenuItem>}
       {own.canRemove && <MenuItem tone="danger" icon={<Trash2 aria-hidden="true" />} onSelect={() => onRemove(line)}>{words.remove}</MenuItem>}
@@ -55,24 +68,36 @@ function VideoMenu({ line, checking, onCheck, onReplace, onRemove }: { line: Vid
   );
 }
 
-/** The name of a video; when nobody can play it, why, and the way to fix it. */
-function VideoName({ line, onReplace }: { line: VideoLine; onReplace: (line: VideoLine) => void }) {
+/** The name of a video and what it is about; when nobody can play it, why, and the way to fix it. */
+function VideoName({ line, onReplace, onDescribe }: { line: VideoLine } & Pick<VideoActions, 'onReplace' | 'onDescribe'>) {
   const { own } = line;
+  const { editing, opener, open, close } = useInPlace();
   return (
-    <span className="flex items-center gap-3">
+    <div className="flex items-start gap-3">
       <Thumb src={line.thumbnail} alt="" className="w-24 shrink-0" />
-      <span className="min-w-0 flex-1">
-        <span className="block truncate font-medium text-st-fg">{line.title}</span>
-        <span className="block text-ui-sm tabular-nums text-st-fg-2">{formatDuration(line.seconds)}</span>
-        {own?.problem && (
-          <span className="mt-1 block text-ui-sm">
-            <span className="block text-st-warning-fg">{words.problems[own.problem]}</span>
-            {!own.canRemove && <span className="mt-1 block text-st-fg-2">{words.onlyOne}</span>}
-            {own.canReplace && <Button size="sm" className="mt-2" onClick={() => onReplace(line)}>{words.replace}</Button>}
-          </span>
+      <div className="min-w-0 flex-1">
+        <p className="truncate font-medium text-st-fg">{line.title}</p>
+        <div className="flex min-h-8 items-center gap-3 text-ui-sm tabular-nums text-st-fg-2">
+          {formatDuration(line.seconds)}
+          {own && !own.description && !editing && <AddDescription ref={opener} title={line.title} onClick={open} />}
+        </div>
+        {own && editing ? (
+          <InPlaceForm label={about.label(line.title)} value={own.description ?? ''} max={DESCRIPTION_MAX} action={about.save} onSave={(text) => onDescribe(line, text || null)} failed={(error) => hubError(error, about.failed)} onClose={close} />
+        ) : own?.description && (
+          <div className="flex items-start gap-1">
+            <p className="line-clamp-2 min-w-0 whitespace-pre-wrap break-words text-ui-sm text-st-fg-2">{own.description}</p>
+            <IconButton ref={opener} size="sm" label={about.edit(line.title)} onClick={open} className="-my-1.5"><Pencil aria-hidden="true" /></IconButton>
+          </div>
         )}
-      </span>
-    </span>
+        {own?.problem && (
+          <div className="mt-1 text-ui-sm">
+            <p className="text-st-warning-fg">{words.problems[own.problem]}</p>
+            {!own.canRemove && <p className="mt-1 text-st-fg-2">{words.onlyOne}</p>}
+            {own.canReplace && <Button size="sm" className="mt-2" onClick={() => onReplace(line)}>{words.replace}</Button>}
+          </div>
+        )}
+      </div>
+    </div>
   );
 }
 
@@ -83,7 +108,7 @@ const average = (row: PassVideoWatchRow) =>
 export function VideoTable({ lines, opened, plays, ...actions }: VideoTableProps) {
   const [all, setAll] = useState(false);
   const rows = all ? lines : lines.slice(0, SCREENFUL);
-  const columns: TableColumn<VideoLine>[] = [{ key: 'video', header: words.video, cell: (line) => <VideoName line={line} onReplace={actions.onReplace} /> }];
+  const columns: TableColumn<VideoLine>[] = [{ key: 'video', header: words.video, className: 'whitespace-normal', cell: (line) => <VideoName line={line} onReplace={actions.onReplace} onDescribe={actions.onDescribe} /> }];
   if (opened) columns.push({
     key: 'opened', header: words.opened, align: 'end', from: 'sm',
     cell: ({ id }) => { const stat = opened.get(id); return stat && (stat.holders ? words.of(stat.openedBy, stat.holders) : words.noHolder); },
@@ -92,7 +117,7 @@ export function VideoTable({ lines, opened, plays, ...actions }: VideoTableProps
     { key: 'finished', header: words.finished, align: 'end', from: 'md', cell: ({ id }) => { const row = plays.get(id); return row && row.buyersStarted > 0 && words.of(row.buyersCompleted, row.buyersStarted); } },
     { key: 'average', header: words.average, align: 'end', from: 'lg', cell: ({ id }) => { const row = plays.get(id); return row && row.buyersStarted > 0 && average(row); } },
   );
-  columns.push({ key: 'actions', header: words.actions, hideHeader: true, align: 'end', className: 'px-0', cell: (line) => <VideoMenu line={line} {...actions} /> });
+  columns.push({ key: 'actions', header: words.actions, hideHeader: true, align: 'end', className: 'px-0', cell: (line) => <VideoMenu line={line} lines={lines} {...actions} /> });
 
   return (
     <>

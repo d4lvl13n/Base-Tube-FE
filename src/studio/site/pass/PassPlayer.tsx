@@ -6,7 +6,7 @@ import { Button, cn, IconButton, Spinner } from '../../ui';
 import { formatDuration } from '../../video';
 import { usePlayerKeys } from '../watch/usePlayerKeys';
 import { FileVideo, YouTubeVideo, type Engine, type EngineEvents } from './engines';
-import { usePassWatchTracking } from './usePassWatchTracking';
+import { usePassWatchTracking, type WatchNews } from './usePassWatchTracking';
 import { youTubeId } from './youtube';
 
 const words = copy.watch;
@@ -25,6 +25,9 @@ export interface PassPlayerProps {
   address: string;
   poster?: string;
   passVideoId: string;
+  /** Where the person was: it starts there, and offers to start over. Undefined until it is known. */
+  start?: number;
+  news?: WatchNews;
   next?: { title: string; play: () => void };
   /** In the corner: the picture alone. */
   small?: boolean;
@@ -36,11 +39,14 @@ export interface PassPlayerProps {
 
 /** One video of a pass, with our controls whether it comes from YouTube or from a file. It fills its container. */
 export const PassPlayer = React.forwardRef<VideoPlayerRef, PassPlayerProps>(function PassPlayer(
-  { address, poster, passVideoId, next, small = false, onPlaying, onQuiet, onFailed },
+  { address, poster, passVideoId, start, news, next, small = false, onPlaying, onQuiet, onFailed },
   ref,
 ) {
   const youtube = youTubeId(address);
-  const tracking = usePassWatchTracking(passVideoId, youtube ? 'youtube' : 'html5');
+  const tracking = usePassWatchTracking(passVideoId, youtube ? 'youtube' : 'html5', news);
+  /** Kept from the first moment: what is known of the person's progress moves while they watch. */
+  const [from] = useState(start ?? 0);
+  const [resumed, setResumed] = useState(from > 0);
   const frame = useRef<HTMLDivElement>(null);
   const engine = useRef<Engine | null>(null);
   const [playing, setPlaying] = useState(false);
@@ -49,7 +55,7 @@ export const PassPlayer = React.forwardRef<VideoPlayerRef, PassPlayerProps>(func
   const [waiting, setWaiting] = useState(true);
   const [ended, setEnded] = useState(false);
   const [duration, setDuration] = useState(0);
-  const [time, setTime] = useState(0);
+  const [time, setTime] = useState(from);
   const [muted, setMuted] = useState(false);
   const [rate, setRate] = useState(1);
   const [full, setFull] = useState(false);
@@ -72,19 +78,41 @@ export const PassPlayer = React.forwardRef<VideoPlayerRef, PassPlayerProps>(func
     return () => { document.removeEventListener('fullscreenchange', onChange); document.removeEventListener('webkitfullscreenchange', onChange); };
   }, []);
 
+  /** Known only once the video was there: it goes to that place, or will when it first plays. */
+  const placed = useRef(start !== undefined);
+  const owed = useRef(0);
+  useEffect(() => {
+    if (start === undefined || placed.current) return;
+    placed.current = true;
+    if (ended || start <= time) return;
+    if (started) engine.current?.seek(start); else owed.current = start;
+    setTime(start);
+    setResumed(true);
+  }, [start, started, ended, time]);
+
   const events: EngineEvents = {
     onReady: (ready, length) => { engine.current = ready; setDuration(length || 0); setWaiting(false); tracking.ready(length); },
-    onPlay: (length) => { setPlaying(true); setStarted(true); setEnded(false); setWaiting(false); if (length) setDuration(length); tracking.play(length); },
+    onPlay: (length) => {
+      const place = owed.current;
+      owed.current = 0;
+      if (place) engine.current?.seek(place);
+      setPlaying(true); setStarted(true); setEnded(false); setWaiting(false); if (length) setDuration(length);
+      tracking.play(length, place || engine.current?.time() || (started ? 0 : from));
+    },
     onPause: () => { setPlaying(false); tracking.pause(); },
     onWaiting: setWaiting,
     onTime: (position) => { setTime(position); tracking.time(position); },
     onSeeking: tracking.seeking,
     onSeeked: tracking.seeked,
-    onEnd: (position) => { setPlaying(false); setWaiting(false); setEnded(true); setTime(0); tracking.end(position); },
+    onEnd: (position) => { setPlaying(false); setWaiting(false); setEnded(true); setResumed(false); setTime(0); tracking.end(position); },
     onFailed,
   };
 
   const seek = (seconds: number) => {
+    // They chose a place themselves.
+    placed.current = true;
+    owed.current = 0;
+    setResumed(false);
     const to = Math.min(duration || seconds, Math.max(0, seconds));
     engine.current?.seek(to);
     setTime(to);
@@ -117,7 +145,7 @@ export const PassPlayer = React.forwardRef<VideoPlayerRef, PassPlayerProps>(func
   const Sound = muted ? VolumeX : Volume2;
   return (
     <div ref={frame} onPointerMove={wake} className="absolute inset-0 overflow-hidden bg-st-well">
-      {youtube ? <YouTubeVideo id={youtube} events={events} /> : <FileVideo src={address} poster={poster} events={events} />}
+      {youtube ? <YouTubeVideo id={youtube} start={from} events={events} /> : <FileVideo src={address} poster={poster} start={from} events={events} />}
       {/* Over a video that plays, a press anywhere stops it, and nothing of YouTube's opens by mistake. */}
       {started && <button type="button" tabIndex={-1} aria-hidden="true" onClick={() => { wake(); toggle(); }} className="absolute inset-0 cursor-default" />}
       {waiting && !ended && <span className="pointer-events-none absolute inset-0 grid place-items-center text-st-fg"><Spinner className="size-9" /></span>}
@@ -144,6 +172,8 @@ export const PassPlayer = React.forwardRef<VideoPlayerRef, PassPlayerProps>(func
           {next && <IconButton tooltip={false} label={words.controls.next} onClick={next.play} className="text-st-fg"><SkipForward aria-hidden="true" /></IconButton>}
           <IconButton tooltip={false} label={muted ? words.controls.unmute : words.controls.mute} onClick={() => mute(!muted)} className="text-st-fg"><Sound aria-hidden="true" /></IconButton>
           <span className="ml-1.5 text-ui-sm tabular-nums">{formatDuration(time)} <span className="text-st-fg-2">/ {formatDuration(duration)}</span></span>
+          {/* On a phone the line is full: it stands over it. */}
+          {resumed && <Button size="sm" variant="ghost" onClick={() => { seek(0); engine.current?.play(); }} className="text-st-fg sm:ml-1.5 max-sm:absolute max-sm:bottom-full max-sm:left-1"><RotateCcw aria-hidden="true" />{words.startOver}</Button>}
           {/* The browser's own list: it also opens over a full screen. */}
           <select
             aria-label={words.controls.speed}

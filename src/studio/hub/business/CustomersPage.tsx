@@ -49,7 +49,7 @@ const COLUMNS: ReadonlyArray<TableColumn<CustomerRow>> = [
   { key: 'source', header: words.columns.source, from: 'xl', cell: (row) => row.firstSource.label },
 ];
 
-/** Everyone who bought a pass, one row per person. People who never paid are never listed. */
+/** Everyone who bought a pass, one row per person (one per purchase once they deleted their account). People who never paid are never listed. */
 export default function CustomersPage() {
   const scope = useBusinessScope();
   const { pathname, search: address } = useLocation();

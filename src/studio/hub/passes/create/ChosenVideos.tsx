@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { ArrowDown, ArrowUp, ExternalLink, MoreHorizontal, Pencil, Trash2 } from 'lucide-react';
 import { hubCreatePass } from '../../../copy/hubCreatePass';
 import { IconButton, Input, Menu, MenuItem, MenuSeparator } from '../../../ui';
+import { DescriptionField } from '../InPlace';
 import { chosenVideos } from './passVideos';
 import { VideoFacts } from './SavedVideos';
 import type { VideoRow } from './types';
@@ -21,7 +22,7 @@ const moved = (rows: VideoRow[], from: number, to: number) => {
 
 /** The videos of the new pass, in the order customers get them. */
 export function ChosenVideos({ rows, onChange }: ChosenVideosProps) {
-  const rename = (address: string, title: string) => onChange((now) => now.map((row) => (row.value === address ? { ...row, title } : row)));
+  const edit = (address: string, changes: Partial<VideoRow>) => onChange((now) => now.map((row) => (row.value === address ? { ...row, ...changes } : row)));
   return (
     <section aria-labelledby="pass-videos">
       <h2 id="pass-videos" className="mb-3 text-title font-semibold text-st-fg">{words.chosen}</h2>
@@ -29,8 +30,8 @@ export function ChosenVideos({ rows, onChange }: ChosenVideosProps) {
         {chosenVideos(rows, words.numbered).map((video, index) => {
           const row = rows[index];
           return (
-            <li key={video.key} className="flex min-h-16 items-center gap-3 py-1">
-              <VideoFacts video={video}><VideoTitle title={row.title} position={index + 1} onChange={(title) => rename(row.value, title)} /></VideoFacts>
+            <li key={video.key} className="flex min-h-16 items-start gap-3 py-1">
+              <VideoFacts video={video} below={<DescriptionField title={video.title} value={row.description} onChange={(description) => edit(row.value, { description })} />}><VideoTitle title={row.title} position={index + 1} onChange={(title) => edit(row.value, { title })} /></VideoFacts>
               <Menu label={words.actions(video.title)} trigger={<IconButton label={words.actions(video.title)} tooltip={false}><MoreHorizontal aria-hidden="true" /></IconButton>}>
                 <MenuItem icon={<ArrowUp aria-hidden="true" />} disabled={index === 0} onSelect={() => onChange((now) => moved(now, index, index - 1))}>{words.earlier}</MenuItem>
                 <MenuItem icon={<ArrowDown aria-hidden="true" />} disabled={index === rows.length - 1} onSelect={() => onChange((now) => moved(now, index, index + 1))}>{words.later}</MenuItem>

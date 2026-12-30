@@ -303,10 +303,11 @@ export const hubBusiness = {
     emailHidden: {
       bought_before_disclosure: 'Email hidden: bought before customers were told their email is shared with you',
       no_real_address: 'No email: this customer signed in without a real email address',
+      account_deleted: 'This customer deleted their account. Their purchase stays in your numbers, without their name or email.',
       other: 'Email not shared',
     },
     /** The list has room for the fact; the customer's page gives the reason. */
-    noEmail: { bought_before_disclosure: 'Email hidden', no_real_address: 'No email', other: 'Email hidden' },
+    noEmail: { bought_before_disclosure: 'Email hidden', no_real_address: 'No email', account_deleted: 'No email', other: 'Email hidden' },
     notOpened: 'Not opened yet',
     opened: (opened: number, total: number) => `Opened ${opened} of ${total} ${total === 1 ? 'video' : 'videos'}`,
   },

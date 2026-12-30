@@ -22,14 +22,16 @@ const PURCHASES = 25;
 
 /** Whether the creator may write to them, and to which address. The API decides both. */
 function Contact({ customer }: { customer: CustomerRow }) {
-  const { email, canContact, canContactSince } = customer;
+  const { accountDeleted, email, canContact, canContactSince } = customer;
   return (
     <Panel title={words.contact} bodyClassName="space-y-4">
       {email && canContact ? <CopyField label={words.email} value={email} />
         : <p className="break-words text-ui text-st-fg">{email ?? emailHiddenText(customer.emailHidden)}</p>}
-      <p className="text-ui-sm text-st-fg-2">
-        {!canContact ? words.mayNotEmail : canContactSince ? words.mayEmailSince(formatMomentDate(canContactSince)) : words.mayEmail}
-      </p>
+      {!accountDeleted && (
+        <p className="text-ui-sm text-st-fg-2">
+          {!canContact ? words.mayNotEmail : canContactSince ? words.mayEmailSince(formatMomentDate(canContactSince)) : words.mayEmail}
+        </p>
+      )}
     </Panel>
   );
 }
@@ -131,7 +133,7 @@ function Content({ id, scope }: { id: string | undefined; scope: BusinessScope }
         {isError && <StaleNotice onRetry={retry} retrying={isFetching} />}
         <div className="grid items-start gap-6 lg:grid-cols-2">
           <Facts customer={customer} oneChannel={channelId !== null} />
-          <div className="space-y-6"><Contact customer={customer} /><Opened passes={data.passes} search={search} /></div>
+          <div className="space-y-6"><Contact customer={customer} />{!customer.accountDeleted && <Opened passes={data.passes} search={search} />}</div>
         </div>
         <CustomerPurchases
           purchases={purchases}

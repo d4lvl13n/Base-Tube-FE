@@ -25,10 +25,10 @@ export function DropArea({ whole, onChoose }: { whole: boolean; onChoose: () => 
 }
 
 /** Files are held over the window: wherever they are dropped, they are added. */
-export function DropHint() {
+export function DropHint({ children = text.release }: { children?: React.ReactNode }) {
   return (
     <div className="pointer-events-none fixed bottom-[var(--st-page-bottom)] left-[var(--st-menu)] right-[var(--st-page-side)] top-[var(--st-page-top)] z-st-nav grid place-items-center bg-st-surface/90 max-md:left-0 md:rounded-xl">
-      <p className="text-heading font-semibold text-st-fg">{text.release}</p>
+      <p className="text-heading font-semibold text-st-fg">{children}</p>
     </div>
   );
 }

@@ -1,4 +1,5 @@
 import type { BuyerAllowanceDto, PassResaleDto } from '../utils/passTerms';
+import type { PublicPassFile, SpaceProgress } from './passSpace';
 import type { PassPricingDto, PriceTierDto, ResaleEligibilityDto, TierSaleDto } from '../utils/passPricing';
 
 export interface PassVideo {
@@ -8,6 +9,8 @@ export interface PassVideo {
   title?: string;
   duration?: number;
   storage_tier?: 'external' | 'standard' | 'premium' | 'cdn' | 'decentralised';
+  /** What its creator wrote about it: plain text. */
+  description?: string | null;
   has_access: boolean;  // Whether user can play this video
   // NOTE: src_url and platform_video_id are no longer returned by the API
   // Use getPlayToken() for external videos (YouTube, etc.)
@@ -54,6 +57,7 @@ export interface CreatePassRequest {
     src_url: string;   // Required: URL to protect
     title?: string;    // Optional: Video title (fetched from platform or user-provided)
     duration?: number; // Optional: Video duration in seconds
+    description?: string; // Optional: plain text, up to 1,000 characters
   }>;
 }
 
@@ -64,6 +68,7 @@ export interface AddVideoRequest {
   src_url: string;             // required, URL to protect
   title?: string;              // optional, title for the video
   duration?: number;           // optional, duration in seconds
+  description?: string;        // optional, plain text, up to 1,000 characters
 }
 
 export type PurchaseBlockReasonCode =
@@ -160,6 +165,11 @@ export interface Pass {
   videos: PassVideo[];
   sale_consent?: SaleConsentPublic;
   purchased_at?: string | null;
+  /** GET /passes/:id: the names and sizes of what comes with the videos. */
+  included_files?: PublicPassFile[];
+  /** GET /passes/me: the person's own number in this pass, and how many of its videos they finished. */
+  member_number?: number | null;
+  progress?: SpaceProgress;
 }
 
 // API response for fetching pass details

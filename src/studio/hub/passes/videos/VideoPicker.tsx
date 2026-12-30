@@ -8,6 +8,7 @@ import { common } from '../../../copy/common';
 import { hubPasses } from '../../../copy/hubPasses';
 import { Button, Checkbox, Disclosure, LoadError, Notice, SearchInput, Skeleton, Thumb } from '../../../ui';
 import { hubError } from '../../hubError';
+import { DescriptionField } from '../InPlace';
 import { formatDuration } from '../passHelpers';
 import { PastedVideos, PasteLink } from './PasteLink';
 import type { ChosenVideo } from './youtube';
@@ -78,6 +79,7 @@ export function VideoPicker({ chosen, onChange, taken, one = false }: VideoPicke
   const found = videos.filter((video) => video.title.toLowerCase().includes(text));
 
   const add = (video: ChosenVideo) => onChange(one ? [video] : [...chosen, video]);
+  const change = (next: ChosenVideo) => onChange(chosen.map((video) => (video.id === next.id ? next : video)));
   const drop = (id: string) => onChange(chosen.filter((video) => video.id !== id));
 
   return (
@@ -90,10 +92,13 @@ export function VideoPicker({ chosen, onChange, taken, one = false }: VideoPicke
           {found.length > 0 ? (
             <ul aria-label={words.list} className="-mx-3">
               {found.map((video) => {
-                const checked = chosen.some(({ id }) => id === video.videoId);
+                const choice = chosen.find(({ id }) => id === video.videoId);
+                const checked = Boolean(choice);
                 return (
                   <li key={video.videoId}>
                     <Choice video={video} checked={checked} taken={taken.has(video.videoId)} onToggle={() => (checked ? drop(video.videoId) : add({ id: video.videoId, url: video.url, title: video.title }))} />
+                    {/* A new video that takes the place of another keeps its description. */}
+                    {choice && !one && <div className="pb-2 pl-[8.75rem] pr-3"><DescriptionField title={video.title} value={choice.description} onChange={(description) => change({ ...choice, description })} /></div>}
                   </li>
                 );
               })}
@@ -110,7 +115,7 @@ export function VideoPicker({ chosen, onChange, taken, one = false }: VideoPicke
       <Disclosure summary={words.paste} defaultOpen={unlinked || (Boolean(problem) && !list.data)}>
         <div className="space-y-5">
           <PasteLink chosen={chosen} taken={taken} onAdd={add} />
-          <PastedVideos videos={chosen.filter((video) => video.pasted)} onRemove={drop} onChange={(next) => onChange(chosen.map((video) => (video.id === next.id ? next : video)))} />
+          <PastedVideos videos={chosen.filter((video) => video.pasted)} describe={!one} onRemove={drop} onChange={change} />
         </div>
       </Disclosure>
     </div>

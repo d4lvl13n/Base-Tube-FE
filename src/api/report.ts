@@ -75,7 +75,7 @@ export type ReportFailure =
   | 'network'
   | 'unknown';
 
-const REASON_CODES = new Set<unknown>(['REASON_REQUIRED', 'REASON_TOO_LONG', 'INVALID_REASON']);
+const REASON_CODES = new Set<unknown>(['REASON_REQUIRED', 'REASON_TOO_LONG', 'INVALID_REASON', 'INVALID_REPORT']);
 
 export function reportFailureOf(error: unknown): ReportFailure {
   if (!axios.isAxiosError(error)) return 'unknown';

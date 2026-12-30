@@ -99,15 +99,15 @@ function blockLineCount(block: Block): number {
   return 1;
 }
 
-/** Text with its URLs turned into links, as elements and never as markup. */
-function linkify(text: string): React.ReactNode[] {
+/** Text with its URLs turned into links, as elements and never as markup. `rel` says how far we vouch for them. */
+export function linkify(text: string, rel = 'noopener noreferrer', pattern: RegExp = URL_PATTERN): React.ReactNode[] {
   const nodes: React.ReactNode[] = [];
   let from = 0;
-  for (const match of Array.from(text.matchAll(URL_PATTERN))) {
+  for (const match of Array.from(text.matchAll(pattern))) {
     const url = match[0].replace(TRAILING_PUNCTUATION, '');
     const at = match.index ?? 0;
     if (at > from) nodes.push(text.slice(from, at));
-    nodes.push(<a key={at} href={url} target="_blank" rel="noopener noreferrer" className="break-all rounded-sm text-st-fg underline decoration-st-line-strong underline-offset-2 transition-colors duration-150 hover:decoration-st-fg">{url}</a>);
+    nodes.push(<a key={at} href={url} target="_blank" rel={rel} className="break-all rounded-sm text-st-fg underline decoration-st-line-strong underline-offset-2 transition-colors duration-150 hover:decoration-st-fg">{url}</a>);
     from = at + url.length;
   }
   if (from < text.length) nodes.push(text.slice(from));

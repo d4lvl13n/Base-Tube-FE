@@ -37,6 +37,8 @@ export type CreatorBusinessErrorCode =
   // Creator actions (pause / resume, videos, selling readiness): see the sections below.
   | 'INVALID_BODY'
   | 'VIDEO_NOT_FOUND'
+  | 'ORDER_STALE'
+  | 'PASS_NOT_DRAFT'
   | 'SALE_NOT_STARTED'
   | 'SALE_PAUSED_BY_BASETUBE'
   | 'SALE_CANNOT_RESUME'
@@ -423,13 +425,15 @@ export interface PassDetailResponse extends SalesSwitch {
 export type AccessState = 'active' | 'refunded' | 'disputed' | 'none';
 export type OpenedState = 'opened' | 'not_opened' | 'no_access';
 /** Why the email is not shown. */
-export type EmailHiddenReason = 'bought_before_disclosure' | 'no_real_address';
+export type EmailHiddenReason = 'bought_before_disclosure' | 'no_real_address' | 'account_deleted';
 
 export interface CustomerRow {
   /** Opaque id, only valid for you. Use it for GET /customers/:customerId. */
   customerId: string;
-  /** Real name, else the username they chose, else 'Buyer' + a short code (e.g. 'Buyer 3FA9C1'). */
+  /** Real name, else the username they chose, else 'Buyer' + a short code (e.g. 'Buyer 3FA9C1'). 'Deleted account' when accountDeleted. */
   displayName: string;
+  /** They deleted their account: the row is one purchase, without the person. Each such purchase counts as one customer. */
+  accountDeleted: boolean;
   /** Shown only when the buyer was told at checkout that you would see it, and it is a real address. */
   email: string | null;
   emailHidden: EmailHiddenReason | null;
@@ -707,6 +711,10 @@ export type PassVideoProblem = 'not_youtube' | 'youtube_not_found' | 'youtube_pr
 export interface CreatorPassVideo {
   videoId: string;
   title: string;
+  /** Plain text, public. Change it with PATCH /passes/:passId/videos/:videoId, also after a sale. */
+  description: string | null;
+  /** 1, 2, 3… in the pass. */
+  position: number;
   thumbnailUrl: string | null;
   durationSeconds: number | null;
   /** 'youtube', 'twitch', 'other'… */
@@ -731,13 +739,19 @@ export interface CreatorPassVideo {
 
 export interface PassVideosResponse {
   pass: PassSummary;
-  /** Videos in the pass now, oldest first. Removed videos are not listed. */
+  /** Videos in the pass now, in the creator's order. Removed videos are not listed. */
   videos: CreatorPassVideo[];
   /** People who can open this pass right now. Each of them can watch every video of it. */
   buyersWithAccess: number;
-  /** Video order is the order they were added in; it cannot be changed yet. */
-  reorderable: false;
+  reorderable: true;
 }
+
+// --- PUT /passes/:passId/videos/order ----------------------------------------------------
+// Body: { videoIds: string[] }: every video of the pass, once, in the new order.
+// 409 ORDER_STALE when the list is not the current one. Answers PassVideosResponse.
+//
+// --- PATCH /passes/:passId/videos/:videoId -----------------------------------------------
+// Body: { description: string | null }: plain text, up to 1,000 characters. Answers PassVideosResponse.
 
 // --- POST /passes/:passId/videos/:videoId/remove -----------------------------------------
 // A pass is a fixed promise to its buyers, not a subscription. So:

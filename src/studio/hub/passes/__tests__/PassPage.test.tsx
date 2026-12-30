@@ -4,6 +4,7 @@ import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { checkCreatorPassVideo, getBusinessPass, getCreatorPassVideos, getPassVideoWatch, removeCreatorPassVideo, replaceCreatorPassVideo } from '../../../../api/creatorBusiness';
 import { passApi } from '../../../../api/pass';
+import * as space from '../../../../api/passSpaceCreator';
 import { youtubeApi } from '../../../../api/youtube';
 import { youtubeAuthApi } from '../../../../api/youtubeAuth';
 import { fetchYouTubeVideos } from '../../../../api/youtubeVideos';
@@ -19,6 +20,7 @@ jest.mock('../../../../api/youtubeAuth', () => ({ youtubeAuthApi: { startOAuth: 
 jest.mock('../../../../api/youtubeVideos', () => ({ fetchYouTubeVideos: jest.fn() }));
 jest.mock('../../../../api/youtube', () => ({ ...jest.requireActual('../../../../api/youtube'), youtubeApi: { getVideoMetadata: jest.fn() } }));
 jest.mock('../../../../api/pass', () => ({ passApi: { getPassDetails: jest.fn(), addVideoToPass: jest.fn(), updateDraftPass: jest.fn() } }));
+jest.mock('../../../../api/passSpaceCreator');
 jest.mock('../../../../api/creatorBusiness', () => ({
   ...jest.requireActual('../../../../api/creatorBusiness'),
   getBusinessPass: jest.fn(), getCreatorPassVideos: jest.fn(), getPassVideoWatch: jest.fn(),
@@ -53,11 +55,11 @@ const sales = (over: object = {}) => ({
   ...over,
 });
 const video = (id: string, title: string, image: string, over: object = {}) => ({
-  videoId: id, title, thumbnailUrl: youtubeImage(image), durationSeconds: 90, platform: 'youtube', problem: null, problemReason: null, lastCheckedAt: null,
+  videoId: id, title, description: null, position: 1, thumbnailUrl: youtubeImage(image), durationSeconds: 90, platform: 'youtube', problem: null, problemReason: null, lastCheckedAt: null,
   canCheck: true, canRemove: false, removeBlockedReason: 'People paid for it.', canReplace: false, addedAt: '2026-01-01', ...over,
 });
 const BROKEN = { problem: 'private', problemReason: 'This video is private on YouTube.', canRemove: true, removeBlockedReason: null, canReplace: true };
-const videos = (over: object = {}) => ({ pass: summary(), videos: [video('v1', 'First episode', 'aaaaaaaaaaa'), video('v2', 'Second episode', 'bbbbbbbbbbb', BROKEN)], buyersWithAccess: 21, reorderable: false, ...over });
+const videos = (over: object = {}) => ({ pass: summary(), videos: [video('v1', 'First episode', 'aaaaaaaaaaa'), video('v2', 'Second episode', 'bbbbbbbbbbb', BROKEN)], buyersWithAccess: 21, reorderable: true, ...over });
 const played = (id: string, over: object = {}) => ({ passVideoId: id, passId: 'gold', title: null, durationSeconds: 90, buyersStarted: 8, buyersCompleted: 5, averagePercentWatched: 71, watchSeconds: 900, averagesWithheld: false, ...over });
 const refused = (status: number, code: string, message: string, over: object = {}) => ({ response: { status, data: { error: { code, message, ...over } } } });
 
@@ -101,6 +103,10 @@ beforeEach(() => {
     videos: [['aaaaaaaaaaa', 'First episode'], ['ccccccccccc', 'Third episode'], ['ddddddddddd', 'Fourth episode']].map(([videoId, title]) => ({ videoId, title, thumbnailUrl: '', durationSeconds: 60, url: `https://www.youtube.com/watch?v=${videoId}` })),
     nextPageToken: null,
   });
+  (space.getPassNote as jest.Mock).mockResolvedValue({ note: null });
+  (space.getPassUpdate as jest.Mock).mockResolvedValue({ update: null });
+  (space.getPassFiles as jest.Mock).mockResolvedValue({ files: [], usage: { items: 0, bytes: 0 }, limits: { items: 20, bytesPerFile: 1, bytesPerPass: 1, extensions: ['pdf'] } });
+  (space.getCreatorDiscussion as jest.Mock).mockResolvedValue({ threads: [], nextCursor: null, total: 0, filter: 'all', unanswered: 2, settings: { emailsOn: true } });
   client = new QueryClient();
   // Failures are shown at once: the requests' own retries would take seconds.
   client.getQueryCache().subscribe(({ query }) => { query.options.retry = false; });
@@ -155,6 +161,16 @@ describe('the pass', () => {
     expect(screen.getByRole('link', { name: /videos/i })).toHaveAttribute('href', expect.stringContaining('#pass-videos'));
   });
 
+  it('counts the messages that wait for an answer, and opens the discussion from its address', async () => {
+    const { unmount } = show();
+    fireEvent.mouseDown(await screen.findByRole('tab', { name: /^Discussion ?2$/ }), { button: 0 });
+    expect(await screen.findByText('No messages yet')).toBeInTheDocument();
+    expect(address()).toBe('/creator-hub/passes/gold?tab=discussion');
+    unmount();
+    show('/creator-hub/passes/gold?tab=discussion');
+    expect(await screen.findByText('No messages yet')).toBeInTheDocument();
+  });
+
   it('offers to finish a draft, and shows no sales for it', async () => {
     (passApi.getPassDetails as jest.Mock).mockResolvedValue({ ...PASS, publish_status: 'draft', sold_count: 0, can_purchase: false });
     (getBusinessPass as jest.Mock).mockResolvedValue(sales({ pass: summary({ status: 'draft', statusLabel: 'Draft', purchaseBlock: { canPurchase: false, code: 'PASS_NOT_PUBLISHED', reason: null } }) }));
@@ -163,6 +179,9 @@ describe('the pass', () => {
     expect(screen.queryByRole('heading', { name: 'Sales' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Pause sales' })).not.toBeInTheDocument();
     expect(getPassVideoWatch).not.toHaveBeenCalled();
+    // Nobody holds it yet: no discussion, and no email to stop.
+    expect(screen.queryByRole('tab')).not.toBeInTheDocument();
+    expect(space.getCreatorDiscussion).not.toHaveBeenCalled();
   });
 
   it('says a pass is not in the account, and a failure for what it is', async () => {
@@ -283,11 +302,14 @@ describe('its videos', () => {
     expect(await within(sheet).findByRole('checkbox', { name: /First episode/ })).toBeDisabled();
     fireEvent.click(within(sheet).getByRole('checkbox', { name: /Third episode/ }));
     fireEvent.click(within(sheet).getByRole('checkbox', { name: /Fourth episode/ }));
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Add description: Third episode' }));
+    fireEvent.change(within(sheet).getByRole('textbox', { name: 'Description of Third episode' }), { target: { value: ' The third ' } });
     fireEvent.click(within(sheet).getByRole('button', { name: 'Add 2 videos' }));
     expect(await within(sheet).findByRole('alert')).toHaveTextContent('“Fourth episode” wasn’t added. YouTube couldn’t confirm this video. It must be unlisted, on the channel you connected.');
     fireEvent.click(within(sheet).getByRole('button', { name: 'Add 1 video' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect((passApi.addVideoToPass as jest.Mock).mock.calls.map(([, data]) => data.title)).toEqual(['Third episode', 'Fourth episode', 'Fourth episode']);
+    expect((passApi.addVideoToPass as jest.Mock).mock.calls.map(([, data]) => data.description)).toEqual(['The third', undefined, undefined]);
   });
 
   it('adds a video by its link, whether YouTube is connected or not', async () => {

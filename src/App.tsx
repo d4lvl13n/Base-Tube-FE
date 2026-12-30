@@ -18,8 +18,6 @@ import { loadChannelPage, loadHomePage, loadPassPage, loadSiteFrame, loadVideoPa
 import { ConfigProvider } from './contexts/ConfigContext';
 import './styles/prosemirror.css';
 import MiniPlayerPlace from './studio/player/MiniPlayerPlace';
-import { TermsPage, PrivacyPage, RefundPage } from './pages/legal/LegalStubs';
-import { PassTermsOfSalePage, CreatorPassTermsPage } from './pages/legal/PassLegalPages';
 import LandingMoved from './components/pages/ThumbnailLanding/LandingMoved';
 import { UploadQueueProvider } from './contexts/UploadQueueContext';
 
@@ -52,6 +50,11 @@ const SignInPage = lazy(() => import('./studio/site/join/SignInPage'));
 const SignUpPage = lazy(() => import('./studio/site/join/SignUpPage'));
 const ChannelPage = lazy(loadChannelPage);
 const HubCreateChannelPage = lazy(() => import('./studio/hub/channels/CreateChannelPage'));
+const TermsPage = lazy(() => import('./pages/legal/LegalStubs').then((pages) => ({ default: pages.TermsPage })));
+const PrivacyPage = lazy(() => import('./pages/legal/LegalStubs').then((pages) => ({ default: pages.PrivacyPage })));
+const RefundPage = lazy(() => import('./pages/legal/LegalStubs').then((pages) => ({ default: pages.RefundPage })));
+const PassTermsOfSalePage = lazy(() => import('./pages/legal/PassLegalPages').then((pages) => ({ default: pages.PassTermsOfSalePage })));
+const CreatorPassTermsPage = lazy(() => import('./pages/legal/PassLegalPages').then((pages) => ({ default: pages.CreatorPassTermsPage })));
 const ProfileFrame = lazy(() => import('./studio/profile/ProfileFrame'));
 const ProfilePage = lazy(() => import('./studio/profile/account/ProfilePage'));
 const ProfilePassesPage = lazy(() => import('./studio/profile/passes/MyPassesPage'));
@@ -143,11 +146,11 @@ function App() {
                   {/* Public routes that don't need channel context */}
                   {/* Legal (Phase C placeholders — replace with counsel-reviewed content).
                       Paths match the existing footer links (/privacy, /terms). */}
-                  <Route path="/terms" element={<TermsPage />} />
-                  <Route path="/privacy" element={<PrivacyPage />} />
-                  <Route path="/refund" element={<RefundPage />} />
-                  <Route path="/terms/content-passes" element={<PassTermsOfSalePage />} />
-                  <Route path="/terms/creator-passes" element={<CreatorPassTermsPage />} />
+                  <Route path="/terms" element={studioPage(<TermsPage />)} />
+                  <Route path="/privacy" element={studioPage(<PrivacyPage />)} />
+                  <Route path="/refund" element={studioPage(<RefundPage />)} />
+                  <Route path="/terms/content-passes" element={studioPage(<PassTermsOfSalePage />)} />
+                  <Route path="/terms/creator-passes" element={studioPage(<CreatorPassTermsPage />)} />
                   <Route path="/v2" element={<Navigate to="/" replace />} />
                   <Route path="/signup" element={<AuthRouteAliasRedirect to="/sign-up" />} />
                   <Route path="/signin" element={<AuthRouteAliasRedirect to="/sign-in" />} />

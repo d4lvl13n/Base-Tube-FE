@@ -38,8 +38,9 @@ export function AddVideos({ open, onClose, passId, holders, taken }: AddVideosPr
     let added = 0;
     for (const video of chosen) {
       const title = video.title.trim();
+      const description = video.description?.trim();
       try {
-        await mutateAsync({ passId, data: { src_url: video.url, ...(title && { title }) } });
+        await mutateAsync({ passId, data: { src_url: video.url, ...(title && { title }), ...(description && { description }) } });
       } catch (reason) {
         setError(words.failed(title || video.url, refusal(reason)));
         break;

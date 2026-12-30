@@ -118,6 +118,15 @@ export const queryKeys = {
     byChannel: (channelId: string) => [...queryKeys.passes.all, 'channel', channelId] as const,
   },
 
+  /** The inside of a pass, as its creator manages it. */
+  passSpaceCreator: {
+    all: (passId: string) => ['passSpaceCreator', passId] as const,
+    files: (passId: string) => ['passSpaceCreator', passId, 'files'] as const,
+    note: (passId: string) => ['passSpaceCreator', passId, 'note'] as const,
+    update: (passId: string) => ['passSpaceCreator', passId, 'update'] as const,
+    discussion: (passId: string) => ['passSpaceCreator', passId, 'discussion'] as const,
+  },
+
   // The creator's business view (/creator/business). Every key carries the
   // full parameter object, so a period / channel / filter change is a new key.
   creatorBusiness: {

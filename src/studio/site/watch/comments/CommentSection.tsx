@@ -48,12 +48,13 @@ export function CommentSection({ videoId, owner }: { videoId: string; owner: boo
   );
 }
 
-function Mine({ onSend }: { onSend: (content: string) => Promise<void> }) {
+/** The person's own picture, beside the line they write in. */
+export function Mine({ label = words.add, action = words.send, onSend }: { label?: string; action?: string; onSend: (content: string) => Promise<void> }) {
   const { data: profile } = useMyProfile();
   return (
     <div className="flex gap-3">
       <Avatar src={profile?.profile_image_url} name={profile?.username ?? ''} className="mt-0.5 size-8" />
-      <Composer label={words.add} action={words.send} onSend={onSend} />
+      <Composer label={label} action={action} onSend={onSend} />
     </div>
   );
 }
@@ -63,6 +64,6 @@ function SignIn() {
   return <Button onClick={() => whenSignedIn(() => undefined)}>{words.signIn}</Button>;
 }
 
-const CommentSkeleton = () => (
+export const CommentSkeleton = () => (
   <div aria-hidden="true" className="flex gap-3"><Skeleton className="size-8 shrink-0 rounded-full" /><div className="flex-1 space-y-2"><Skeleton className="h-4 w-32" /><Skeleton className="h-4 w-3/4" /></div></div>
 );

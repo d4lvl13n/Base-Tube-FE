@@ -23,6 +23,7 @@ import {
   replaceCreatorPassVideo,
   requestPassSalesReview,
   resumePassSale,
+  deleteDraftPass,
   type BusinessScopeParams,
   type PassWatchPeriod,
   type CustomersParams,
@@ -191,6 +192,8 @@ function refreshAfterAction(queryClient: QueryClient, passId: string): Promise<u
     queryClient.invalidateQueries({ queryKey: queryKeys.creatorBusiness.all }),
     queryClient.invalidateQueries({ queryKey: ['creator-passes'] }),
     queryClient.invalidateQueries({ queryKey: ['pass', passId] }),
+    // The files and messages of a video follow the one that replaces it, and the email no longer announces one that left.
+    queryClient.invalidateQueries({ queryKey: queryKeys.passSpaceCreator.all(passId) }),
   ]);
 }
 
@@ -216,6 +219,20 @@ export const useSaleAction = () => {
   });
 };
 
+export const useDeleteDraft = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: deleteDraftPass,
+    onSuccess: (_answer, passId) => {
+      queryClient.removeQueries({ queryKey: ['pass', passId] });
+      return Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['creator-passes'] }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.creatorBusiness.all }),
+      ]);
+    },
+  });
+};
+
 /** The videos of a pass with, per video, why it cannot be sold and whether it can be removed. */
 export const useCreatorPassVideos = (passId: string | undefined) =>
   useQuery({
@@ -226,7 +243,8 @@ export const useCreatorPassVideos = (passId: string | undefined) =>
     retry,
   });
 
-function onVideosAnswer(queryClient: QueryClient, passId: string, answer: PassVideosResponse): void {
+/** The answer of every change to the videos of a pass is their new list. */
+export function onVideosAnswer(queryClient: QueryClient, passId: string, answer: PassVideosResponse): void {
   const { pass, videos, buyersWithAccess, reorderable } = answer;
   queryClient.setQueryData<PassVideosResponse>(passVideosKey(passId), { pass, videos, buyersWithAccess, reorderable });
   writeSummary(queryClient, pass);

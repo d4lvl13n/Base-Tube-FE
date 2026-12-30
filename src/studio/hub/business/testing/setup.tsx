@@ -83,7 +83,7 @@ export const channelSteps = (items: ReadinessItem[], over: object = {}) => ({
 export const readiness = (channels: ChannelReadiness[] = [channelSteps([step()])], over: object = {}) => ({ salesEnabled: true, salesDisabledReason: null, channels, ...over }) as unknown as ReadinessResponse;
 
 export const customer = (over: Partial<CustomerRow> = {}): CustomerRow => ({
-  customerId: 'c1', displayName: 'Ada Lovelace', email: 'ada@example.com', emailHidden: null, firstPurchaseAt: '2026-11-01T10:00:00Z', lastPurchaseAt: '2026-11-03T10:00:00Z', purchases: 2, passesBought: 2, passesHeld: 2,
+  customerId: 'c1', displayName: 'Ada Lovelace', accountDeleted: false, email: 'ada@example.com', emailHidden: null, firstPurchaseAt: '2026-11-01T10:00:00Z', lastPurchaseAt: '2026-11-03T10:00:00Z', purchases: 2, passesBought: 2, passesHeld: 2,
   accessState: 'active', opened: { state: 'opened', passesHeld: 2, passesOpened: 1, videosOpened: 3, videosAvailable: 5 }, paidToYou: [{ currency: 'EUR', decimals: 2, amount: 2700, amountUnknownPurchases: 0 }],
   firstSource: { key: 'youtube', label: 'YouTube' }, isReturning: false, canContact: true, canContactSince: '2026-11-01T10:00:00Z', ...over,
 });

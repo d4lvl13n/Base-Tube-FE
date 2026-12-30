@@ -25,7 +25,8 @@ const words = copy.passes;
  * same words as the server's (passConsent.ts).
  */
 const CONSENT = {
-  version: '2026-08-31.1',
+  termsVersion: '2026-12-30.1',
+  withdrawalVersion: '2026-08-31.1',
   terms: 'I accept the Terms of Sale and the Creator Pass Terms.',
   withdrawal: 'I expressly request immediate access to this digital content and acknowledge that, once delivery or streaming begins, I lose my 14-day right of withdrawal.',
 };
@@ -108,8 +109,8 @@ function Buy({ pass, onHeight }: { pass: Pass; onHeight: (height: number) => voi
     mutationFn: () => api.passes.checkout(pass.id, {
       accepted_terms: terms,
       accepted_withdrawal: withdrawal,
-      terms_version: sale?.terms_version ?? CONSENT.version,
-      withdrawal_version: sale?.withdrawal_version ?? CONSENT.version,
+      terms_version: sale?.terms_version ?? CONSENT.termsVersion,
+      withdrawal_version: sale?.withdrawal_version ?? CONSENT.withdrawalVersion,
       terms_hash: sale?.terms_hash,
       withdrawal_hash: sale?.withdrawal_hash,
     }, undefined, pass.price_cents),

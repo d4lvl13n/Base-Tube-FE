@@ -1,10 +1,12 @@
-import React from 'react';
-import { ExternalLink, Link2, MoreHorizontal, Pause, Play, Wrench } from 'lucide-react';
+import React, { useState } from 'react';
+import { ExternalLink, Link2, MoreHorizontal, Pause, Play, Trash2, Wrench } from 'lucide-react';
+import { useDeleteDraft } from '../../../hooks/useCreatorBusiness';
 import type { Pass } from '../../../types/pass';
 import { hubPasses } from '../../copy/hubPasses';
-import { IconButton, Menu, MenuItem, MenuLink } from '../../ui';
+import { ConfirmDialog, IconButton, Menu, MenuItem, MenuLink, MenuSeparator, toast } from '../../ui';
 import type { SaleState } from '../business/businessFormat';
 import type { SaleSubject } from '../business/passActions';
+import { hubError } from '../hubError';
 import { publicPassPath } from '../../pass';
 import { isPublished, publicPassUrl } from './passHelpers';
 import { useSaleActionFlow } from './SaleControls';
@@ -17,6 +19,9 @@ export function PassMenu({ pass, state, subject }: { pass: Pass; state: SaleStat
   const published = isPublished(pass);
   const label = hubPasses.list.actionsFor(pass.title || hubPasses.untitled);
   const { fix } = state;
+  const words = hubPasses.deleteDraft;
+  const deletion = useDeleteDraft();
+  const [deleting, setDeleting] = useState(false);
   return (
     // A click in the dialog also reaches the row it was opened from, which would open the pass.
     <span onClick={(event) => event.stopPropagation()}>
@@ -28,8 +33,23 @@ export function PassMenu({ pass, state, subject }: { pass: Pass; state: SaleStat
         <MenuItem icon={<ExternalLink aria-hidden="true" />} onSelect={() => window.open(publicPassPath(pass), '_blank', 'noopener')}>
           {published ? hubPasses.openPage : hubPasses.previewPage}
         </MenuItem>
+        {pass.publish_status === 'draft' && (
+          <>
+            <MenuSeparator />
+            <MenuItem tone="danger" icon={<Trash2 aria-hidden="true" />} onSelect={() => setDeleting(true)}>{words.action}</MenuItem>
+          </>
+        )}
       </Menu>
       {flow.dialog}
+      <ConfirmDialog
+        open={deleting}
+        onOpenChange={setDeleting}
+        title={words.title(pass.title || hubPasses.untitled)}
+        description={words.what}
+        action={words.action}
+        onConfirm={async () => { await deletion.mutateAsync(pass.id); toast.success(words.done); }}
+        failed={(error) => hubError(error, words.failed)}
+      />
     </span>
   );
 }

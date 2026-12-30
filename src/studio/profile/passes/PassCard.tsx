@@ -1,6 +1,7 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import type { Pass } from '../../../types/pass';
+import { pass as space } from '../../copy/pass';
 import { profile } from '../../copy/profile';
 import { passImage, publicPassPath } from '../../pass';
 import { shortDay } from '../../time';
@@ -21,6 +22,8 @@ function resaleDay({ resale_eligibility: resale }: Pass): string | null {
 export function PassCard({ pass }: { pass: Pass }) {
   const title = passTitle(pass);
   const resale = resaleDay(pass);
+  const { member_number: number, progress } = pass;
+  const facts = [number ? space.watch.member(number) : null, progress?.finished ? space.watch.progress(progress.finished, progress.total) : null].filter((fact): fact is string => fact !== null);
   return (
     <li className="relative min-w-0">
       <Thumb src={passImage(pass)} alt="" />
@@ -33,6 +36,7 @@ export function PassCard({ pass }: { pass: Pass }) {
             {title}
           </Link>
           {pass.channel?.name && <p className="mt-0.5 truncate text-ui-sm text-st-fg-2">{pass.channel.name}</p>}
+          {facts.length > 0 && <p className="mt-0.5 flex flex-wrap gap-x-3 text-ui-sm tabular-nums text-st-fg-2">{facts.map((fact) => <span key={fact}>{fact}</span>)}</p>}
           {resale && <p className="mt-0.5 text-ui-sm text-st-fg-2">{resale}</p>}
         </div>
         {pass.resale_eligibility?.eligible && <ButtonLink size="sm" to={publicPassPath(pass)} aria-label={text.resellThis(title)} className="relative z-10">{text.resell}</ButtonLink>}

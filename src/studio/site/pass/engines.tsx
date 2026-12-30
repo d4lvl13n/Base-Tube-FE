@@ -31,10 +31,11 @@ const POLL_MS = 1000;
 const STATE = { ended: 0, playing: 1, paused: 2, buffering: 3 };
 
 /** A video that stays on YouTube. Its own buttons are away: ours are drawn over it. */
-export function YouTubeVideo({ id, events }: { id: string; events: EngineEvents }) {
+export function YouTubeVideo({ id, start = 0, events }: { id: string; /** Where it starts, in seconds: asked before it plays, so that a phone that waits for a press knows it too. */ start?: number; events: EngineEvents }) {
   const place = useRef<HTMLDivElement>(null);
   const latest = useRef(events);
   latest.current = events;
+  const first = useRef(start);
   useEffect(() => {
     const host = place.current;
     if (!host) return;
@@ -59,7 +60,7 @@ export function YouTubeVideo({ id, events }: { id: string; events: EngineEvents 
         videoId: id,
         width: '100%',
         height: '100%',
-        playerVars: { autoplay: 1, controls: 0, rel: 0, modestbranding: 1, fs: 0, disablekb: 1, iv_load_policy: 3, origin: window.location.origin },
+        playerVars: { autoplay: 1, controls: 0, rel: 0, modestbranding: 1, fs: 0, disablekb: 1, iv_load_policy: 3, ...(first.current > 0 ? { start: Math.floor(first.current) } : {}), origin: window.location.origin },
         events: {
           onReady: ({ target: ready }) => {
             latest.current.onReady({
@@ -90,7 +91,7 @@ export function YouTubeVideo({ id, events }: { id: string; events: EngineEvents 
 }
 
 /** A video whose file we are given. */
-export function FileVideo({ src, poster, events }: { src: string; poster?: string; events: EngineEvents }) {
+export function FileVideo({ src, poster, start = 0, events }: { src: string; poster?: string; start?: number; events: EngineEvents }) {
   const element = useRef<HTMLVideoElement>(null);
   const { onReady, onPlay, onPause, onWaiting, onTime, onSeeking, onSeeked, onEnd, onFailed } = events;
   const engine = (video: HTMLVideoElement): Engine => ({
@@ -110,7 +111,7 @@ export function FileVideo({ src, poster, events }: { src: string; poster?: strin
       autoPlay
       playsInline
       className="absolute inset-0 size-full object-contain"
-      onLoadedMetadata={({ currentTarget }) => onReady(engine(currentTarget), currentTarget.duration)}
+      onLoadedMetadata={({ currentTarget }) => { if (start > 0) currentTarget.currentTime = start; onReady(engine(currentTarget), currentTarget.duration); }}
       onPlaying={({ currentTarget }) => { onWaiting(false); onPlay(currentTarget.duration); }}
       onPause={onPause}
       onWaiting={() => onWaiting(true)}

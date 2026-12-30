@@ -8,6 +8,8 @@ export interface VideoRow {
   /** The video's address on YouTube. */
   value: string;
   title?: string;
+  /** What it is about, in the creator's words. */
+  description?: string;
   /** Seconds. */
   duration?: number;
   thumbnail_url?: string;
@@ -61,6 +63,7 @@ export function transformFormToApiFormat(form: PassForm): CreatePassRequest {
     src_url: row.value,
     title: row.title,
     duration: row.duration,
+    ...(row.description?.trim() && { description: row.description.trim() }),
   }));
   // With tiers the grid is the price: the pass's own price is its first tier's.
   const grid = isTieredForm(form) ? form.price_tiers! : null;

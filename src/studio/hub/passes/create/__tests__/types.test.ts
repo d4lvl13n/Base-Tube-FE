@@ -34,6 +34,12 @@ describe('the request that creates a pass', () => {
     expect(several).not.toHaveProperty('src_url');
     expect(several.videos!.map((video) => video.title)).toEqual(['B', 'A']);
   });
+
+  it('sends the description of a video only when one was written', () => {
+    const { videos } = transformFormToApiFormat({ ...base, src_urls: [{ value: watchAddress('aaaaaaaaaaa'), description: ' The basics ' }, { value: watchAddress('bbbbbbbbbbb'), description: '  ' }] });
+    expect(videos![0].description).toBe('The basics');
+    expect(videos![1]).not.toHaveProperty('description');
+  });
 });
 
 describe('a video link', () => {

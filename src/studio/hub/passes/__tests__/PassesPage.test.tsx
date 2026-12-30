@@ -2,7 +2,7 @@ import React from 'react';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { getBusinessPasses, pausePassSale, resumePassSale } from '../../../../api/creatorBusiness';
+import { deleteDraftPass, getBusinessPasses, pausePassSale, resumePassSale } from '../../../../api/creatorBusiness';
 import { passApi } from '../../../../api/pass';
 import { TooltipProvider } from '../../../ui';
 import PassesPage from '../PassesPage';
@@ -12,7 +12,7 @@ const mockChannels = jest.fn();
 jest.mock('../../nav', () => ({ get PASSES_OPEN() { return mockOpen; } }));
 jest.mock('../../../../contexts/ChannelSelectionContext', () => ({ useChannelSelection: () => ({ channels: mockChannels() }) }));
 jest.mock('../../../../api/pass', () => ({ passApi: { getCreatorPasses: jest.fn(), getStripeConnectStatus: jest.fn() } }));
-jest.mock('../../../../api/creatorBusiness', () => ({ ...jest.requireActual('../../../../api/creatorBusiness'), getBusinessPasses: jest.fn(), pausePassSale: jest.fn(), resumePassSale: jest.fn() }));
+jest.mock('../../../../api/creatorBusiness', () => ({ ...jest.requireActual('../../../../api/creatorBusiness'), deleteDraftPass: jest.fn(), getBusinessPasses: jest.fn(), pausePassSale: jest.fn(), resumePassSale: jest.fn() }));
 
 const pass = (id: string, title: string, over: object = {}) => ({ id, title, slug: id, description: '', price_cents: 1500, currency: 'EUR', supply_cap: 200, sold_count: 23, publish_status: 'published', can_purchase: true, videos: [], ...over });
 const line = (currency: string, proceeds: number, over: object = {}) => ({ currency, decimals: currency === 'USDC' ? 6 : 2, purchases: 3, units: 3, proceeds, amountUnknownPurchases: 0, ...over });
@@ -80,6 +80,21 @@ it('opens a pass on its page, and a draft where it is finished', async () => {
   show('/creator-hub/passes?channel=1');
   expect(await screen.findByRole('link', { name: /Gold pass/ })).toHaveAttribute('href', '/creator-hub/passes/gold?channel=1');
   expect(screen.getByRole('link', { name: /Sketch/ })).toHaveAttribute('href', '/creator-hub/create-content-pass?draft=sketch');
+});
+
+it('deletes a draft once confirmed, and only offers it for a draft', async () => {
+  (deleteDraftPass as jest.Mock).mockImplementation(async () => { (passApi.getCreatorPasses as jest.Mock).mockResolvedValue(PASSES.slice(0, 2)); });
+  show();
+  await row(/Sketch/);
+  fireEvent.keyDown(screen.getByRole('button', { name: 'Actions for Gold pass' }), { key: 'Enter' });
+  await screen.findByRole('menuitem', { name: 'View sale page' });
+  expect(screen.queryByRole('menuitem', { name: 'Delete draft' })).not.toBeInTheDocument();
+  fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' });
+  await choose('Sketch', 'Delete draft');
+  expect(deleteDraftPass).not.toHaveBeenCalled();
+  fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Delete draft' }));
+  await waitFor(() => expect(names()).toHaveLength(2));
+  expect((deleteDraftPass as jest.Mock).mock.calls[0][0]).toBe('sketch');
 });
 
 it('filters, searches and sorts in the address', async () => {

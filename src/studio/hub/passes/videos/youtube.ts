@@ -5,6 +5,8 @@ export interface ChosenVideo {
   url: string;
   /** Empty when YouTube did not say it: the server then asks again. */
   title: string;
+  /** What it is about, in the creator's words. */
+  description?: string;
   /** Chosen by its link: its title can be written here. */
   pasted?: boolean;
 }

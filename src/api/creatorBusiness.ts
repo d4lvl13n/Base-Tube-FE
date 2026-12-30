@@ -128,6 +128,9 @@ async function postData<T>(path: string, body: object = {}): Promise<T> {
 
 const passPath = (passId: string) => `/passes/${encodeURIComponent(passId)}`;
 
+/** Delete a pass that was never published, with its videos and files. 409 PASS_NOT_DRAFT otherwise. */
+export const deleteDraftPass = (passId: string) => api.delete(`${BASE}${passPath(passId)}`);
+
 /** Pause new sales of your pass. Buyers keep their access; paid checkouts still go through. */
 export const pausePassSale = (passId: string) => postData<SaleActionResponse>(`${passPath(passId)}/sale/pause`);
 

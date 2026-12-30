@@ -1,3 +1,4 @@
+import { common } from './common';
 import { site } from './site';
 import { watch } from './watch';
 
@@ -18,12 +19,15 @@ export const pass = {
     /** How many can still be bought. */
     left: (left: number, cap: number) => `${number(left)} of ${number(cap)} left`,
     contents: 'In this pass',
+    included: 'Included',
+    locked: 'Opens with the pass',
     about: 'About this pass',
     questions: 'Questions',
     faq: {
       get: {
         ask: 'What do I get?',
         answer: 'Every video in this pass, to watch as often as you like. It has no end date. Access stops only if you resell the pass, or if the payment is refunded or disputed.',
+        withFiles: 'Every video in this pass, to watch as often as you like, and the files that come with it. It has no end date. Access stops only if you resell the pass, or if the payment is refunded or disputed.',
       },
       wallet: {
         ask: 'Do I need a crypto wallet?',
@@ -105,7 +109,74 @@ export const pass = {
       leaveFull: 'Leave full screen',
     },
     again: 'Watch again',
+    startOver: 'Start over',
     next: (title: string) => `Next: ${title}`,
+    /** The place of one person in the pass. Never "of 100": a number can be higher than the passes that exist. */
+    member: (value: number) => `Member No. ${number(value)}`,
+    finished: 'Finished',
+    progress: (finished: number, total: number) => (total > 1 ? `${number(finished)} of ${number(total)} finished` : 'Finished'),
+    watched: (percent: number) => `${percent}% watched`,
+    fresh: 'New',
+    about: 'About this pass',
+    spaceFailed: 'Couldn’t load the files and the discussion.',
+    emails: {
+      label: 'Emails about this pass',
+      info: 'New videos and files, and answers to your messages. At most one email a day for what is new.',
+      failed: `Nothing was changed. ${common.tryAgainLater}`,
+    },
+  },
+
+  note: {
+    updated: (when: string) => `Updated ${when}`,
+    actions: 'More for this note',
+    report: 'Report',
+  },
+
+  files: {
+    title: 'Files',
+    download: (name: string) => `Download ${name}`,
+    openLink: (name: string) => `Open ${name} in a new tab`,
+    actions: (name: string) => `More for ${name}`,
+    report: 'Report',
+    failed: (name: string) => `Couldn’t open “${name}”. ${common.tryAgainLater}`,
+    gone: (name: string) => `“${name}” is no longer in this pass.`,
+    blocked: 'Your browser blocked the new tab.',
+  },
+
+  /** What holders and the creator write to each other. */
+  discussion: {
+    title: 'Discussion',
+    failed: 'Couldn’t load the discussion.',
+    moreFailed: 'Couldn’t load more messages.',
+    repliesFailed: 'Couldn’t load the replies.',
+    all: 'All messages',
+    add: 'Write a message',
+    send: 'Post message',
+    creator: 'Creator',
+    number: (value: number) => `No. ${number(value)}`,
+    under: (title: string) => `Watch “${title}”`,
+    removed: 'Message deleted',
+    edited: 'Edited',
+    replies: (value: number) => `Show ${number(value)} ${value === 1 ? 'reply' : 'replies'}`,
+    hideReplies: 'Hide replies',
+    card: {
+      reply: 'Reply',
+      replyTo: (name: string) => `Reply to ${name}`,
+      save: 'Save message',
+      editOf: 'Edit your message',
+      actions: (name: string) => `More for the message by ${name}`,
+      report: 'Report',
+      remove: 'Delete',
+      removeTitle: 'Delete this message?',
+      removeAction: 'Delete message',
+      notDeleted: `The message wasn’t deleted. ${common.tryAgainLater}`,
+      deleted: 'Message deleted',
+    },
+    notSent: `Your message wasn’t sent. ${common.tryAgainLater}`,
+    notSaved: `Your message wasn’t changed. ${common.tryAgainLater}`,
+    muted: 'You can’t post messages right now.',
+    gone: 'This message was deleted.',
+    lost: 'You no longer have this pass.',
   },
 
   resale: {

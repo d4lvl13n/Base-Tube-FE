@@ -77,6 +77,13 @@ const isLimitedStudioRequest = (config: AxiosRequestConfig): boolean =>
     config.url || '',
   );
 
+/**
+ * What a holder does in the space of a pass, and a creator with its files, is limited per
+ * minute, hour or day. The page says how long to wait instead of keeping the button at work.
+ */
+const isPassSpaceRequest = (config: AxiosRequestConfig): boolean =>
+  /\/api\/v1\/(pass-space\/|creator\/business\/passes\/[^/]+\/files)/.test(config.url || '');
+
 const api = axios.create({
   baseURL: process.env.REACT_APP_API_URL,
   headers: {
@@ -162,6 +169,7 @@ api.interceptors.response.use(
           !isInsightsRegeneration(config) &&
           !isSpentAllowance(error.response?.data?.error?.code) &&
           !isLimitedStudioRequest(config) &&
+          !isPassSpaceRequest(config) &&
           // Never auto-replay a binary body: the stream has already been
           // consumed, so a retried upload would re-send gigabytes (or fail).
           !config.__unreplayableBody &&

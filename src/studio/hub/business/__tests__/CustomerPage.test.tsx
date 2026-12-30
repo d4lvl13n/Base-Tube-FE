@@ -66,6 +66,15 @@ describe('contact', () => {
     show();
     expect(await screen.findByText('Email hidden: bought before customers were told their email is shared with you')).toBeInTheDocument();
   });
+
+  it('says that a customer deleted their account, and nothing else about the person', async () => {
+    read.mockResolvedValue(answer({ displayName: 'Deleted account', accountDeleted: true, email: null, emailHidden: 'account_deleted', canContact: false, canContactSince: null, accessState: 'none', passesHeld: 0 }));
+    show();
+    expect(await screen.findByRole('heading', { name: /Deleted account/ })).toBeInTheDocument();
+    expect(text()).toContain('This customer deleted their account. Their purchase stays in your numbers, without their name or email.');
+    expect(text()).not.toContain('You may not email');
+    expect(text()).not.toContain('What they opened');
+  });
 });
 
 it('says how much of a pass they opened and the first day, never a time or how long', async () => {

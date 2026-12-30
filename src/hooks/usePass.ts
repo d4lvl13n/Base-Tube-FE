@@ -12,6 +12,7 @@ import type {
   AddVideoRequest
 } from '../types/pass';
 import { persistCheckoutContext } from '../utils/checkoutStorage';
+import { queryKeys } from '../utils/queryKeys';
 
 /**
  * Fetch pass details based on slug or id
@@ -296,6 +297,8 @@ export const useAddVideoToPass = () => {
       queryClient.invalidateQueries({ queryKey: ['pass', passId] });
       queryClient.invalidateQueries({ queryKey: ['creator-passes'] });
       queryClient.invalidateQueries({ queryKey: ['creatorBusiness'] });
+      // Its holders may get an email about it.
+      queryClient.invalidateQueries({ queryKey: queryKeys.passSpaceCreator.update(passId) });
     },
   });
 };

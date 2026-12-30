@@ -2,7 +2,7 @@
  * Must match base-be `src/modules/pass/passConsent.ts`.
  * Prefer `pass.sale_consent` from the API when present.
  */
-export const TERMS_VERSION = '2026-08-31.1';
+export const TERMS_VERSION = '2026-12-30.1';
 export const WITHDRAWAL_VERSION = '2026-08-31.1';
 
 export const TERMS_TEXT = 'I accept the Terms of Sale and the Creator Pass Terms.';

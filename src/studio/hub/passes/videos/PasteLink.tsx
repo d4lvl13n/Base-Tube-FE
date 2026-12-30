@@ -3,6 +3,7 @@ import { X } from 'lucide-react';
 import { getYouTubeID, youtubeApi } from '../../../../api/youtube';
 import { hubPasses } from '../../../copy/hubPasses';
 import { Button, Field, IconButton, Input } from '../../../ui';
+import { DescriptionField } from '../InPlace';
 import type { ChosenVideo } from './youtube';
 
 const words = hubPasses.picker;
@@ -43,16 +44,19 @@ export function PasteLink({ chosen, taken, onAdd }: PasteLinkProps) {
 }
 
 /** The videos that came by their link: their titles can be corrected before they are added. */
-export function PastedVideos({ videos, onChange, onRemove }: { videos: readonly ChosenVideo[]; onChange: (video: ChosenVideo) => void; onRemove: (id: string) => void }) {
+export function PastedVideos({ videos, describe, onChange, onRemove }: { videos: readonly ChosenVideo[]; /** A description can be written too. */ describe: boolean; onChange: (video: ChosenVideo) => void; onRemove: (id: string) => void }) {
   if (!videos.length) return null;
   return (
     <ul aria-label={words.pasted} className="space-y-3">
       {videos.map((video, index) => (
-        <li key={video.id} className="flex items-end gap-2">
-          <Field label={words.titleOf(index + 1)} className="flex-1">
-            <Input value={video.title} placeholder={video.url} onChange={(event) => onChange({ ...video, title: event.target.value })} />
-          </Field>
-          <IconButton label={words.removeLink(video.title || video.url)} onClick={() => onRemove(video.id)}><X aria-hidden="true" /></IconButton>
+        <li key={video.id} className="space-y-1.5">
+          <div className="flex items-end gap-2">
+            <Field label={words.titleOf(index + 1)} className="flex-1">
+              <Input value={video.title} placeholder={video.url} onChange={(event) => onChange({ ...video, title: event.target.value })} />
+            </Field>
+            <IconButton label={words.removeLink(video.title || video.url)} onClick={() => onRemove(video.id)}><X aria-hidden="true" /></IconButton>
+          </div>
+          {describe && <DescriptionField title={video.title || video.url} value={video.description} onChange={(description) => onChange({ ...video, description })} />}
         </li>
       ))}
     </ul>
