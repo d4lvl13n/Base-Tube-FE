@@ -16,7 +16,7 @@ export function fittingName(name: string): string {
 
 type State = Pick<CreatorFiles, 'usage' | 'limits'>;
 export interface NewFiles {
-  accepted: { file: File; name: string }[];
+  accepted: { file: File; fileName: string }[];
   /** One sentence per file that is not sent. */
   refused: string[];
 }
@@ -42,7 +42,7 @@ export function checkFiles(files: readonly File[], { usage, limits }: State, wai
     if (problem) { refused.push(problem); continue; }
     items += 1;
     bytes += file.size;
-    accepted.push({ file, name: fittingName(file.name) });
+    accepted.push({ file, fileName: fittingName(file.name) });
   }
   return { accepted, refused };
 }

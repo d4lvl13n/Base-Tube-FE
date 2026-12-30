@@ -109,6 +109,7 @@ export interface SpaceProgress {
 export interface SpaceFile {
   id: string;
   kind: 'file' | 'link';
+  /** The title. The name of the file itself is only for its creator. */
   name: string;
   /** What it is for, in the creator's words. */
   description: string | null;
@@ -270,6 +271,7 @@ export interface DiscussionSettings {
 /** POST /pass-space/:passId/files/:fileId/open */
 export interface OpenedFile {
   kind: 'file' | 'link';
+  /** The title; for a file, with its extension: the name it is saved under. */
   name: string;
   /** A download address valid 60 seconds, or the link's target (open it in a new tab, noopener noreferrer). */
   url: string;
@@ -280,16 +282,22 @@ export interface OpenedFile {
 /** What a visitor of the sale page sees: `included_files` of GET /passes/:id. */
 export interface PublicPassFile {
   kind: 'file' | 'link';
+  /** The title. */
   name: string;
-  /** Shown in place of the name when there is one. */
+  /** What the creator says of it. */
   description: string | null;
+  /** "pdf"; null for a link. */
+  extension: string | null;
   size_bytes: number | null;
 }
 
 export interface CreatorFile {
   id: string;
   kind: 'file' | 'link';
+  /** The title. */
   name: string;
+  /** The name on the creator's computer, which only they see; null for a link. */
+  fileName: string | null;
   description: string | null;
   sizeBytes: number | null;
   extension: string | null;
@@ -300,7 +308,7 @@ export interface CreatorFile {
   /** People who took it at least once. */
   downloads: number;
   /** A replacement on its way; holders keep the current file until it is ready. */
-  replacement: { name: string; sizeBytes: number; startedAt: string } | null;
+  replacement: { fileName: string; sizeBytes: number; startedAt: string } | null;
   /** False once the pass has been sold. */
   canRemove: boolean;
   addedAt: string;
@@ -315,15 +323,17 @@ export interface CreatorFiles {
 
 /** POST …/files (201) */
 export interface AddFileRequest {
-  /** With its extension: "Color presets.zip". */
+  /** The title: the only name buyers see. */
   name: string;
+  description?: string | null;
+  /** With its extension: "presets_v3.zip". */
+  fileName: string;
   sizeBytes: number;
-  mimeType?: string | null;
   videoId?: string | null;
 }
 
 /** POST …/files/:fileId/replace (201) */
-export type ReplaceFileRequest = Omit<AddFileRequest, 'videoId'>;
+export type ReplaceFileRequest = Pick<AddFileRequest, 'fileName' | 'sizeBytes'>;
 
 /** Send part n of the file with PUT to its address, and keep the ETag header of each answer. */
 export interface FileUpload {
@@ -345,6 +355,7 @@ export interface CompleteFileRequest {
 /** POST …/files/links (201) */
 export interface AddLinkRequest {
   name: string;
+  description?: string | null;
   /** https only. */
   url: string;
   videoId?: string | null;

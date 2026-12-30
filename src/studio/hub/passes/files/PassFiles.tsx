@@ -1,6 +1,6 @@
 import React, { useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { useArrange, useEditPassFile, useOrderPassFiles, usePassFiles, useRemovePassFile } from '../../../../hooks/usePassSpaceCreator';
+import { useArrange, useOrderPassFiles, usePassFiles, useRemovePassFile } from '../../../../hooks/usePassSpaceCreator';
 import { cancelPassUpload, clearUnfinished, retryPassFile, sendPassFiles, usePassUploads } from '../../../../lib/uploads/passFileUploads';
 import type { CreatorFile } from '../../../../types/passSpace';
 import { hubPassSpace } from '../../../copy/hubPassSpace';
@@ -12,7 +12,8 @@ import { useFilePicker } from '../../uploads/useFilePicker';
 import { orderRefusal, placeOf } from '../order';
 import { FileDialog, type VideoChoice } from './FileDialog';
 import { FileRow, NewFileRow } from './FileRow';
-import { checkFiles, nearlyFull } from './newFiles';
+import { checkFiles, nearlyFull, type NewFiles } from './newFiles';
+import { TitleFiles } from './TitleFiles';
 
 const words = hubPassSpace.files;
 
@@ -21,13 +22,14 @@ export function PassFiles({ passId, videos }: { passId: string; videos: readonly
   const client = useQueryClient();
   const list = usePassFiles(passId);
   const uploads = usePassUploads(passId);
-  const { mutateAsync: edit } = useEditPassFile(passId);
   const { mutateAsync: remove } = useRemovePassFile(passId);
   const { mutateAsync: saveOrder } = useOrderPassFiles(passId);
   const [refused, setRefused] = useState<string[]>([]);
   /** Read aloud: where the file that was moved is now. */
   const [moved, setMoved] = useState('');
   const [editing, setEditing] = useState<CreatorFile | 'link'>();
+  /** Chosen, and waiting for their titles. */
+  const [chosenFiles, setChosenFiles] = useState<NewFiles['accepted']>([]);
   const [removing, setRemoving] = useState<CreatorFile>();
   const target = useRef<CreatorFile>();
 
@@ -36,17 +38,18 @@ export function PassFiles({ passId, videos }: { passId: string; videos: readonly
   const uploadOf = (file: CreatorFile) => uploads.find(({ fileId }) => fileId === file.id);
   const unlisted = uploads.filter(({ fileId }) => !files.some(({ id }) => id === fileId));
 
-  const send = (chosen: File[], replacing?: CreatorFile) => {
+  const choose = (chosen: File[], replacing?: CreatorFile) => {
     if (!data) return;
     const waiting = uploads.filter(({ fileId, state }) => !fileId && state !== 'failed').map(({ file }) => file);
     const checked = checkFiles(replacing ? chosen.slice(0, 1) : chosen, data, waiting, replacing);
     setRefused(checked.refused);
-    if (checked.accepted.length) sendPassFiles(client, passId, checked.accepted, replacing?.id);
+    if (!replacing) setChosenFiles(checked.accepted);
+    else if (checked.accepted.length) sendPassFiles(client, passId, checked.accepted, replacing.id);
   };
   const accept = data?.limits.extensions.map((extension) => `.${extension}`).join(',');
-  const picker = useFilePicker(words.choose, (chosen) => send(chosen), { multiple: true, accept });
-  const replacer = useFilePicker(words.chooseNew, (chosen) => send(chosen, target.current), { accept });
-  const over = useFileDrop((chosen) => send(chosen), Boolean(data) && !editing && !removing);
+  const picker = useFilePicker(words.choose, (chosen) => choose(chosen), { multiple: true, accept });
+  const replacer = useFilePicker(words.chooseNew, (chosen) => choose(chosen, target.current), { accept });
+  const over = useFileDrop((chosen) => choose(chosen), Boolean(data) && !editing && !removing && !chosenFiles.length);
 
   const onMove = (file: CreatorFile, by: -1 | 1) => { move(file.id, by); setMoved(placeOf(file.name, files.indexOf(file) + by, files.length)); };
   const stopped = (work: Promise<unknown>) => { work.catch((error) => { toast.error(hubError(error, words.upload.cancelFailed)); }); };
@@ -69,7 +72,7 @@ export function PassFiles({ passId, videos }: { passId: string; videos: readonly
               <span className="flex flex-col gap-2">
                 <span>{words.info.kinds(data.limits.bytesPerFile)}</span>
                 <span>{words.info.room(data.limits.items, data.limits.bytesPerPass)}</span>
-                <span>{words.info.sale}</span>
+                <span>{words.info.title}</span>
                 <span>{words.info.promise}</span>
               </span>
             </InfoTip>
@@ -81,7 +84,7 @@ export function PassFiles({ passId, videos }: { passId: string; videos: readonly
       {picker.input}
       {replacer.input}
       {over && <DropHint>{words.drop}</DropHint>}
-      {refused.length > 0 && (
+      {refused.length > 0 && !chosenFiles.length && (
         <Notice tone="danger" className="mb-4">
           {refused.map((line, index) => <p key={index}>{line}</p>)}
         </Notice>
@@ -103,7 +106,6 @@ export function PassFiles({ passId, videos }: { passId: string; videos: readonly
                     first={index === 0}
                     last={index === files.length - 1}
                     onEdit={() => setEditing(file)}
-                    onDescribe={(description) => edit({ fileId: file.id, changes: { description } })}
                     onReplace={() => { target.current = file; replacer.choose(); }}
                     onRemove={() => setRemoving(file)}
                     onMove={(by) => onMove(file, by)}
@@ -121,6 +123,7 @@ export function PassFiles({ passId, videos }: { passId: string; videos: readonly
       <p role="status" className="sr-only">{moved}</p>
 
       {editing && <FileDialog passId={passId} file={editing === 'link' ? undefined : editing} videos={videos} onClose={() => setEditing(undefined)} />}
+      {chosenFiles.length > 0 && <TitleFiles files={chosenFiles} refused={refused} onAdd={(files) => sendPassFiles(client, passId, files)} onClose={() => setChosenFiles([])} />}
       {removing && (
         <ConfirmDialog
           open

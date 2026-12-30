@@ -91,7 +91,7 @@ describe('the videos', () => {
 
 describe('the files', () => {
   const file = (id: string, name: string, over: Partial<CreatorFile> = {}): CreatorFile => ({
-    id, kind: 'file', name, description: null, sizeBytes: 2_000_000, extension: 'pdf', videoId: null, status: 'ready', url: null, downloads: 0, replacement: null, canRemove: true, addedAt: '2026-01-01', ...over,
+    id, kind: 'file', name, fileName: `${id}_final.pdf`, description: null, sizeBytes: 2_000_000, extension: 'pdf', videoId: null, status: 'ready', url: null, downloads: 0, replacement: null, canRemove: true, addedAt: '2026-01-01', ...over,
   });
   const MB = 1024 ** 2;
   const files = (list: CreatorFile[], usage = { items: list.length, bytes: 0 }): CreatorFiles => ({ files: list, usage, limits: { items: 20, bytesPerFile: 500 * MB, bytesPerPass: 2048 * MB, extensions: ['pdf', 'zip'] } });
@@ -111,7 +111,18 @@ describe('the files', () => {
       '“Huge.zip” wasn’t added. A file can be up to 500 MB.',
       '“Second.zip” wasn’t added. The files of a pass can take 2 GB in all.',
     ].join(''));
-    await waitFor(() => expect(server.addPassFile).toHaveBeenCalledWith('gold', { name: 'Fine.PDF', sizeBytes: 5 }));
+    // The one that can go needs a title: the name of the file is not proposed.
+    const dialog = screen.getByRole('dialog', { name: 'Add file' });
+    expect(within(dialog).getByText('Fine.PDF, 5 B')).toBeInTheDocument();
+    const title = within(dialog).getByRole('textbox', { name: 'Title' });
+    expect(title).toHaveValue('');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Add file' }));
+    expect(await within(dialog).findByText('Give it a title.')).toBeInTheDocument();
+    expect(server.addPassFile).not.toHaveBeenCalled();
+    fireEvent.change(title, { target: { value: ' The workbook ' } });
+    fireEvent.change(within(dialog).getByRole('textbox', { name: 'Description' }), { target: { value: 'One exercise a day' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Add file' }));
+    await waitFor(() => expect(server.addPassFile).toHaveBeenCalledWith('gold', { name: 'The workbook', description: 'One exercise a day', fileName: 'Fine.PDF', sizeBytes: 5 }));
     expect(server.addPassFile).toHaveBeenCalledTimes(1);
   });
 
@@ -129,7 +140,7 @@ describe('the files', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('People bought this pass with this file, so it stays. You can replace it.');
   });
 
-  it('adds a link, and renames a file', async () => {
+  it('adds a link, and changes the title and the description of a file', async () => {
     server.getPassFiles.mockResolvedValue(files([file('f1', 'Notes.pdf')], { items: 17, bytes: 0 }));
     server.addPassLink.mockResolvedValue({ file: file('l1', 'Group') });
     server.editPassFile.mockResolvedValue({ file: file('f1', 'Workbook.pdf') });
@@ -138,31 +149,21 @@ describe('the files', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Add link' }));
     const dialog = await screen.findByRole('dialog', { name: 'Add link' });
     fireEvent.change(within(dialog).getByRole('textbox', { name: 'Link' }), { target: { value: 'http://example.com' } });
-    fireEvent.change(within(dialog).getByRole('textbox', { name: 'Name' }), { target: { value: 'Group' } });
+    fireEvent.change(within(dialog).getByRole('textbox', { name: 'Title' }), { target: { value: 'Group' } });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Add link' }));
     expect(await within(dialog).findByText('Paste a full link that starts with https://')).toBeInTheDocument();
     fireEvent.change(within(dialog).getByRole('textbox', { name: 'Link' }), { target: { value: 'https://example.com/group' } });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Add link' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-    expect(server.addPassLink).toHaveBeenCalledWith('gold', { name: 'Group', url: 'https://example.com/group', videoId: null });
+    expect(server.addPassLink).toHaveBeenCalledWith('gold', { name: 'Group', description: null, url: 'https://example.com/group', videoId: null });
     fireEvent.click(screen.getByRole('button', { name: 'Edit Notes.pdf' }));
     const edit = await screen.findByRole('dialog', { name: 'Edit file' });
-    fireEvent.change(within(edit).getByRole('textbox', { name: 'Name' }), { target: { value: 'Workbook.pdf' } });
+    // Which file it is stays readable, and is not a field.
+    expect(within(edit).getByText('f1_final.pdf, 2 MB')).toBeInTheDocument();
+    fireEvent.change(within(edit).getByRole('textbox', { name: 'Title' }), { target: { value: 'Workbook' } });
+    fireEvent.change(within(edit).getByRole('textbox', { name: 'Description' }), { target: { value: 'One exercise a day' } });
     fireEvent.click(within(edit).getByRole('button', { name: 'Save file' }));
-    await waitFor(() => expect(server.editPassFile).toHaveBeenCalledWith('gold', 'f1', { name: 'Workbook.pdf' }));
-  });
-
-  it('says what a file is for', async () => {
-    server.getPassFiles.mockResolvedValue(files([file('f1', 'v3.pdf')]));
-    server.editPassFile.mockResolvedValue({ file: file('f1', 'v3.pdf', { description: 'Every setting' }) });
-    show(<PassFiles passId="gold" videos={[]} />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Add description: v3.pdf' }));
-    const field = screen.getByRole('textbox', { name: 'Description of v3.pdf' });
-    expect(field).toHaveAttribute('maxlength', '300');
-    fireEvent.change(field, { target: { value: ' Every setting ' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Save description' }));
-    await waitFor(() => expect(server.editPassFile).toHaveBeenCalledWith('gold', 'f1', { description: 'Every setting' }));
-    await waitFor(() => expect(screen.queryByRole('textbox')).not.toBeInTheDocument());
+    await waitFor(() => expect(server.editPassFile).toHaveBeenCalledWith('gold', 'f1', { name: 'Workbook', description: 'One exercise a day' }));
   });
 });
 

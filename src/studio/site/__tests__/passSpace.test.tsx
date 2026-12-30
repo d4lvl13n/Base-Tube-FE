@@ -174,16 +174,16 @@ describe('the note and the files', () => {
     const pressed: string[] = [];
     const click = jest.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function press(this: HTMLAnchorElement) { pressed.push(this.href); });
     await show();
-    const first = await screen.findByRole('button', { name: 'Download mine.zip, New, 12 MB' });
+    const first = await screen.findByRole('button', { name: 'Download mine.zip, New, ZIP, 12 MB' });
     expect(screen.getAllByRole('button', { name: /^Download/ })[0]).toBe(first);
     await act(async () => { fireEvent.click(first); });
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Download mine.zip, 12 MB' })); });
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Download mine.zip, ZIP, 12 MB' })); });
     expect(pressed).toEqual(['https://files.test/signed-1', 'https://files.test/signed-2']);
     click.mockRestore();
   });
 
   it('opens the tab of a link at the press, before the address is known', async () => {
-    mockNetwork.routes[SPACE] = () => space({ files: [file('board', { kind: 'link', name: 'Board', sizeBytes: null })] });
+    mockNetwork.routes[SPACE] = () => space({ files: [file('board', { kind: 'link', name: 'Board', extension: null, sizeBytes: null })] });
     mockNetwork.routes['POST /api/v1/pass-space/p1/files/board/open'] = () => ({ kind: 'link', name: 'Board', url: 'https://board.test/', expiresAt: null });
     const tab = { document: document.implementation.createHTMLDocument(), opener: window, closed: false, close: () => undefined };
     const went: string[] = [];
@@ -321,10 +321,9 @@ describe('before buying, and in the profile', () => {
   const sale = (over: object) => render(<QueryClientProvider client={client()}><MemoryRouter><SaleDetails pass={pass({ has_access: false, ...over })} owned={false} /></MemoryRouter></QueryClientProvider>);
 
   it('shows what is included, locked, and what each video is about', () => {
-    sale({ videos: [video('a', { description: 'How to light a face.' }), video('b')], included_files: [{ kind: 'file', name: 'Color presets.zip', size_bytes: 12_000_000 }, { kind: 'link', name: 'Board', size_bytes: null }, { kind: 'file', name: 'v3_final.pdf', description: 'Every setting of the camera', size_bytes: 2_000_000 }] });
+    sale({ videos: [video('a', { description: 'How to light a face.' }), video('b')], included_files: [{ kind: 'file', name: 'Color presets', description: null, extension: 'zip', size_bytes: 12_000_000 }, { kind: 'link', name: 'Board', description: null, extension: null, size_bytes: null }, { kind: 'file', name: 'Camera guide', description: 'Every setting', extension: 'pdf', size_bytes: 2_000_000 }] });
     const list = screen.getByRole('heading', { name: 'Included' }).closest('section')!;
-    expect(within(list).getAllByRole('listitem').map((line) => line.textContent)).toEqual(['Color presets.zip12 MB', 'Board', 'Every setting of the cameraPDF2 MB']);
-    expect(screen.queryByText('v3_final.pdf')).not.toBeInTheDocument();
+    expect(within(list).getAllByRole('listitem').map((line) => line.textContent)).toEqual(['Color presetsZIP12 MB', 'Board', 'Camera guideEvery settingPDF2 MB']);
     expect(within(list).getAllByRole('img', { name: 'Opens with the pass' })).toHaveLength(3);
     expect(within(list).queryByRole('button')).not.toBeInTheDocument();
     expect(screen.getByText('How to light a face.')).toBeInTheDocument();

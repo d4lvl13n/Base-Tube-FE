@@ -60,7 +60,7 @@ export const hubPassSpace = {
     info: {
       kinds: (each: number) => `Documents, images, audio, zip and project files, up to ${limit(each)} each.`,
       room: (items: number, total: number) => `Up to ${count(items)} files and links, ${limit(total)} in all.`,
-      sale: 'The sale page shows the description of a file. Without one, it shows its name.',
+      title: 'Buyers see the title and the description you write, never the name of the file.',
       promise: 'Once somebody has bought the pass, you can replace a file, not remove it.',
     },
     failed: 'Couldn’t load the files of this pass.',
@@ -105,8 +105,12 @@ export const hubPassSpace = {
       room: (name: string, max: number) => `“${name}” wasn’t added. The files of a pass can take ${limit(max)} in all.`,
     },
     form: {
-      name: 'Name',
-      needsName: 'Give it a name.',
+      name: 'Title',
+      needsName: 'Give it a title.',
+      description: 'Description',
+      /** Which file this is, for its creator. */
+      file: (name: string, size: string) => `${name}, ${size}`,
+      add: (files: number) => (files === 1 ? 'Add file' : `Add ${count(files)} files`),
       link: 'Link',
       badLink: 'Paste a full link that starts with https://',
       video: 'Goes with',

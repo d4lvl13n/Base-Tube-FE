@@ -22,7 +22,10 @@ export interface PassUpload {
   id: string;
   passId: string;
   file: File;
+  /** What the creator calls it: its title, or the name of the file that replaces another. */
   name: string;
+  description: string | null;
+  fileName: string;
   /** Its line in the pass; null until the server made it. */
   fileId: string | null;
   /** It takes the place of the file of that line. */
@@ -43,8 +46,8 @@ interface Job {
   open: boolean;
   /** The server was asked to finish and its answer was lost: it may be done. */
   unconfirmed: boolean;
-  /** Replacing: the name the server gave the new file. */
-  newName?: string;
+  /** Replacing: the name the server kept for the new file. */
+  newFileName?: string;
   /** The receipts of the parts that arrived, by number. They survive a failure. */
   receipts: Map<number, string>;
 }
@@ -138,7 +141,7 @@ async function sendParts(file: File, first: FileUpload, receipts: Map<number, st
 
 /** The server's side of an upload: the one already open, or a new one. Null when the file turns out to be there. */
 async function openUpload(one: PassUpload, job: Job): Promise<{ fileId: string; upload: FileUpload } | null> {
-  const { passId, name, file, replaces } = one;
+  const { passId, name, description, fileName, file, replaces } = one;
   if (job.open && one.fileId) {
     try {
       return { fileId: one.fileId, upload: (await signPassFileParts(passId, one.fileId)).upload };
@@ -148,7 +151,7 @@ async function openUpload(one: PassUpload, job: Job): Promise<{ fileId: string; 
     }
     if (job.unconfirmed) {
       const line = (await getPassFiles(passId)).files.find(({ id }) => id === one.fileId);
-      if (line?.status === 'ready' && !line.replacement && (!replaces || (line.name === job.newName && line.sizeBytes === file.size))) return null;
+      if (line?.status === 'ready' && !line.replacement && (!replaces || (line.fileName === job.newFileName && line.sizeBytes === file.size))) return null;
     }
   }
   job.receipts.clear();
@@ -160,8 +163,8 @@ async function openUpload(one: PassUpload, job: Job): Promise<{ fileId: string; 
     changeList(job.client, passId, (files) => files.filter(({ id }) => id !== old));
     await removePassFile(passId, old).catch(() => undefined);
   }
-  const body = { name, sizeBytes: file.size };
-  const started = replaces && one.fileId ? await replacePassFile(passId, one.fileId, body) : await addPassFile(passId, body);
+  const sent = { fileName, sizeBytes: file.size };
+  const started = replaces && one.fileId ? await replacePassFile(passId, one.fileId, sent) : await addPassFile(passId, { name, description, ...sent });
   if (job.stop.signal.aborted) {
     // Cancelled while the server was opening it.
     await cancelPassFile(passId, started.file.id).catch(() => undefined);
@@ -169,7 +172,7 @@ async function openUpload(one: PassUpload, job: Job): Promise<{ fileId: string; 
     throw new DOMException('Aborted', 'AbortError');
   }
   job.open = true;
-  job.newName = started.file.replacement?.name ?? name;
+  job.newFileName = started.file.replacement?.fileName ?? fileName;
   patch(one.id, { fileId: started.file.id });
   changeList(job.client, passId, withFile(started.file));
   return { fileId: started.file.id, upload: started.upload };
@@ -208,7 +211,7 @@ async function send(one: PassUpload): Promise<void> {
       patch(one.id, { state: 'checking' });
       const file = await finish(one.passId, fileId, job);
       // Stopped or overtaken in another tab: the server answers with the file that stayed.
-      if (one.replaces && (file.name !== job.newName || file.sizeBytes !== one.file.size)) {
+      if (one.replaces && (file.fileName !== job.newFileName || file.sizeBytes !== one.file.size)) {
         job.open = false;
         throw new Error('Not replaced');
       }
@@ -232,12 +235,20 @@ async function sendAll(): Promise<void> {
 
 // --- what the page can do ------------------------------------------------------------------------
 
+export interface FileToSend {
+  file: File;
+  fileName: string;
+  /** The title buyers see. A file that replaces another keeps the one it had. */
+  name?: string;
+  description?: string | null;
+}
+
 /** `replacing`: the line whose file this one takes the place of. */
-export function sendPassFiles(client: QueryClient, passId: string, files: ReadonlyArray<{ file: File; name: string }>, replacing?: string): void {
-  const added = files.map(({ file, name }): PassUpload => {
+export function sendPassFiles(client: QueryClient, passId: string, files: readonly FileToSend[], replacing?: string): void {
+  const added = files.map(({ file, fileName, name = fileName, description = null }): PassUpload => {
     const id = `upload-${lastId += 1}`;
     jobs.set(id, { client, stop: new AbortController(), open: false, unconfirmed: false, receipts: new Map() });
-    return { id, passId, file, name, fileId: replacing ?? null, replaces: Boolean(replacing), state: 'waiting', percent: 0, error: null, canRetry: true };
+    return { id, passId, file, name, description, fileName, fileId: replacing ?? null, replaces: Boolean(replacing), state: 'waiting', percent: 0, error: null, canRetry: true };
   });
   show([...uploads, ...added]);
   void sendAll();

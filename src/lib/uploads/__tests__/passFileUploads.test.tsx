@@ -16,7 +16,7 @@ const server = api as jest.Mocked<typeof api>;
 const put = putPart as jest.Mock;
 const refused = (status: number, code: string) => ({ response: { status, data: { error: { code, message: code } } } });
 const line = (over: Partial<CreatorFile> = {}): CreatorFile => ({
-  id: 'f1', kind: 'file', name: 'Course.zip', description: null, sizeBytes: 10, extension: 'zip', videoId: null, status: 'uploading', url: null, downloads: 0, replacement: null, canRemove: true, addedAt: '2026-01-01', ...over,
+  id: 'f1', kind: 'file', name: 'The course', fileName: 'course_v2.zip', description: 'All of it', sizeBytes: 10, extension: 'zip', videoId: null, status: 'uploading', url: null, downloads: 0, replacement: null, canRemove: true, addedAt: '2026-01-01', ...over,
 });
 /** Parts of 4 bytes: a file of 10 has three. */
 const addresses = (set: string, expiresAt = '2999-01-01') => ({ partBytes: 4, expiresAt, parts: [1, 2, 3].map((partNumber) => ({ partNumber, url: `${set}/${partNumber}` })) });
@@ -47,9 +47,9 @@ it('sends a file in parts, again for the one that failed, and gives every receip
     return `tag-${url}`;
   });
   const uploads = watch();
-  act(() => sendPassFiles(client, 'gold', [{ file: course(), name: 'Course.zip' }]));
+  act(() => sendPassFiles(client, 'gold', [{ file: course(), fileName: 'course_v2.zip', name: 'The course', description: 'All of it' }]));
   await waitFor(() => expect(uploads.current).toHaveLength(0));
-  expect(server.addPassFile).toHaveBeenCalledWith('gold', { name: 'Course.zip', sizeBytes: 10 });
+  expect(server.addPassFile).toHaveBeenCalledWith('gold', { name: 'The course', description: 'All of it', fileName: 'course_v2.zip', sizeBytes: 10 });
   expect(urls().sort()).toEqual(['a/1', 'a/2', 'a/2', 'a/3']);
   expect(put.mock.calls.find(([url]) => url === 'a/3')![1].size).toBe(2);
   expect(server.completePassFile).toHaveBeenCalledWith('gold', 'f1', { parts: [1, 2, 3].map((partNumber) => ({ partNumber, etag: `tag-a/${partNumber}` })) });
@@ -63,7 +63,7 @@ it('asks for new addresses once when the storage refuses the old ones', async ()
   });
   server.signPassFileParts.mockResolvedValue({ upload: addresses('b') });
   const uploads = watch();
-  act(() => sendPassFiles(client, 'gold', [{ file: course(), name: 'Course.zip' }]));
+  act(() => sendPassFiles(client, 'gold', [{ file: course(), fileName: 'course_v2.zip', name: 'The course', description: 'All of it' }]));
   await waitFor(() => expect(uploads.current).toHaveLength(0));
   expect(server.signPassFileParts).toHaveBeenCalledTimes(1);
   expect(server.completePassFile).toHaveBeenCalledTimes(1);
@@ -77,7 +77,7 @@ it('sends only what is missing when it is tried again', async () => {
   });
   server.signPassFileParts.mockResolvedValue({ upload: addresses('b') });
   const uploads = watch();
-  act(() => sendPassFiles(client, 'gold', [{ file: course(), name: 'Course.zip' }]));
+  act(() => sendPassFiles(client, 'gold', [{ file: course(), fileName: 'course_v2.zip', name: 'The course', description: 'All of it' }]));
   await waitFor(() => expect(uploads.current[0]?.state).toBe('failed'));
   expect(server.completePassFile).not.toHaveBeenCalled();
   down = false;
@@ -91,7 +91,7 @@ it('sends only what is missing when it is tried again', async () => {
 it('finishes again when the storage did not answer, and never offers a refused file again', async () => {
   server.completePassFile.mockRejectedValueOnce(refused(503, 'STORAGE_UNAVAILABLE')).mockRejectedValueOnce(refused(400, 'FILE_TYPE_REFUSED'));
   const uploads = watch();
-  act(() => sendPassFiles(client, 'gold', [{ file: course(), name: 'Course.zip' }]));
+  act(() => sendPassFiles(client, 'gold', [{ file: course(), fileName: 'course_v2.zip', name: 'The course', description: 'All of it' }]));
   await waitFor(() => expect(uploads.current[0]?.state).toBe('failed'));
   expect(server.completePassFile).toHaveBeenCalledTimes(2);
   expect(uploads.current[0].canRetry).toBe(false);
@@ -108,7 +108,7 @@ it('stops an upload here and on the server, and asks before the tab closes while
   put.mockImplementation((_url: string, _part: Blob, _sent: unknown, signal: AbortSignal) => new Promise((_resolve, reject) => { signal.addEventListener('abort', () => reject(new Error('aborted'))); }));
   const uploads = watch();
   expect(leaving()).toBe(false);
-  act(() => sendPassFiles(client, 'gold', [{ file: course(), name: 'Course.zip' }]));
+  act(() => sendPassFiles(client, 'gold', [{ file: course(), fileName: 'course_v2.zip', name: 'The course', description: 'All of it' }]));
   await waitFor(() => expect(put).toHaveBeenCalledTimes(3));
   expect(leaving()).toBe(true);
   await act(() => cancelPassUpload(uploads.current[0].id));
@@ -123,7 +123,7 @@ it('closes on the server an upload that was cancelled while it was being opened'
   let open: (value: Awaited<ReturnType<typeof api.addPassFile>>) => void = () => undefined;
   server.addPassFile.mockReturnValue(new Promise((resolve) => { open = resolve; }));
   const uploads = watch();
-  act(() => sendPassFiles(client, 'gold', [{ file: course(), name: 'Course.zip' }]));
+  act(() => sendPassFiles(client, 'gold', [{ file: course(), fileName: 'course_v2.zip', name: 'The course', description: 'All of it' }]));
   await act(() => cancelPassUpload(uploads.current[0].id));
   expect(server.cancelPassFile).not.toHaveBeenCalled();
   await act(async () => open({ file: line(), upload: addresses('a') }));
@@ -132,18 +132,18 @@ it('closes on the server an upload that was cancelled while it was being opened'
 });
 
 it('puts a new file in the place of another, and never says so when the old one stayed', async () => {
-  const old = line({ status: 'ready', name: 'Old.zip', sizeBytes: 7 });
+  const old = line({ status: 'ready', fileName: 'old.zip', sizeBytes: 7 });
   client.setQueryData(queryKeys.passSpaceCreator.files('gold'), listOf([old]));
-  server.replacePassFile.mockResolvedValue({ file: { ...old, replacement: { name: 'Course.zip', sizeBytes: 10, startedAt: '2026-01-01' } }, upload: addresses('a') });
+  server.replacePassFile.mockResolvedValue({ file: { ...old, replacement: { fileName: 'course_v2.zip', sizeBytes: 10, startedAt: '2026-01-01' } }, upload: addresses('a') });
   // Stopped in another tab meanwhile: the server answers with the file that is still there.
   server.completePassFile.mockResolvedValueOnce({ file: old });
   const uploads = watch();
-  act(() => sendPassFiles(client, 'gold', [{ file: course(), name: 'Course.zip' }], 'f1'));
+  act(() => sendPassFiles(client, 'gold', [{ file: course(), fileName: 'course_v2.zip' }], 'f1'));
   await waitFor(() => expect(uploads.current[0]?.state).toBe('failed'));
   act(() => retryPassFile(uploads.current[0].id));
   await waitFor(() => expect(uploads.current).toHaveLength(0));
-  expect(server.replacePassFile.mock.calls).toEqual([['gold', 'f1', { name: 'Course.zip', sizeBytes: 10 }], ['gold', 'f1', { name: 'Course.zip', sizeBytes: 10 }]]);
+  expect(server.replacePassFile.mock.calls).toEqual([['gold', 'f1', { fileName: 'course_v2.zip', sizeBytes: 10 }], ['gold', 'f1', { fileName: 'course_v2.zip', sizeBytes: 10 }]]);
   expect(server.addPassFile).not.toHaveBeenCalled();
   expect(server.removePassFile).not.toHaveBeenCalled();
-  expect(known().map(({ name }) => name)).toEqual(['Course.zip']);
+  expect(known().map(({ fileName }) => fileName)).toEqual(['course_v2.zip']);
 });
