@@ -39,7 +39,7 @@ it('starts from the country of the browser when Stripe supports it', async () =>
 it('goes on with an account that is not finished, without asking for the country again', async () => {
   status.mockResolvedValue(account({ accountId: 'acct', country: 'FR' }));
   show();
-  expect(await screen.findByText(/Stripe test account \(France\) still needs details/)).toBeInTheDocument();
+  expect(await screen.findByText(/Stripe account \(France\) still needs details/)).toBeInTheDocument();
   expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Finish on Stripe' }));
   await waitFor(() => expect(start).toHaveBeenCalledWith({ channelId: 4, returnTo: 'payouts' }));
@@ -50,7 +50,7 @@ it('starts over with another country only once the creator asks', async () => {
   status.mockResolvedValue(account({ accountId: 'acct', country: 'FR' }));
   show();
   fireEvent.click(await screen.findByRole('button', { name: 'Change country' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Start over with this country' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Start over' }));
   await waitFor(() => expect(start).toHaveBeenCalledWith({ country: 'DE', restart: true, channelId: 4, returnTo: 'payouts' }));
 });
 

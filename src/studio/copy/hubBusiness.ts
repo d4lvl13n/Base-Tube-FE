@@ -180,11 +180,11 @@ export const hubBusiness = {
   },
 
   stripe: {
-    needed: 'Card sales need a Stripe test account to pay you',
-    neededInfo: 'Crypto sales don’t need it.',
-    unfinished: 'Your Stripe test account still needs details before card sales can pay you',
-    unfinishedIn: (country: string) => `Your Stripe test account (${country}) still needs details before card sales can pay you`,
-    inCountry: (country: string) => `Your Stripe test account is in ${country}`,
+    needed: 'Card sales need a Stripe account to pay you',
+    neededInfo: 'Choose the country you’re paid in. It can’t be changed once the account accepts payments. Crypto sales don’t need Stripe.',
+    unfinished: 'Your Stripe account still needs details before card sales can pay you',
+    unfinishedIn: (country: string) => `Your Stripe account (${country}) still needs details before card sales can pay you`,
+    inCountry: (country: string) => `Your Stripe account is in ${country}`,
     country: 'Country of your Stripe account',
     countryInfo: 'Stripe’s form depends on it, and it can’t be changed once the account accepts payments.',
     chooseCountry: 'Choose a country',
@@ -192,7 +192,7 @@ export const hubBusiness = {
     finish: 'Finish on Stripe',
     changeCountry: 'Change country',
     keepCountry: 'Keep this country',
-    startOver: 'Start over with this country',
+    startOver: 'Start over',
     failed: 'Couldn’t open Stripe. Try again in a moment.',
   },
 

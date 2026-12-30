@@ -60,7 +60,7 @@ const PASS_ERROR_MAP: Record<
   },
   CONNECT_ACCOUNT_NOT_READY: {
     message:
-      'This creator still needs to connect a Stripe test account before card checkout can pay them.',
+      'This creator still needs to connect a Stripe account before card checkout can pay them.',
     action: null,
     canRetry: false,
   },

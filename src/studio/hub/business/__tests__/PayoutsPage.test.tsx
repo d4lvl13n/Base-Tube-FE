@@ -65,7 +65,7 @@ it('says what a Stripe account still needs, and how to give it', async () => {
   read.mockResolvedValue(payouts({ card: { channels: [cardChannel({ stripeAccount: NOT_READY, lines: [] })] } }));
   show(`${PATH}?channel=1`);
   expect(await screen.findByRole('button', { name: 'Finish on Stripe' })).toBeInTheDocument();
-  expect(screen.getByText(/Stripe test account \(France\) still needs details/)).toBeInTheDocument();
+  expect(screen.getByText(/Stripe account \(France\) still needs details/)).toBeInTheDocument();
   // The same fact is not said twice.
   expect(screen.queryByText('Stripe account started, details not finished')).not.toBeInTheDocument();
   expect(screen.getByRole('link', { name: 'See every step before you can sell' })).toHaveAttribute('href', '/creator-hub/business?channel=1#selling-readiness');

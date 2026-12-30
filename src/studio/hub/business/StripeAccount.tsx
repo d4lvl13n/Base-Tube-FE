@@ -59,12 +59,15 @@ interface StripeAccountProps {
   unknown?: React.ReactNode;
 }
 
-function Why({ exists, country, explained }: { exists: boolean; country: string | null; explained: boolean }) {
-  if (explained) return country ? <p className="text-ui-sm text-st-fg-2">{words.inCountry(country)}</p> : null;
+function Why({ exists, picking, country, explained }: { exists: boolean; picking: boolean; country: string | null; explained: boolean }) {
+  const text = explained
+    ? country && words.inCountry(country)
+    : !exists ? words.needed : country ? words.unfinishedIn(country) : words.unfinished;
+  if (!text && !picking) return null;
   return (
-    <div className="flex items-start gap-1.5 text-ui-sm text-st-fg-2">
-      <p>{!exists ? words.needed : country ? words.unfinishedIn(country) : words.unfinished}</p>
-      {!exists && <span className="mt-0.5"><InfoTip label={words.needed}>{words.neededInfo}</InfoTip></span>}
+    <div className="flex min-w-0 items-center gap-1.5 text-ui-sm text-st-fg-2">
+      {text && <p>{text}</p>}
+      {picking && <InfoTip label={words.country}>{exists || explained ? words.countryInfo : words.neededInfo}</InfoTip>}
     </div>
   );
 }
@@ -93,26 +96,28 @@ export function StripeAccount({ channelId, returnTo, explained = false, unknown 
 
   return (
     <div className="space-y-3">
-      <Why exists={exists} country={status.country ? countryName(status.country) : null} explained={explained} />
-      {start.isError && <Notice tone="danger">{hubError(start.error, words.failed)}</Notice>}
-      {picking && (
-        <Field label={words.country} info={words.countryInfo} className="max-w-xs">
-          <Select value={country} onChange={(event) => setCountry(event.target.value)}>
-            {!country && <option value="" disabled>{words.chooseCountry}</option>}
-            {options.map(({ code, name }) => <option key={code} value={code}>{name}</option>)}
-          </Select>
-        </Field>
-      )}
-      <div className="flex flex-wrap items-center gap-2">
-        <Button size="sm" loading={start.isPending} disabled={picking && !country} onClick={open}>
-          {changing ? words.startOver : exists ? words.finish : words.connect}
-        </Button>
-        {exists && (
-          <Button size="sm" variant="ghost" disabled={start.isPending} onClick={() => setChanging(!changing)}>
-            {changing ? words.keepCountry : words.changeCountry}
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2.5">
+        <Why exists={exists} picking={picking} country={status.country ? countryName(status.country) : null} explained={explained} />
+        <div className="flex flex-wrap items-center gap-2">
+          {picking && (
+            <Field label={words.country} hideLabel className="w-48">
+              <Select value={country} onChange={(event) => setCountry(event.target.value)}>
+                {!country && <option value="" disabled>{words.chooseCountry}</option>}
+                {options.map(({ code, name }) => <option key={code} value={code}>{name}</option>)}
+              </Select>
+            </Field>
+          )}
+          <Button loading={start.isPending} disabled={picking && !country} onClick={open}>
+            {changing ? words.startOver : exists ? words.finish : words.connect}
           </Button>
-        )}
+          {exists && (
+            <Button variant="ghost" disabled={start.isPending} onClick={() => setChanging(!changing)}>
+              {changing ? words.keepCountry : words.changeCountry}
+            </Button>
+          )}
+        </div>
       </div>
+      {start.isError && <Notice tone="danger">{hubError(start.error, words.failed)}</Notice>}
     </div>
   );
 }
