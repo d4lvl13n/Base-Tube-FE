@@ -395,6 +395,7 @@ export const hubBusiness = {
     bank: 'Bank',
     bankOf: (channel: string) => `Bank, ${channel}`,
     wallet: 'Wallet',
+    crypto: 'Paid in crypto',
     onTheWay: 'On the way',
     paid: 'Paid',
     total: 'Total',

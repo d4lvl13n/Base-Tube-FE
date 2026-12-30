@@ -33,9 +33,14 @@ export const queryClient = new QueryClient({
 /** What only a signed-in person reads. */
 const PERSONAL = ['me', 'my-wallet', 'subscribed', 'followed', 'like', 'purchases', 'passes', 'my-channels', 'statistics'];
 
-/** Another person, or none: their own lists go, and the public pages are read again as this person. */
-export function forgetMember(): void {
+/**
+ * Another person, or none: their own lists go, and the other pages are read again as this person.
+ * `left`: someone was signed in. What they alone could see (their private video) goes at once then,
+ * even if the next read is refused; a visitor who signs in keeps the page they were on.
+ */
+export function forgetMember(left: boolean): void {
   queryClient.removeQueries({ predicate: ({ queryKey }) => PERSONAL.includes(String(queryKey[0])) && !(queryKey[0] === ME_QUERY_KEY[0]) });
   void queryClient.resetQueries({ queryKey: ME_QUERY_KEY });
-  void queryClient.invalidateQueries({ predicate: ({ queryKey }) => !PERSONAL.includes(String(queryKey[0])) });
+  const shared = { predicate: ({ queryKey }: { queryKey: readonly unknown[] }) => !PERSONAL.includes(String(queryKey[0])) };
+  void (left ? queryClient.resetQueries(shared) : queryClient.invalidateQueries(shared));
 }

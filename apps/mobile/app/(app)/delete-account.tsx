@@ -59,7 +59,9 @@ export default function DeleteAccountScreen() {
     setFailed(null);
     setBusy(true);
     try {
-      await remove();
+      const answer = await remove();
+      // Clerk asked who is there, and was still not satisfied: nothing was erased.
+      if ((answer as { clerk_error?: unknown } | undefined)?.clerk_error) throw new Error('Not deleted');
       // Nothing of this account stays in the app.
       await signOut().catch(() => undefined);
       queryClient.clear();

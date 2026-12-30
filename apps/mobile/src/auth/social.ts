@@ -55,6 +55,9 @@ export function useSocial() {
         else finish();
       } else if (signUp?.status === 'missing_requirements' && signUp.missingFields.includes('username') && !signUp.unverifiedFields.length) {
         router.replace('/(auth)/username');
+      } else {
+        // One more step is asked that this version cannot show: a second factor, for example.
+        setError(authMessage(null));
       }
     } catch (reason) {
       setError(authMessage(reason));

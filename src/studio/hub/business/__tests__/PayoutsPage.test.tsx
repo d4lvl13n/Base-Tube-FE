@@ -93,6 +93,16 @@ it('shows the wallet: what is on its way, what arrived and where', async () => {
   expect(screen.getByText('0x1234…abcd')).toBeInTheDocument();
 });
 
+it('says that Base.Tube owes a sale in crypto to who chose the bank, never that it goes to a wallet', async () => {
+  read.mockResolvedValue(payouts({
+    card: { channels: [] },
+    crypto: { lines: [payout({ currency: 'USDC', decimals: 6, pending: 4_500_000, pendingCount: 1, pendingRoutes: [{ route: 'crypto_cross_rail', label: '' }] })], destinations: [], lastDistributionAt: null },
+  }));
+  show();
+  expect((await figure('Due from Base.Tube'))[0]).toBe('USDC 4.50');
+  expect(screen.queryByText('Wallet')).not.toBeInTheDocument();
+});
+
 it('says what a Stripe account still needs, and what is known when Stripe cannot be asked', async () => {
   read.mockResolvedValue(notReady());
   const { unmount } = show();

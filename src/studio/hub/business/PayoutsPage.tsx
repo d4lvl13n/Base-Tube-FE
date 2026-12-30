@@ -37,16 +37,22 @@ function Bank({ channel: { channelId, name, stripeAccount, lines }, named }: { c
   );
 }
 
-/** Crypto sales: a split on the chain sends them to the wallet. */
+/** Crypto sales: a split on the chain sends them to the wallet, or to us when the creator is paid at the bank. */
 function Wallet({ crypto: { lines, destinations } }: { crypto: PayoutsResponse['crypto'] }) {
   const wallets = Array.from(new Set(destinations.flatMap(({ walletMasked }) => walletMasked ?? [])));
-  const pending = amounts(lines, 'pending');
+  // Someone who chose the bank is paid by us for a sale in crypto: that money never goes to a wallet.
+  const byUs = (line: PayoutLine) => line.pendingRoutes.length > 0 && line.pendingRoutes.every(({ route }) => route === 'crypto_cross_rail');
+  const due = amounts(lines.filter(byUs), 'pending');
+  const pending = amounts(lines.filter((line) => !byUs(line)), 'pending');
   const paid = lines.filter(({ settled }) => settled > 0);
   return (
-    <Panel title={words.wallet} actions={wallets.length === 1 && <span className="font-mono text-ui-sm text-st-fg-2">{wallets[0]}</span>} bodyClassName="space-y-6">
-      <Figures>
-        <Figure size="lg" label={words.onTheWay} value={<Money lines={pending.length ? pending : [{ currency: 'USDC', decimals: 6, amount: 0 }]} />} detail={words.toWallet} />
-      </Figures>
+    <Panel title={due.length && !pending.length ? words.crypto : words.wallet} actions={wallets.length === 1 && <span className="font-mono text-ui-sm text-st-fg-2">{wallets[0]}</span>} bodyClassName="space-y-6">
+      {(pending.length > 0 || !due.length) && (
+        <Figures>
+          <Figure size="lg" label={words.onTheWay} value={<Money lines={pending.length ? pending : [{ currency: 'USDC', decimals: 6, amount: 0 }]} />} detail={words.toWallet} />
+        </Figures>
+      )}
+      <Apart label={words.fromBaseTube} lines={due} />
       <Apart label={words.failedPayouts} lines={amounts(lines, 'failed')} danger />
       {paid.length > 0 && (
         <Paid>

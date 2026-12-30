@@ -49,7 +49,7 @@ function AccountGate() {
   useEffect(() => {
     if (!isLoaded) return;
     setAccountSession(person);
-    if (before.current !== undefined && before.current !== person) forgetMember();
+    if (before.current !== undefined && before.current !== person) forgetMember(before.current !== null);
     before.current = person;
   }, [isLoaded, person]);
 

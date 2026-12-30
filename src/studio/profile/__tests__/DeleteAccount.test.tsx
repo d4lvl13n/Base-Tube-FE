@@ -32,6 +32,13 @@ it('asks our server, then signs the person out', async () => {
   expect(remove).toHaveBeenCalledWith('/api/v1/profile');
 });
 
+it('stays signed in when Clerk still asks who is there: nothing was erased', async () => {
+  remove.mockResolvedValue({ data: { clerk_error: { type: 'forbidden', reason: 'reverification-error' } } });
+  await confirm();
+  expect(await screen.findByRole('alert')).toBeInTheDocument();
+  expect(mockSignOut).not.toHaveBeenCalled();
+});
+
 it('says in plain words why an account with pass holders stays, and keeps the person signed in', async () => {
   remove.mockRejectedValue({ response: { status: 409, data: { success: false, error: { code: 'ACCOUNT_HAS_PASS_HOLDERS', message: 'server text' } } } });
   await confirm();

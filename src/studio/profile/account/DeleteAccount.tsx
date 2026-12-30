@@ -28,7 +28,9 @@ export function DeleteAccount({ className }: { className?: string }) {
     setFailed(undefined);
     setBusy(true);
     try {
-      await erase();
+      const answer = await erase();
+      // Clerk asked who is there, and was still not satisfied: nothing was erased.
+      if ((answer as { success?: unknown } | null)?.success !== true) throw new Error('Not deleted');
       // The sign-in is gone on the server already.
       await signOut().catch(() => undefined);
       client.clear();
